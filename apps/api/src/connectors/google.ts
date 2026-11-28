@@ -1,4 +1,4 @@
-import { gmail } from "@googleapis/gmail";
+import { gmail, type gmail_v1 } from "@googleapis/gmail";
 import { calendar, type calendar_v3 } from "@googleapis/calendar";
 import { OAuth2Client } from "google-auth-library";
 import {
@@ -75,8 +75,23 @@ export function gmailInbox(auth: OAuth2Client, topicName: string): Email {
         nextPage: data.nextPageToken ?? undefined,
       };
     },
-    async excerpt(id) {
+    async currentText(id) {
+      const {data:meta}=await users.messages.get({userId,id,format:"metadata",fields:"sizeEstimate,labelIds"});
+      if(!meta.labelIds?.includes("INBOX") || !meta.sizeEstimate || meta.sizeEstimate>256000) return "";
+      const {data}=await users.messages.get({userId,id,format:"full",fields:"payload(mimeType,body,parts)"});
+      function plain(part:gmail_v1.Schema$MessagePart):string {
+        if(part.filename) return "";
+        if(part.mimeType==="text/plain" && part.body?.data) return Buffer.from(part.body.data,"base64url").toString("utf8");
+        return (part.parts ?? []).map(plain).filter(Boolean).join("\n");
+      }
+      return plain(data.payload ?? {}).split(/^(?:On .+ wrote:|[- ]*Original Message[- ]*)\s*$/im)[0].split("\n").filter(line=>!line.trimStart().startsWith(">")).join("\n").slice(0,5000);
+    },
+    async excerpt(id,since) {
       try {
+        if(since!==undefined) {
+          const {data}=await users.messages.get({userId,id,format:"metadata",fields:"internalDate,labelIds"});
+          if(!data.labelIds?.includes("INBOX") || Number(data.internalDate ?? 0)<since) return null;
+        }
         const {data} = await users.messages.get({
           userId, id, format: "full", fields: "internalDate,labelIds,snippet,payload(headers)",
         });

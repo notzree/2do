@@ -7,11 +7,32 @@ import type {
   WorkspaceEvent,
 } from "../interfaces/agents-workspace.ts";
 import { PlannerError } from "./planner-error.ts";
+import { defaultChatModel, type ChatModel, type ChatModelSettings } from "../interfaces/chats.ts";
 
 type EventInput = Pick<WorkspaceEvent, "id" | "chat" | "kind" | "title" | "body"> &
   Partial<WorkspaceEvent>;
 export class AgentsWorkspace {
   constructor(readonly sql: SqlStorage) {}
+
+  modelSettings(chat?: string): ChatModelSettings {
+    const settings = this.sql.exec<{ scope: string; model: ChatModel }>(
+      "SELECT scope,model FROM chat_model_setting WHERE scope IN ('default', ?)", chat ?? "default",
+    ).toArray();
+    return {
+      defaultModel: settings.find(row => row.scope === "default")?.model ?? defaultChatModel,
+      override: settings.find(row => row.scope === chat)?.model ?? null,
+    };
+  }
+
+  setModel(chat: string | undefined, model: ChatModel | null) {
+    const scope = chat ?? "default";
+    if (model === null) this.sql.exec("DELETE FROM chat_model_setting WHERE scope=?", scope);
+    else this.sql.exec(
+      "INSERT INTO chat_model_setting(scope,model) VALUES(?,?) ON CONFLICT(scope) DO UPDATE SET model=excluded.model",
+      scope, model,
+    );
+    return this.modelSettings(chat);
+  }
 
   directoryStats() {
     const rows = this.sql
@@ -254,24 +275,23 @@ export class AgentsWorkspace {
     });
     return { id };
   }
-  grant(chat: string, turn: string, scope: z.infer<typeof chatScope>) {
+  grant(chat: string, turn: string, scope: z.infer<typeof chatScope>, originalModel?: ChatModel): ChatModel {
     const normalized = JSON.stringify([...new Set(scope)].sort());
     for (const source of scope) if (source !== "active-sides") this.requireChat(source);
     const old = this.sql
-      .exec<{ scope: string }>(
-        "SELECT scope FROM agent_turn_scope WHERE chat=? AND turn=?",
+      .exec<{ scope: string; model: ChatModel | null }>(
+        "SELECT scope,model FROM agent_turn_scope WHERE chat=? AND turn=?",
         chat,
         turn,
       )
       .toArray()[0];
     if (old && old.scope !== normalized)
       throw new PlannerError(409, "This submission already has different references.");
-    this.sql.exec(
-      "INSERT OR IGNORE INTO agent_turn_scope(chat,turn,scope) VALUES(?,?,?)",
-      chat,
-      turn,
-      normalized,
-    );
+    if (old) return old.model ?? defaultChatModel;
+    const settings = this.modelSettings(chat);
+    const model = originalModel ?? settings.override ?? settings.defaultModel;
+    this.sql.exec("INSERT INTO agent_turn_scope(chat,turn,scope,model) VALUES(?,?,?,?)", chat, turn, normalized, model);
+    return model;
   }
   search(q: string, scope: string[]) {
     const words = q.match(/[\p{L}\p{N}]+/gu)?.slice(0, 12);

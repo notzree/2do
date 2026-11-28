@@ -41,7 +41,7 @@ export async function sendReminderPush(
       privateKey: env.WEB_PUSH_PRIVATE_KEY!,
       publicKey,
     },
-    topic: id.replaceAll("-", ""),
+    topic: id.replace(/[^a-zA-Z0-9_-]/g, "").slice(-32),
   });
   // Workers fetch controls timeout and redirect handling. Notification encryption and VAPID
   // authentication are delegated to web-push.

@@ -9,7 +9,7 @@ export const guideTool = "guideGoogleConnection";
 const argsSchema = z.strictObject({ kind: service.optional() });
 export function connectionGuide(
   origin: string | undefined,
-  status: (kind: ConnectorKind) => Promise<{ account: string | null; configured: boolean }>,
+  status: (kind: ConnectorKind) => Promise<{ account: string | null; configured: boolean; reconnectRequired?: boolean }>,
 ): ElicitingProvider {
   const endpoint = new URL("https://google-connection-guide.internal/mcp");
   const provider = createMcpHandler(() => {
@@ -79,12 +79,12 @@ export function connectionGuide(
         });
       const actual = await status(kind);
       const label = connectorLabels[kind];
-      if (actual.account) return done(label + " is connected to " + actual.account + ".");
+      if (actual.account && !actual.reconnectRequired) return done(label + " is connected to " + actual.account + ".");
       if (!actual.configured || !origin)
         return done(label + " is unavailable until Google OAuth is configured for this planner.");
       if (state?.startsWith("visit:"))
         return done(
-          label + " is still disconnected. Finish Google consent in Connections and check again.",
+          label + (actual.reconnectRequired ? " needs fresh consent." : " is still disconnected.") + " Finish Google consent in Connections and check again.",
         );
       return inputRequired({
         requestState: "visit:" + kind,

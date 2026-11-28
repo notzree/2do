@@ -1,3 +1,5 @@
+import { importWorkoutPage } from "../src/connectors/workout-intake.ts";
+import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { env, runInDurableObject } from "cloudflare:test";
 import { expect, it, vi } from "vite-plus/test";
 import type { ConnectorEnv, GoogleConnection } from "../src/connectors/connection.ts";
@@ -59,12 +61,39 @@ it("imports wearable workouts through the Google connection and reconciles Fitne
     },
   ];
   let exercises = rows(4.2, 32);
+  const olderStart = new Date(+start - 45 * 86_400_000);
+  const older = rows(2, 20)[0];
+  older.dataPointName += "-old";
+  older.exercise.interval = {
+    startTime: olderStart.toISOString(),
+    endTime: new Date(+olderStart + 20 * 60_000).toISOString(),
+  };
+  let historical = [older];
+  const windows: string[] = [];
   let incomplete = false;
   let failNext = false;
+  const { publicKey, privateKey } = await generateKeyPair("RS256");
+  const jwk = { ...(await exportJWK(publicKey)), kid: "renamed", alg: "RS256" };
+  const renamedToken = await new SignJWT({ email: "renamed@example.test", email_verified: true })
+    .setSubject("fixture")
+    .setIssuer("https://accounts.google.com")
+    .setAudience("test-client")
+    .setIssuedAt()
+    .setExpirationTime("5m")
+    .setProtectedHeader({ alg: "RS256", kid: jwk.kid })
+    .sign(privateKey);
   const transport = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.pathname.endsWith("/certs")) return Response.json({ keys: [jwk] });
     if (url.host === "oauth2.googleapis.com")
-      return Response.json({ access_token: "test-access", expires_in: 3600, token_type: "Bearer" });
+      return Response.json({
+        access_token: "test-access",
+        expires_in: 3600,
+        token_type: "Bearer",
+        refresh_token: "renewed",
+        id_token: renamedToken,
+        scope: scopes("google-health", { importEvents: false, exportEvents: false }).join(" "),
+      });
     expect(url.host + url.pathname).toBe(
       "health.googleapis.com/v4/users/me/dataTypes/exercise/dataPoints:reconcile",
     );
@@ -84,14 +113,20 @@ it("imports wearable workouts through the Google connection and reconciles Fitne
       incomplete = false;
       return Response.json({ dataPoints: [], nextPageToken: "page-two" });
     }
-    return Response.json({ dataPoints: from <= date && date < to ? exercises : [] });
+    windows.push(from);
+    return Response.json({
+      dataPoints: [...historical, ...exercises].filter((row) => {
+        const day = row.exercise.interval.startTime.slice(0, 10);
+        return from <= day && day < to;
+      }),
+    });
   });
   const tick = () =>
     runInDurableObject(connection, async (obj, ctx) => {
       await (obj as GoogleConnection).alarm();
       // Drive subsequent pages explicitly instead of racing the runtime's 1ms alarm.
       await ctx.storage.deleteAlarm();
-      return !!ctx.storage.kv.get("workout-scan");
+      return !!(ctx.storage.kv.get("workout-scan") || ctx.storage.kv.get("workout-recent-scan"));
     });
   async function sync() {
     for (let i = 0; i < 6; i++) {
@@ -128,7 +163,7 @@ it("imports wearable workouts through the Google connection and reconciles Fitne
         token,
         permissions: scopes("google-health", { importEvents: false, exportEvents: false }),
         options: { importEvents: false, exportEvents: false },
-        installed,
+        installed: installed - 60 * 86_400_000,
       }),
     );
     await tick();
@@ -149,10 +184,52 @@ it("imports wearable workouts through the Google connection and reconciles Fitne
         data: { count: 3 },
       },
     });
+    const oldDay = olderStart.toISOString().slice(0, 10);
+    const oldDistance = async () =>
+      (
+        await request(
+          "plugin-metrics/fitness.distance/series?from=" + oldDay + "&to=" + nextReportDay(oldDay),
+        )
+      ).buckets[0].value;
+    const scanMarker = async () =>
+      runInDurableObject(
+        planner,
+        (_, ctx) =>
+          ctx.storage.sql
+            .exec<{ scan: string }>(
+              "SELECT scan FROM connected_workout WHERE id=?",
+              rows(0, 0)[0].dataPointName,
+            )
+            .one().scan,
+      );
     const achieved = async () =>
       (await request("planner-goals")).find((g: { id: string }) => g.id === goal.id).achieved;
     await sync();
+    expect(await oldDistance()).toBe(2);
+    const marker = await scanMarker();
+    windows.length = 0;
+    older.exercise.metricsSummary.distanceMillimeters = 3_000_000;
     await sync();
+    expect(windows).toHaveLength(1);
+    expect(await scanMarker()).toBe(marker);
+    expect(await oldDistance()).toBe(2);
+    const expireFullSweep = () =>
+      runInDurableObject(connection, (_, ctx) =>
+        ctx.storage.kv.put("workout-last-full", installed - 8 * 86_400_000),
+      );
+    const newConsent = await connection.begin(planner.id.toString(), "google-health", {
+      importEvents: false,
+      exportEvents: false,
+    });
+    if (!newConsent.url) throw new Error("Missing consent URL");
+    expect(
+      await connection.complete(new URL(newConsent.url).searchParams.get("state")!, "fixture"),
+    ).toBeNull();
+    expect((await connection.status("google-health")).account).toBe("renamed@example.test");
+    expect(await oldDistance()).toBe(2);
+    await expireFullSweep();
+    await sync();
+    expect(await oldDistance()).toBe(3);
     expect(await series("sessions")).toMatchObject({ value: 1, known: 1 });
     expect(await series("minutes")).toMatchObject({ value: 28 });
     const progress = await request("planner-goals/" + weekly.id + "/progress?day=" + date);
@@ -162,6 +239,7 @@ it("imports wearable workouts through the Google connection and reconciles Fitne
     const recent = await connectors.request(base + "/workouts", {}, testEnv);
     expect(await recent.json()).toEqual([
       { activity: "running", start: start.toISOString(), minutes: 28, km: 4.2 },
+      { activity: "running", start: olderStart.toISOString(), minutes: 28, km: 3 },
     ]);
     exercises = rows(5, 32);
     await sync();
@@ -179,6 +257,11 @@ it("imports wearable workouts through the Google connection and reconciles Fitne
     expect(await achieved()).toBe(true);
     await sync();
     expect(await series("sessions")).toMatchObject({ value: null, known: 0 });
+    expect(await oldDistance()).toBe(3);
+    historical = [];
+    await expireFullSweep();
+    await sync();
+    expect(await oldDistance()).toBeNull();
     expect(await achieved()).toBe(false);
     exercises = rows(5, 29);
     await sync();
@@ -189,4 +272,37 @@ it("imports wearable workouts through the Google connection and reconciles Fitne
   } finally {
     transport.mockRestore();
   }
+});
+
+it("resumes a pre-upgrade full cursor and keeps recent cursors separate for rollback", async () => {
+  const connection = (env as unknown as ConnectorEnv).GOOGLE_CONNECTION.getByName(
+    crypto.randomUUID(),
+  );
+  await runInDurableObject(connection, async (_, ctx) => {
+    const kv = ctx.storage.kv;
+    const source = { workouts: vi.fn().mockResolvedValue({ workouts: [] }) };
+    const apply = vi.fn().mockResolvedValue(true);
+    kv.put("workout-scan", {
+      id: "old",
+      epoch: "one",
+      earliest: "2026-09-01",
+      from: "2026-09-01",
+      to: "2026-10-01",
+      page: "resume",
+    });
+    expect(await importWorkoutPage(kv, source, Date.now(), "one", apply)).toBe("complete");
+    expect(source.workouts).toHaveBeenCalledWith("2026-09-01", "2026-10-01", "resume");
+    expect(apply).toHaveBeenLastCalledWith("old", [], true, undefined);
+    source.workouts.mockResolvedValueOnce({ workouts: [], nextPage: "more" });
+    expect(await importWorkoutPage(kv, source, Date.now(), "one", apply)).toBe("continue");
+    expect(kv.get("workout-scan")).toBeUndefined();
+    expect(kv.get("workout-recent-scan")).toBeTruthy();
+    expect(await importWorkoutPage(kv, source, Date.now(), "one", apply)).toBe("complete");
+    expect(apply).toHaveBeenLastCalledWith(
+      expect.any(String),
+      [],
+      false,
+      expect.objectContaining({ complete: true, singlePage: false }),
+    );
+  });
 });

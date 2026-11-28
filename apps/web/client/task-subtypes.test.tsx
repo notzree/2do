@@ -109,6 +109,15 @@ function renderTypes(enabled: boolean, details: object, compact = false) {
   );
 }
 
+it("offers the same add action before first use and after removal", () => {
+  const removed = { typeId: "study.session", revision: crypto.randomUUID(), source: "manual", data: null, schemaVersion: 1 };
+  for (const subtypes of [[], [removed]]) {
+    const markup = renderTypes(true, { subtypes });
+    expect(markup).toContain(">Add Session</button>");
+    expect(markup).not.toContain("Restore");
+  }
+});
+
 it.each([false, true])("shows an attached subtype's workflow actions (compact=%s)", (compact) => {
   const typeId = "study.session";
   const revision = crypto.randomUUID();

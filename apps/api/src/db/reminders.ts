@@ -51,7 +51,7 @@ export function migrateReminders(sql: SqlStorage) {
 		deviceId TEXT NOT NULL REFERENCES reminder_device(id) ON DELETE CASCADE,
 		due INTEGER NOT NULL, attempt INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(noticeId,deviceId)
 	);
-	CREATE INDEX IF NOT EXISTS reminder_push_due ON reminder_push(due)`);
+	CREATE INDEX IF NOT EXISTS reminder_push_due ON reminder_push(due); CREATE TABLE IF NOT EXISTS workspace_push(noticeId TEXT NOT NULL,deviceId TEXT NOT NULL REFERENCES reminder_device(id) ON DELETE CASCADE,due INTEGER NOT NULL,attempt INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(noticeId,deviceId)); CREATE INDEX IF NOT EXISTS workspace_push_due ON workspace_push(due)`);
   // Existing delivered notices may predate the independent occurrence ledger. Seed
   // once while the object is initializing so an upgrade preserves those deliveries.
   if (!hasReceipts)

@@ -3249,6 +3249,37 @@
     "pathTemplate": "/api/connections/{kind}"
   },
   {
+    "name": "readRecoveryDays",
+    "description": "Read authorized daily sleep, resting heart rate and HRV with personal baselines (exclusive end).",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "format": "date"
+        },
+        "to": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "method": "get",
+    "pathTemplate": "/api/connections/google-health/recovery",
+    "queryParameters": [
+      "from",
+      "to"
+    ]
+  },
+  {
     "name": "calendarSyncDirections",
     "description": "Executes PUT /api/connections/google-calendar/options",
     "annotations": {

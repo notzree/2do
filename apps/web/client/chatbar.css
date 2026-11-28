@@ -1,6 +1,6 @@
 /* The agent uses the notebook's surfaces, with warm stationery accents. */
 :root {
-	--chat-width: 25rem;
+	--chat-width: clamp(25rem, 32vw, 29rem);
 }
 .copilot,
 .copilot-fab {
@@ -37,34 +37,6 @@
 	font-size: 0.9rem;
 	font-weight: 600;
 }
-.agent-mark {
-	display: inline-grid;
-	place-items: center;
-	font: 700 1.25rem/1 "Baskervville", Georgia, serif;
-	color: var(--chat-amber);
-}
-.copilot-head {
-	display: flex;
-	align-items: center;
-	gap: 0.25rem;
-	min-height: 3.7rem;
-	padding: max(0.65rem, env(safe-area-inset-top)) 1rem 0.65rem 1.25rem;
-	border-bottom: 1px solid var(--line);
-}
-.chat-identity {
-	display: flex;
-	align-items: center;
-	gap: 0.65rem;
-	margin-right: auto;
-	font-size: 0.96rem;
-}
-.chat-identity .agent-mark {
-	width: 2rem;
-	height: 2rem;
-	border-radius: 0.65rem;
-	background: var(--chat-wash);
-	border: 1px solid color-mix(in srgb, var(--chat-amber) 22%, var(--line));
-}
 .chat-icon {
 	display: grid;
 	place-items: center;
@@ -75,46 +47,17 @@
 	background: transparent;
 	color: var(--muted);
 }
-.chat-switcher {
-	position: relative;
-	z-index: 2;
-	padding: 1rem 1.25rem 0;
-}
-.chat-picker,
 .chat-menu-item {
-	display: flex;
-	align-items: center;
-	gap: 0.65rem;
-	width: 100%;
-	text-align: left;
-	font-size: 0.84rem;
-	font-weight: 520;
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  width: 100%;
+  text-align: left;
+  font-size: .84rem;
 }
-.chat-picker {
-	min-height: 2.5rem;
-	padding: 0.5rem 0.8rem;
-	border: 1px solid var(--line);
-	border-radius: 0.8rem;
-	background: var(--panel);
-}
-.chat-picker > svg,
-.chat-menu-item > svg {
-	flex: none;
-	color: var(--muted);
-}
-.chat-picker > span,
-.chat-menu-item > span:first-of-type {
-	flex: 1;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.chat-picker > svg:last-child {
-	transition: transform 160ms ease-out;
-}
-.chat-picker[data-state="open"] > svg:last-child {
-	transform: rotate(180deg);
-}
+.chat-menu-item > svg { flex: none; }
+.chat-menu-item > span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-menu-item [data-state="checked"] { margin-left: auto; }
 .chat-menu {
 	width: var(--radix-dropdown-menu-trigger-width);
 	max-height: min(22rem, var(--radix-dropdown-menu-content-available-height));
@@ -214,77 +157,6 @@
 }
 .chat-starters svg {
 	color: var(--chat-amber);
-}
-.chat-paper-stack {
-	position: relative;
-	width: 5.75rem;
-	height: 5rem;
-	margin-bottom: 1.25rem;
-}
-.chat-paper-back,
-.chat-paper-note {
-	position: absolute;
-	width: 4rem;
-	height: 3.6rem;
-	border: 1px solid color-mix(in srgb, var(--chat-amber) 48%, var(--line));
-	border-radius: 0.62rem;
-}
-.chat-paper-back {
-	left: 0.65rem;
-	top: 0.65rem;
-	background: linear-gradient(135deg, #f3b87f, #c67951);
-	transform: rotate(-15deg);
-}
-.chat-paper-note {
-	display: flex;
-	flex-direction: column;
-	gap: 0.4rem;
-	align-items: flex-start;
-	right: 0.5rem;
-	top: 0.55rem;
-	padding: 0.5rem 0.6rem;
-	background: linear-gradient(145deg, #fff8e9, #f3dfc6);
-	box-shadow: 0 3px 7px var(--shadow);
-	transform: rotate(8deg);
-}
-.chat-binding {
-	display: flex;
-	gap: 0.26rem;
-	margin-bottom: 0.15rem;
-}
-.chat-binding i {
-	width: 3px;
-	height: 3px;
-	border-radius: 100%;
-	background: #bda991;
-}
-.chat-note-line {
-	display: flex;
-	align-items: center;
-	gap: 0.35rem;
-	height: 0.5rem;
-}
-.chat-note-line svg {
-	width: 0.65rem;
-	height: 0.65rem;
-	stroke: #91522e;
-	stroke-width: 2.5;
-}
-.chat-note-line span {
-	width: 0.45rem;
-	height: 0.45rem;
-	margin-inline: 0.1rem;
-	border: 1px solid #a28971;
-	border-radius: 2px;
-}
-.chat-note-line i {
-	width: 1.35rem;
-	height: 2px;
-	border-radius: 2px;
-	background: #b5997b;
-}
-.chat-note-line:last-child i {
-	width: 0.95rem;
 }
 .chat-log {
 	display: flex;
@@ -397,6 +269,7 @@
 	flex: none;
 }
 .chat-composer {
+	container-type: inline-size;
 	padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 	border-top: 1px solid var(--line);
 	background: var(--panel);
@@ -433,6 +306,14 @@
 	align-items: center;
 	gap: 0.5rem;
 	padding: 0 0.25rem 0.25rem 0.45rem;
+}
+.chat-composer-bar .chat-model-picker { min-width: 0; flex: 0 1 auto; }
+.chat-composer-bar .chat-model-picker select {
+	max-width: 100%; min-width: 0; min-height: 2rem; padding: .15rem .2rem;
+	font: inherit; font-size: .75rem; color: var(--muted); background: var(--panel); border: 0;
+}
+@container (max-width: 36rem) {
+	.chat-composer .chat-key-hint { display: none; }
 }
 .chat-composer-bar small {
 	margin-left: auto;
@@ -532,7 +413,6 @@
 		height: 2.75rem;
 	}
 	.chat-menu-item,
-	.chat-picker,
 	.chat-starters button {
 		min-height: 2.75rem;
 	}
@@ -548,9 +428,6 @@
 	.chat-delta,
 	.chat-dots i {
 		animation: none;
-	}
-	.chat-picker > svg:last-child {
-		transition: none;
 	}
 }
 .chat-attachment { display: flex; gap: .5rem; align-items: center; padding: 0 .8rem; font-size: .8rem; overflow-wrap: anywhere; }

@@ -1,5 +1,18 @@
 import { z } from "zod";
 
+export const chatModel = z.enum({
+  "GLM-4.7-Flash": "@cf/zai-org/glm-4.7-flash",
+  "Granite 4.0 H Micro": "@cf/ibm-granite/granite-4.0-h-micro",
+  "Gemma 4 26B": "@cf/google/gemma-4-26b-a4b-it",
+  "GPT-OSS 20B": "@cf/openai/gpt-oss-20b",
+  "GPT-OSS 120B": "@cf/openai/gpt-oss-120b",
+} as const);
+export type ChatModel = z.infer<typeof chatModel>;
+export const defaultChatModel = chatModel.enum["GLM-4.7-Flash"];
+export const chatModelSettings = z.object({ defaultModel: chatModel, override: chatModel.nullable() });
+export type ChatModelSettings = z.infer<typeof chatModelSettings>;
+export const chatTurnHeader = /^\[2do turn ([a-f0-9-]{36})(?: ([^\]\s]+))?(?: gmail=([a-f0-9-]{36}))?\]\n/;
+
 export const chatTitle = z.strictObject({ title: z.string().trim().min(1).max(100) });
 export const sideChat = chatTitle.extend({
   id: z.uuid(),

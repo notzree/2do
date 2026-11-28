@@ -75,6 +75,8 @@ const surfaces: Record<string, string[]> = {
   "Connected accounts": [...connectorAgentToolNames],
 };
 const nonToolPaths: Record<string, string> = {
+  getChatModelSettings: "chat composer and Agent settings",
+  setChatModel: "manual model selection in chat or settings",
   getAgentInboxCounts: "notebook sidebar attention badge",
   readAgentInboxItems: "batched conversation card reads",
   listAgentActivity: "authenticated Agents activity timeline",
@@ -99,6 +101,8 @@ const nonToolPaths: Record<string, string> = {
   authorizeConnection: "OAuth in the browser",
   completeConnection: "Google callback",
   recentWearableWorkouts: "private recent workout list in Connections",
+  setHealthOptions: "human recovery, chat and workout tracking settings",
+  backfillWorkoutTasks: "explicit workout tracking for a selected date range in Connections",
   setMailSuggestions: "human content-access setting",
 };
 

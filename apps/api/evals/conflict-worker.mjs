@@ -1,7 +1,15 @@
 // Staged next to the production bundle only for the local Copilot evaluations.
-import { UserPlanner as ProductionPlanner } from "./index.js";
+import { UserPlanner as ProductionPlanner, GoogleConnection as ProductionConnection } from "./index.js";
 export { default } from "./index.js";
 export * from "./index.js";
+
+const testMailGeneration="8f9cc11b-63d9-4a53-ac0b-9a4dc1f38fe1";
+export class GoogleConnection extends ProductionConnection {
+  async historyRequest(request,turn,calendar,page,generation) {
+    if(generation!==testMailGeneration || page!==0 || !request.includes("Maya")) throw new Error("Unexpected fixture search");
+    return {messages:[{id:"synthetic-maya",subject:"Maya's slides",plaintextBody:"The deck is called Poppy Orchard.",viewUrl:"https://mail.google.com/mail/#all/synthetic-maya"}],more:false,nextPage:null};
+  }
+}
 
 export class UserPlanner extends ProductionPlanner {
 	async finishReminderBrief(id, order) {
@@ -12,6 +20,19 @@ export class UserPlanner extends ProductionPlanner {
 
 	async fetch(request) {
 		const url=new URL(request.url);
+    if(url.pathname==="/api/tasks" && url.searchParams.has("syntheticGmailConnection")) {
+      await this.setMailConsent(100,testMailGeneration);
+      return Response.json({connected:true});
+    }
+    if(url.pathname==="/api/tasks" && url.searchParams.has("syntheticArrival")) {
+      const owner="dev:local", since=100;
+      await this.rememberConnectorOwner(owner);
+      await this.setMailConsent(since);
+      const message={id:"fixture-gate",thread:"fixture-flight",source:"https://mail.google.com/mail/#all/synthetic",since,receivedAt:Date.now(),
+        decision:{mode:"now",summary:"Flight ZX42 now boards at gate D9",evidence:"Please board at D9.",needsBody:false,actions:[]}};
+      await this.receiveMail(message); await this.receiveMail(message);
+      return Response.json({accepted:true});
+    }
 		if(request.method==="GET" && url.pathname==="/api/reminders" && url.searchParams.has("evalBriefResult"))
 			return Response.json({result:this.ctx.storage.kv.get("eval:brief-result")??null});
 		if(request.method==="PUT" && url.pathname.startsWith("/api/reminders/") &&

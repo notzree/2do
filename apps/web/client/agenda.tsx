@@ -57,11 +57,6 @@ export function TaskList({
             (!day || scheduledOnDay(task,day)) && timeRange(task), dueLabel(task),
             task.durationMinutes && task.durationMinutes + " min",
             context && "In " + context,
-            allChildren.length > 0 &&
-              allChildren.filter((t) => t.completed).length +
-                "/" +
-                allChildren.length +
-                " subtasks",
           ]
             .filter(Boolean)
             .join(" · ");
@@ -97,6 +92,7 @@ export function TaskList({
                 <div className="task-copy">
                   <TaskHints
                     task={task}
+                    subtasks={allChildren}
                     inspect={() => open(task)}
                     meta={meta}
                     title={

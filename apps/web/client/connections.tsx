@@ -2,17 +2,17 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { paths } from "./openapi.d.ts";
 import { api } from "./query.ts";
-import { connectorKind, connectorLabels, type ConnectorKind as Kind } from "@2do/api/connectors";
+import { defaultHealthOptions, type HealthOptions, connectorKind, connectorLabels, type ConnectorKind as Kind } from "@2do/api/connectors";
 
 type Status =
   paths["/api/connections/{kind}"]["get"]["responses"][200]["content"]["application/json"];
 type Directions = Status["directions"];
 const initial: Directions = { importEvents: true, exportEvents: false };
 const key = (kind: Kind) => ["planner", "connections", kind];
-async function authorize(kind: Kind, options: Directions) {
+async function authorize(kind: Kind, options: Directions, health?: HealthOptions) {
   const { data } = await api.POST("/api/connections/{kind}/authorize", {
     params: { path: { kind } },
-    body: kind === "google-calendar" ? options : {},
+    body: kind === "google-calendar" ? options : health ?? {},
   });
   if (!data) throw new Error("Could not start Google sign-in.");
   window.location.assign(data.url);
@@ -24,6 +24,56 @@ function useConnection(kind: Kind) {
       (await api.GET("/api/connections/{kind}", { params: { path: { kind } } })).data!,
     refetchInterval: (query) => (query.state.data?.account ? 30_000 : false),
   });
+}
+
+function BackfillWorkouts() {
+  const client = useQueryClient();
+  const [from, setFrom] = useState(""),
+    [through, setThrough] = useState("");
+  const run = useMutation({
+    mutationFn: async () => {
+      const end = new Date(through + "T00:00:00Z");
+      end.setUTCDate(end.getUTCDate() + 1);
+      return (
+        await api.POST("/api/connections/google-health/track", {
+          body: { from, to: end.toISOString().slice(0, 10) },
+        })
+      ).data!;
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ["planner"] }),
+  });
+  return (
+    <details>
+      <summary>Track earlier workouts</summary>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          run.mutate();
+        }}
+      >
+        <label>
+          From <input type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
+        </label>
+        <label>
+          Through{" "}
+          <input
+            type="date"
+            required
+            min={from}
+            value={through}
+            onChange={(e) => setThrough(e.target.value)}
+          />
+        </label>
+        <button disabled={run.isPending}>Track workouts</button>
+        {run.data && (
+          <p role="status">
+            {run.data.newItems} new matches or entries from {run.data.examined} workouts.
+          </p>
+        )}
+        {run.error && <p role="alert">{run.error.message}</p>}
+      </form>
+    </details>
+  );
 }
 
 function RecentWorkouts() {
@@ -50,9 +100,9 @@ function RecentWorkouts() {
 }
 
 const descriptions: Record<Kind, string> = {
-  gmail: "Track new inbox messages. You can enable task suggestions for this account.",
+  gmail: "Copilot checks new arrivals and can message you in Main, save a digest, or stay quiet. It searches older email only when you ask in Main.",
   "google-calendar": "Import your primary calendar and publish selected events to a dedicated 2do calendar.",
-  "google-health": "With Fitness enabled, 2do stores your Fitbit and Pixel Watch workout type, time, minutes and distance for activity reports and goals. Copilot and your connected planner tools can read those totals. Import starts 30 days back and checks every 15 minutes. Disconnecting removes the imported workouts and their goal credit.",
+  "google-health": "See daily sleep, resting heart rate and HRV in your planner. Fitness can import recorded activities for goals and complete matching todos. Workout history starts 30 days back. Disconnecting clears imported measurements and goal credit.",
 };
 
 function Connection({ kind }: { kind: Kind }) {
@@ -73,7 +123,7 @@ function Connection({ kind }: { kind: Kind }) {
       }
     },
     onSettled: () => {
-      if (kind === "google-health") void client.invalidateQueries({ queryKey: ["planner", "reports"] });
+      if (kind === "google-health") { void client.invalidateQueries({ queryKey: ["planner", "reports"] }); void client.invalidateQueries({queryKey:["planner","recovery"]}); }
       return client.invalidateQueries({ queryKey: key(kind) });
     },
   });
@@ -81,7 +131,18 @@ function Connection({ kind }: { kind: Kind }) {
     mutationFn: (enabled:boolean) => api.PUT("/api/connections/gmail/suggestions", {body:{enabled}}),
     onSuccess: () => client.invalidateQueries({queryKey:key(kind)}),
   });
+  const healthAction = useMutation({
+    mutationFn: async (options: HealthOptions) => {
+      const { data } = await api.PUT("/api/connections/google-health/options", { body: options });
+      if (!data?.authorized) await authorize(kind, initial, options);
+    },
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: key(kind) });
+      await client.invalidateQueries({ queryKey: ["planner", "recovery"] });
+    },
+  });
   const status = query.data;
+  const health = status?.health ?? defaultHealthOptions;
   return (
     <section className="connection-card" id={"connection-" + kind} tabIndex={-1}>
       <h2>{connectorLabels[kind]}</h2>
@@ -98,8 +159,16 @@ function Connection({ kind }: { kind: Kind }) {
       {status?.account && kind === "gmail" && <label>
         <input type="checkbox" id="gmail-suggestions" checked={!!status.mailSuggestions} disabled={suggestions.isPending}
           onChange={event => suggestions.mutate(event.target.checked)} />
-        Use Workers AI to suggest tasks from new email subjects and short excerpts in Needs attention
+        Let Copilot triage new arrivals and message me in Main
       </label>}
+      {status?.account && kind==="gmail" && <p>{status.gmailHistory ? "Gmail search available in Main." : "Gmail history search needs the agent OAuth client and a reconnect."}</p>}
+      {status?.account && kind==="google-health" && <fieldset disabled={healthAction.isPending}><legend>Use Fitbit data</legend>
+        {([["recovery","Show recovery in Week and Month"],["chatRecovery","Let Copilot read recovery"],["trackWorkouts","Track workouts in todos with Fitness"]] as const).map(([field,label])=>
+          <label key={field}><input type="checkbox" checked={health[field]} disabled={field==="chatRecovery" && !health.recovery}
+            onChange={e=>healthAction.mutate({...health,[field]:e.target.checked})}/>{label}</label>)}
+      </fieldset>}
+      {status?.account && kind==='google-health' && health.trackWorkouts && <BackfillWorkouts/>}
+      {healthAction.error && <p role="alert">{healthAction.error.message}</p>}
       {suggestions.error && <p role="alert">{suggestions.error.message}</p>}
       {status && kind === "google-calendar" && (
         <fieldset disabled={mutation.isPending}>
@@ -122,7 +191,7 @@ function Connection({ kind }: { kind: Kind }) {
           ))}
         </fieldset>
       )}
-      {status && !status.configured && <p>Google credentials are required on the API Worker.</p>}
+      <p><a href="/privacy/" target="_blank" rel="noreferrer">How 2do uses your Google data</a></p>
       <div className="connection-actions">
         <button
           type="button"

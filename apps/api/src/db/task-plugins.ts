@@ -48,6 +48,9 @@ function classificationStatus(due: number | null | undefined): TaskDetails["clas
 }
 
 export class SqliteTaskPluginDatabase {
+  wearable(taskId:string) {
+    return this.db.get<{activity:string;start:string;minutes:number;elapsedMinutes:number;km:number|null}>(sql`SELECT w.activity,w.start,w.minutes,w.elapsedMinutes,w.km FROM connected_workout w JOIN workout_task_link l ON l.workoutId=w.id WHERE l.taskId=${taskId}`);
+  }
 	readonly workflows: WorkflowDatabase;
 	readonly reports: SqlitePluginReportDatabase;
 	constructor(private readonly db: PlannerStore) {

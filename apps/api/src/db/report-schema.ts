@@ -50,6 +50,36 @@ export const connectedWorkouts = sqliteTable(
   (t) => [index("workout_account_start").on(t.account, t.start)],
 );
 
+export const workoutLinks = sqliteTable("workout_task_link", {
+  workoutId: text()
+    .primaryKey()
+    .references(() => connectedWorkouts.id, { onDelete: "cascade" }),
+  taskId: text().unique(),
+  state: text().notNull(),
+  revision: integer(),
+  subtypeRevision: text(),
+  question: text().unique(),
+  choices: text().notNull().default("{}"),
+  metricSource: text().notNull().default("wearable"),
+  completedHere: integer().notNull().default(0),
+});
+export const mailAttention = sqliteTable(
+  "gmail_attention",
+  {
+    id: text().primaryKey(),
+    thread: text().notNull(),
+    item: text().notNull(),
+    title: text().notNull(),
+    mode: text().notNull(),
+    due: integer(),
+    sourceTime: integer().notNull(),
+    source: text().notNull(),
+  },
+  (t) => [
+    index("mail_attention_due").on(t.due),
+    index("mail_attention_thread").on(t.thread, t.sourceTime),
+  ],
+);
 export const connectedWorkoutMetrics = sqliteTable(
   "connected_workout_metric",
   {

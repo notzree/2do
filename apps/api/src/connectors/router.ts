@@ -2,16 +2,16 @@ import { HTTPException } from "hono/http-exception";
 import { errors } from "jose";
 import { z } from "zod";
 import { identify } from "../access.ts";
-import { verifiedGoogleIdentity } from "./auth.ts";
+import { connectorOrigin, verifiedGoogleIdentity } from "./auth.ts";
 import type { ConnectorEnv } from "./connection.ts";
 import { plannerApi } from "../routes/planner-api.ts";
 import { connectionOperations as ops, connectionGuideResult } from "../routes/connections.ts";
 import { plannerScopeHeader } from "../interfaces/notebook.ts";
-import type { ConnectorKind } from "../interfaces/connectors.ts";
+import { healthOptions, type ConnectorKind } from "../interfaces/connectors.ts";
 import { bodyLimit } from "hono/body-limit";
 
 type Bindings = ConnectorEnv & Pick<Env, "ACCESS_ISSUER" | "ACCESS_AUD" | "LOCAL_PLANNER">;
-type Context = { Bindings: Bindings; Variables: { owner: string } };
+type Context = { Bindings: Bindings; Variables: { owner: string; identity: string } };
 const notice = z.object({
   subscription: z.string(),
   message: z.object({ data: z.string().max(4096) }),
@@ -19,15 +19,16 @@ const notice = z.object({
 const mailbox = z.object({ emailAddress: z.email(), historyId: z.union([z.string(), z.number()]) });
 export const connectors = plannerApi<Context>();
 connectors.post("/hooks/gmail", bodyLimit({ maxSize: 16_384 }), async (c) => {
-  const { GOOGLE_CONNECTOR_ORIGIN, GMAIL_PUSH_SERVICE_ACCOUNT, GMAIL_PUSH_SUBSCRIPTION } = c.env;
-  if (!GOOGLE_CONNECTOR_ORIGIN || !GMAIL_PUSH_SERVICE_ACCOUNT || !GMAIL_PUSH_SUBSCRIPTION)
+  const { GMAIL_PUSH_SERVICE_ACCOUNT, GMAIL_PUSH_SUBSCRIPTION } = c.env;
+  const origin = connectorOrigin(c.env);
+  if (!origin || !GMAIL_PUSH_SERVICE_ACCOUNT || !GMAIL_PUSH_SUBSCRIPTION)
     return c.body(null, 503);
   const bearer = c.req.header("Authorization");
   if (!bearer?.startsWith("Bearer ")) return c.body(null, 401);
   try {
     const identity = await verifiedGoogleIdentity(
       bearer.slice(7),
-      new URL("/hooks/gmail", GOOGLE_CONNECTOR_ORIGIN).href,
+      new URL("/hooks/gmail", origin).href,
     );
     if (identity.email !== GMAIL_PUSH_SERVICE_ACCOUNT.toLowerCase()) return c.body(null, 403);
   } catch (e) {
@@ -73,10 +74,11 @@ const guard = async (c: import("hono").Context<Context>, next: import("hono").Ne
   if (
     c.req.method !== "GET" &&
     origin &&
-    origin !== (c.env.GOOGLE_CONNECTOR_ORIGIN ?? new URL(c.req.url).origin)
+    origin !== (connectorOrigin(c.env) ?? new URL(c.req.url).origin)
   )
     return c.json({ error: "Invalid request origin." }, 403);
   c.set("owner", owner);
+  c.set("identity",identity);
   c.header(plannerScopeHeader, owner);
   await next();
 };
@@ -99,10 +101,11 @@ connectors.openapi(ops.begin, async (c) => {
   if (kind === "google-calendar" && !("importEvents" in body))
     throw new HTTPException(400, { message: "Choose your calendar sync directions." });
   const options = {
-    importEvents: kind === "google-calendar" && body.importEvents === true,
-    exportEvents: kind === "google-calendar" && body.exportEvents === true,
+    importEvents: kind === "google-calendar" && "importEvents" in body && body.importEvents === true,
+    exportEvents: kind === "google-calendar" && "exportEvents" in body && body.exportEvents === true,
   };
-  const result = await connection(c, kind).begin(c.get("owner"), kind, options);
+  if(kind==="gmail") await planner(c).rememberConnectorOwner(c.get("identity"));
+  const result = await connection(c, kind).begin(c.get("owner"), kind, options,kind==="google-health" ? healthOptions.safeParse(body).data : undefined);
   if ("error" in result) throw new HTTPException(result.status, { message: result.error });
   return c.json({ url: result.url }, 200);
 });
@@ -112,13 +115,25 @@ connectors.openapi(ops.callback, async (c) => {
   const error = await connection(c, c.req.valid("param").kind).complete(state, code);
   if (error) return c.text(error, 400);
   return c.redirect(
-    new URL("/app/settings?section=connections", c.env.GOOGLE_CONNECTOR_ORIGIN).href,
+    new URL("/app/settings?section=connections", connectorOrigin(c.env)).href,
     303,
   );
+});
+connectors.openapi(ops.healthOptions,async c=>c.json({authorized:await connection(c,"google-health").setHealthOptions(c.req.valid("json"))},200));
+connectors.openapi(ops.backfill,async c=>{
+  const {from,to}=c.req.valid("json");
+  const result=await connection(c,"google-health").backfillWorkouts(from,to);
+  if(!result) return c.json({error:"Enable Fitness and workout tracking first."},409);
+  return c.json(result,200);
+});
+connectors.openapi(ops.recovery,async c=>{
+  const {from,to}=c.req.valid("query");
+  return c.json(await connection(c,"google-health").recoveryDays(from,to),200);
 });
 connectors.openapi(ops.recentWorkouts, async (c) => c.json(await planner(c).recentWearableWorkouts(), 200));
 connectors.openapi(ops.mailSuggestions, async (c) => {
   const {enabled} = c.req.valid("json");
+  if(enabled) await planner(c).rememberConnectorOwner(c.get("identity"));
   if (!(await connection(c, "gmail").setMailSuggestions(enabled)))
     return c.json({error:"Connect Gmail first."}, 409);
   return c.json({enabled}, 200);

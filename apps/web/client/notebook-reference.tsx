@@ -6,7 +6,8 @@ import type { DayBuffer } from "./day-buffer.ts";
 import { TaskList, type ListActions } from "./agenda.tsx";
 import { DependencyGraph } from "./graph.tsx";
 import { GoalReference } from "./planner-goals.tsx";
-import { carryoverShadowLabel, timeRange, dueLabel, isCarryoverShadow } from "./calendar.ts";
+import { timeRange, dueLabel, isCarryoverShadow } from "./calendar.ts";
+import { CarryoverShadow } from "./carryover-shadow.tsx";
 import { TaskTitle } from "./task-title.tsx";
 import { TaskHints } from "./task-hints.tsx";
 
@@ -46,7 +47,7 @@ export function NotebookReference({ node, selected }: NodeViewProps) {
       {node.type.name === "graphRef" && task ? (
         <GraphEmbed task={task} actions={actions} />
       ) : task && isCarryoverShadow(task, buffer.date) ? (
-        <span className="muted">{carryoverShadowLabel(task, buffer.date)}</span>
+        <CarryoverShadow task={task} day={buffer.date} />
       ) : (
         <>
           <input
@@ -70,6 +71,7 @@ export function NotebookReference({ node, selected }: NodeViewProps) {
             {task ? (
               <TaskHints
                 task={task}
+                subtasks={actions.plan.tasks.filter(child => child.parentId === task.id)}
                 inspect={() => actions.open(task)}
                 meta={[timeRange(task),dueLabel(task)].filter(Boolean).join(" · ")}
                 title={

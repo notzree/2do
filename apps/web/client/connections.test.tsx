@@ -27,6 +27,7 @@ it("shows Fitbit workouts only on the connected Google Health card", () => {
   const html = render();
   const health = html.slice(html.indexOf('id="connection-google-health"'));
   expect(health).toContain("Google Health (Fitbit)");
+  expect(health).toContain('href="/privacy/"');
   expect(health).toContain("4.2 km");
   expect(health).toContain("28 min");
   expect(health).not.toContain("Sync directions");

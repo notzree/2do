@@ -114,6 +114,10 @@ npm test -w @2do/web -- --run client/task-subtypes.test.tsx client/subtype-field
 If the HTTP contract changes, update the shared schemas and Hono route metadata, run `npm run openapi`, then `npm run openapi:check`. The generator writes the OpenAPI JSON, web client declarations and opted-in MCP catalog together. Plugin labels and classification instructions are authored domain decisions.
 
 
+## Connector subscriptions
+
+A built-in plugin can declare a versioned `subscriptions` entry. The Fitness declaration consumes `google-health.workout` v1 and describes which subtype, planned activities and initial task data fit a recorded session. `TaskPlugins.connectorSubscriptions()` checks the producer fact/version and the installation epoch in the host grant for each consumer. The connector owns OAuth and synchronization. The planner applies the resulting task and source link in the same transaction. Use the bounded, explicitly requested workout backfill to process previously imported records. See [Fitness](./fitness.ts), [workout tracking](../core/workout-tracking.ts) and the [connector tests](../../test/proactive-connectors.test.ts).
+
 ## Goal subtypes
 
 A plugin can register several `goalSubtypes` alongside its task subtypes. Give each rule a namespaced ID, label, version, editable fields, and the IDs of its own confirmed metrics. Implement `period(config, day)` to select a half-open range of civil days (or all records) and `evaluate(config, observations, day)` to return progress text and whether the evidence satisfies the goal. Keep recurring period progress separate from one-time goal achievement. Fitness evaluates distance and elapsed minutes on the same recorded run. Budgeting sums one currency for one calendar month. See [goal interfaces](../interfaces/goals.ts) and [Fitness](./fitness.ts).

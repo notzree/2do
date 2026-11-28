@@ -285,3 +285,21 @@ it.each([false, true])(
 		});
 	},
 );
+
+it("resolves connector subscriptions independently per plugin grant and installation epoch", async()=>{
+  const stub=env.USER_PLANNER.getByName(crypto.randomUUID());
+  await runInDurableObject(stub,(_,ctx)=>{
+    const db=new SqlitePlannerDatabase(drizzle(ctx.storage)),pluginsDb=new SqliteTaskPluginDatabase(drizzle(ctx.storage));
+    const subscriber=(p:TaskPlugin):TaskPlugin=>({...p,subscriptions:[{
+      fact:"google-health.workout",version:1,subtypeId:p.subtypes[0].id,
+      describe:row=>({title:row.activity,data:{},matches:()=>false}),
+    }]});
+    const host=new TaskPlugins(db,pluginsDb,[subscriber(study),subscriber(health)]);
+    host.setEnabled("study",true);host.setEnabled("health",true);
+    const grants=pluginsDb.installations();
+    expect(host.connectorSubscriptions("google-health.workout",1,grants).map(s=>s.subtypeId)).toEqual(["study.session","health.ride"]);
+    host.setEnabled("health",false);host.setEnabled("health",true);
+    expect(host.connectorSubscriptions("google-health.workout",1,grants).map(s=>s.subtypeId)).toEqual(["study.session"]);
+    expect(host.connectorSubscriptions("google-health.workout",2,grants)).toEqual([]);
+  });
+});

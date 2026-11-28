@@ -57,7 +57,7 @@ type BriefJob = {
   due: number;
   deadline: number;
 };
-type DeviceJob = { noticeId: string; deviceId: string; attempt: number; document: string };
+type DeviceJob = { workspace:number; noticeId: string; deviceId: string; attempt: number; document: string };
 type InboxNotification = {
   id: string;
   title: string;
@@ -73,7 +73,7 @@ function civilTime(day: Temporal.PlainDate | string, time: string, zone: string)
   return Temporal.PlainDate.from(day).toZonedDateTime({ timeZone: zone, plainTime: time })
     .epochMilliseconds;
 }
-function nextDaily(time: string, zone: string, now: number) {
+export function nextDaily(time: string, zone: string, now: number) {
   const day = zoned(now, zone).toPlainDate();
   const today = civilTime(day, time, zone);
   return today > now ? today : civilTime(day.add({ days: 1 }), time, zone);
@@ -328,6 +328,7 @@ export class PlannerReminders {
       (SELECT min(due) FROM reminder_routine_run) AS routine,
       (SELECT min(due) FROM reminder_brief) AS brief,
       (SELECT min(due) FROM reminder_push) AS push,
+      (SELECT min(due) FROM workspace_push) AS workspacePush,
       (SELECT 1 FROM reminder_rule WHERE scanAfter IS NOT NULL LIMIT 1) AS backfill`)
       .one();
     const pending = Object.values(row).filter((at): at is number => at !== null);
@@ -678,17 +679,21 @@ export class PlannerReminders {
     return { id };
   }
 
+  queueWorkspacePush(id:string,now:number) {
+    if(pushPublicKey(this.env)) this.sql.exec("INSERT OR IGNORE INTO workspace_push(noticeId,deviceId,due) SELECT ?,id,? FROM reminder_device",id,now);
+  }
+
   private claimPush(now: number): DeviceJob | undefined {
     const job = this.sql
       .exec<DeviceJob>(
-        `SELECT p.*,d.document FROM reminder_push p
+        `SELECT p.*,d.document FROM (SELECT *,0 AS workspace FROM reminder_push UNION ALL SELECT *,1 FROM workspace_push) p
 			JOIN reminder_device d ON p.deviceId=d.id WHERE p.due<=? ORDER BY p.due LIMIT 1`,
         now,
       )
       .toArray()[0];
     if (job)
       this.sql.exec(
-        "UPDATE reminder_push SET due=?,attempt=attempt+1 WHERE noticeId=? AND deviceId=?",
+        `UPDATE ${job.workspace?'workspace_push':'reminder_push'} SET due=?,attempt=attempt+1 WHERE noticeId=? AND deviceId=?`,
         now + minute,
         job.noticeId,
         job.deviceId,
@@ -810,7 +815,8 @@ export class PlannerReminders {
     for (let i = 0; i < 4; i++) {
       const job = await commit(() => (this.settings().paused ? undefined : this.claimPush(now)));
       if (!job) return;
-      const notice = this.sql
+      const table=job.workspace?'workspace_push':'reminder_push';
+      const notice = job.workspace ? this.sql.exec<{id:string;title:string;body:string;action:null;expires:number}>("SELECT id,'Twodo' AS title,'You have an update in Main.' AS body,NULL AS action,? AS expires FROM agent_inbox WHERE id=? AND status IN ('pending','published')",now+3600000,job.noticeId).toArray()[0] : this.sql
         .exec<Notice>("SELECT * FROM reminder_notice WHERE id=?", job.noticeId)
         .toArray()[0];
       const settings = this.settings();
@@ -818,7 +824,7 @@ export class PlannerReminders {
       if (quietEnd > now || settings.paused) {
         await commit(() =>
           this.sql.exec(
-            "UPDATE reminder_push SET due=? WHERE noticeId=? AND deviceId=?",
+            `UPDATE ${table} SET due=? WHERE noticeId=? AND deviceId=?`,
             quietEnd,
             job.noticeId,
             job.deviceId,
@@ -846,13 +852,13 @@ export class PlannerReminders {
           );
         else if ((status === 429 || status >= 500) && job.attempt < 5)
           this.sql.exec(
-            "UPDATE reminder_push SET due=? WHERE noticeId=? AND deviceId=? AND attempt=?",
+            `UPDATE ${table} SET due=? WHERE noticeId=? AND deviceId=? AND attempt=?`,
             now + Math.pow(2, job.attempt) * minute,
             ...keys,
           );
         else
           this.sql.exec(
-            "DELETE FROM reminder_push WHERE noticeId=? AND deviceId=? AND attempt=?",
+            `DELETE FROM ${table} WHERE noticeId=? AND deviceId=? AND attempt=?`,
             ...keys,
           );
       });

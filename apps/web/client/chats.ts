@@ -1,6 +1,6 @@
 import {currentAgents,openAgents,chatLocation} from "./agents-navigation.ts";
 import { captureDraftSelection } from "./agent-editor.ts";
-import { setActivePanel } from "./workspace-panels.ts";
+import { setActivePanel, useWorkspacePanels } from "./workspace-panels.ts";
 import { followDeviceSubmission,tabIdentity } from "./device-delivery.ts";
 import { usePreferences } from "./preference-store.ts";
 import { dayKey } from "./calendar.ts";
@@ -15,16 +15,26 @@ export const chatsQuery = queryOptions({
   refetchInterval:30000,
 	queryFn: async ({ signal }) => chatList.parse((await api.GET("/api/chats", { params:{query:{view:"directory"}}, signal })).data),
 });
+type ChatAttachment = {id: string; name: string};
+export type OutgoingMessage = {
+	key: string;
+	text: string;
+	timestamp: string;
+	after: string;
+	submissionId?: string;
+	attachment?: ChatAttachment;
+};
 type Composer = {
 	scope?: string[];
 	replyTarget?: import("./agent-inbox-api.ts").ChatReplyTarget;
 	draft: string;
-	attachment?: {id:string;name:string};
+	attachment?: ChatAttachment;
 	isNew?: boolean;
 	busy?: boolean;
 	admitting?: boolean;
 	error?: string;
 	retry?: { body: string; key: string; message: string };
+	outgoing?: OutgoingMessage;
 	version?: number;
 };
 export const emptyComposer: Composer = { draft: "" };
@@ -40,11 +50,28 @@ function update(id: string, patch: Partial<Composer>) {
 	}));
 }
 let selectedTaskForChat: string | undefined;
+let quickChatOrigin: HTMLElement | null = null;
 export function captureChatTask(taskId?:string) { selectedTaskForChat = taskId; }
 export function selectChat(id: string) {
 	if(currentAgents()) {useChats.setState({selected:id});openAgents(chatLocation(id));return;}
+	if (useWorkspacePanels.getState().activePanel?.kind !== "chat") {
+		const target = document.activeElement;
+		quickChatOrigin = target instanceof HTMLElement && target !== document.body ? target : null;
+	}
 	useChats.setState((s) => ({ selected: id, focus: s.focus + 1 }));
 	setActivePanel({ kind: "chat" });
+}
+export function closeQuickChat() {
+	const origin = quickChatOrigin;
+	quickChatOrigin = null;
+	setActivePanel(null);
+	requestAnimationFrame(() => {
+		if (useWorkspacePanels.getState().activePanel) return;
+		const target = origin?.isConnected && origin.getClientRects().length
+			? origin : document.querySelector<HTMLElement>("[data-chat-launch]");
+		if (target?.matches(".ProseMirror")) target.dispatchEvent(new Event("notebook-refocus"));
+		else target?.focus({ preventScroll: true });
+	});
 }
 export function newSideChat() {
 	const empty = Object.entries(useChats.getState().composers).find(
@@ -76,7 +103,7 @@ export async function registerDraftChat(id:string,title:string){
   update(id,{isNew:false});
   void queryClient.invalidateQueries({queryKey:chatsQuery.queryKey});
 }
-export async function sendChat(id: string, message: string) {
+export async function sendChat(id: string, message: string, afterMessage?: string) {
 	const body = message.trim();
 	const composer = useChats.getState().composers[id] ?? emptyComposer;
 	if ((!body && !composer.attachment) || composer.busy) return;
@@ -97,15 +124,19 @@ export async function sendChat(id: string, message: string) {
 					key: crypto.randomUUID(),
 					message: `[Planner date ${dayKey(new Date())}, ${Intl.DateTimeFormat().resolvedOptions().timeZone}]\n\n${authored}`,
 				};
-	update(id, { draft: "", replyTarget:undefined, busy: true, admitting: true, error: undefined, retry });
-	const client = chatClient(id,scope,await tabIdentity());
+	const outgoing = afterMessage === undefined ? undefined : {
+		key: retry.key, text: request, timestamp: new Date().toISOString(), after: afterMessage, attachment: composer.attachment,
+	};
+	update(id, { draft: "", replyTarget:undefined, busy: true, admitting: true, error: undefined, retry, outgoing });
 	try {
+		const client = chatClient(id,scope,await tabIdentity());
 		await registerDraftChat(id,request);
 		const receipt = await client.send({
 			message: { kind: "user", body: retry.message },
 			idempotencyKey: retry.key,
 		});
-		update(id, { version: (composer.version ?? 0) + 1, admitting: false, retry: undefined, attachment: undefined, scope: undefined });
+		update(id, { version: (composer.version ?? 0) + 1, admitting: false, retry: undefined, attachment: undefined, scope: undefined,
+			outgoing: outgoing && { ...outgoing, submissionId: receipt.submissionId } });
 		// Keep following this submission even when the sidebar switches conversations.
 		if (owner && getVerifiedScope() === owner) {
 			await followDeviceSubmission(owner,id,receipt,prefs,originUrl,client,draft);
@@ -120,7 +151,7 @@ export async function sendChat(id: string, message: string) {
 			...(unadmitted && { draft: body }),
 		});
 	} finally {
-		update(id, { busy: false, admitting: false });
+		update(id, { busy: false, admitting: false, outgoing: undefined });
 		void refreshPlanner();
 	}
 }

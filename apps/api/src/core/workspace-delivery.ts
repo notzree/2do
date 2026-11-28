@@ -3,6 +3,7 @@ import type { WorkspaceInput } from "../agents/workspace-runtime.ts";
 import type { AgentsWorkspace } from "./agents-workspace.ts";
 import type { CommitTaskWrite } from "../interfaces/database.ts";
 import { PlannerError } from "./planner-error.ts";
+import { defaultChatModel } from "../interfaces/chats.ts";
 
 type Receipt = { submissionId: string; uid: string; acceptedAt: string };
 
@@ -62,6 +63,24 @@ export class WorkspaceDelivery {
       SELECT min(due) FROM agent_history_job UNION ALL SELECT min(due) FROM agent_flight)`)
       .one().n;
   }
+  // The assistant's last words can reach the browser just before settlement is indexed.
+  // Let an immediate human reply wait for that short window, retaining its original key.
+  async admitUser(owner: string, chat: string, input: WorkspaceInput) {
+    const deadline = Date.now() + 12000;
+    for (;;) {
+      try {
+        return await this.admit(owner, chat, input);
+      } catch (error) {
+        if (
+          !(error instanceof PlannerError) ||
+          error.message !== "Main chat is finishing another submission. Retry shortly." ||
+          Date.now() >= deadline
+        )
+          throw error;
+        await scheduler.wait(500);
+      }
+    }
+  }
   async admit(
     owner: string,
     chat: string,
@@ -70,6 +89,7 @@ export class WorkspaceDelivery {
   ): Promise<Receipt> {
     const payload = JSON.stringify(input),
       key = input.idempotencyKey;
+    let outgoing = input;
     const replay = await this.commit(() => {
       const old = this.sql
         .exec<{ payload: string | null; receipt: string | null }>(
@@ -94,6 +114,13 @@ export class WorkspaceDelivery {
           .toArray().length
       )
         throw new PlannerError(409, "Main chat is finishing another submission. Retry shortly.");
+      const message = input.message;
+      if (!chat.startsWith("routine:") && typeof message !== "string" && message.kind === "signal") {
+        // Pending deliveries from before the picker used the original default.
+        const model = this.workspace.grant(chat, "signal/" + key, [], old ? defaultChatModel : undefined);
+        if (model !== defaultChatModel)
+          outgoing = { ...input, message: { ...message, attributes: { ...message.attributes, chatModel: model } } };
+      }
       this.sql.exec(
         "INSERT OR IGNORE INTO agent_flight(chat,key,report,payload,due) VALUES(?,?,?,?,?)",
         chat,
@@ -107,7 +134,7 @@ export class WorkspaceDelivery {
     const { workspaceDispatch } = await import("../agents/workspace-runtime.ts");
     let receipt: Receipt;
     try {
-      receipt = await workspaceDispatch(owner, chat, input);
+      receipt = await workspaceDispatch(owner, chat, outgoing);
     } catch (error) {
       const status = (error as { status?: number }).status;
       if (status === 400 || status === 404 || status === 409)
@@ -173,7 +200,7 @@ export class WorkspaceDelivery {
               attributes: JSON.parse(job.attributes),
             },
           },
-          job.type === "side_milestone",
+          job.type === "side_milestone" || job.type==="gmail_attention",
         );
         this.sql.exec(
           "UPDATE agent_delivery SET receipt=?,due=NULL WHERE id=? AND token=?",
@@ -379,7 +406,7 @@ export class WorkspaceDelivery {
           !this.sql.exec("SELECT 1 FROM agent_flight WHERE chat='me' LIMIT 1").toArray().length
         ) {
           this.sql.exec(
-            "UPDATE agent_delivery SET due=min(due,?) WHERE type='side_milestone' AND due IS NOT NULL AND receipt IS NULL",
+            "UPDATE agent_delivery SET due=min(due,?) WHERE type IN ('side_milestone','gmail_attention') AND due IS NOT NULL AND receipt IS NULL",
             Date.now(),
           );
         }

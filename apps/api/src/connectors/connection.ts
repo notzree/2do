@@ -1,6 +1,12 @@
+import { RecoveryStore, sleepScope, vitalsScope } from "./recovery.ts";
+import { defaultHealthOptions, recoveryRange, type HealthOptions } from "../interfaces/connectors.ts";
 import { googleHealth } from "./google-health.ts";
-import { importWorkoutPage } from "./workout-intake.ts";
-import { gmailSource, mailCandidate } from "./mail-candidate.ts";
+import { importWorkoutPage, resetWorkoutScan } from "./workout-intake.ts";
+import { MailSuggestions } from "./mail-suggestions.ts";
+import { gmailSource } from "./mail-candidate.ts";
+import { triageMail } from "./mail-triage.ts";
+import {requestedMail,searchGoogleMail,type MailCursor,type MailSearchScope} from "./gmail-history.ts";
+import { stableInboxKey } from "../core/agent-keys.ts";
 import type { ReviewedConnectorCommand } from "./inbox-actions.ts";
 import { CalendarWatches } from "./calendar-watches.ts";
 import { DurableObject } from "cloudflare:workers";
@@ -13,7 +19,9 @@ import type {
   EmailReceiver,
 } from "../interfaces/connectors.ts";
 import {
-  configured,
+  configurationIssue,
+  connectorOrigin,
+  invalidGoogleGrant,
   consent,
   oauth,
   scopes,
@@ -43,6 +51,8 @@ interface Pending {
   planner: string;
   kind: ConnectorKind;
   options: Directions;
+  health?: HealthOptions;
+  agentClient?: string;
 }
 interface Grant {
   kind: ConnectorKind;
@@ -55,11 +65,15 @@ interface Grant {
   installed: number;
   generation?: string;
   mailSuggestionsSince?: number;
+  health?: HealthOptions;
+  trackSince?: number;
+  agentClient?: string;
   destination?: string;
   lastSync?: number;
   error?: string;
   failures?: number;
   retryAt?: number;
+  reconnectRequired?: boolean;
 }
 type Scan = {
   id: string;
@@ -104,24 +118,37 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
   }
   status(kind: ConnectorKind) {
     const grant = this.grant();
+    const issue = configurationIssue(this.env, kind);
     return {
-      configured: configured(this.env, kind),
+      configured: issue === null,
+      reconnectRequired: grant?.reconnectRequired ?? false,
       account: grant?.email ?? null,
       directions: grant?.options ?? disabled,
-      ...(kind === "gmail" && { mailSuggestions: grant?.mailSuggestionsSince !== undefined }),
+      ...(kind === "gmail" && { mailSuggestions: grant?.mailSuggestionsSince !== undefined, gmailHistory: !!grant?.agentClient && !grant.reconnectRequired }),
+      ...(kind === "google-health" && {health:grant?.health ?? defaultHealthOptions}),
       lastSync: grant?.lastSync ?? null,
-      error: grant?.error ?? null,
+      error: issue ?? grant?.error ?? null,
     };
   }
-  begin(planner: string, kind: ConnectorKind, options: Directions) {
+  begin(planner: string, kind: ConnectorKind, options: Directions, healthOptions?: HealthOptions) {
     return this.run(async () => {
       if (this.kv.get("closing"))
         return { error: "Disconnect is still completing.", status: 409 } as const;
-      if (!configured(this.env, kind))
-        return { error: "Google connector credentials are missing.", status: 503 } as const;
+      const issue = configurationIssue(this.env, kind);
+      if (issue) return { error: issue, status: 503 } as const;
+      const agentClient =
+        kind === "gmail" && this.env.GMAIL_AGENT_CLIENT_SECRET
+          ? this.env.GMAIL_AGENT_CLIENT_ID
+          : undefined;
+      const health =
+        kind === "google-health"
+          ? (healthOptions ?? this.grant()?.health ?? defaultHealthOptions)
+          : undefined;
+      const requested = scopes(kind, options);
+      if (health?.recovery) requested.push(sleepScope, vitalsScope);
       const { state, codeVerifier, url } = await consent(
-        oauth(this.env, kind),
-        scopes(kind, options),
+        oauth(this.env, kind, agentClient),
+        requested,
       );
       this.kv.put("pending", {
         state,
@@ -130,6 +157,8 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
         planner,
         kind,
         options,
+        health,
+        agentClient,
       } satisfies Pending);
       return { url } as const;
     });
@@ -140,21 +169,23 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
       if (!p || p.state !== state || p.expires < Date.now())
         return "Invalid or expired consent. Start again in Settings.";
       this.kv.delete("pending");
-      const client = oauth(this.env, p.kind);
+      const client = oauth(this.env, p.kind,p.agentClient);
       const { tokens } = await client.getToken({ code, codeVerifier: p.codeVerifier });
       const identity = await verifiedGoogleIdentity(
         tokens.id_token ?? "",
-        this.env.GOOGLE_CLIENT_ID!,
+        p.agentClient ?? this.env.GOOGLE_CLIENT_ID!,
       );
       const previous = this.grant();
-      if (previous && (previous.sub !== identity.sub || previous.email !== identity.email))
+      if (previous && previous.sub !== identity.sub)
         return "Disconnect the current account before choosing another.";
       const permissions = (tokens.scope ?? "").split(" ");
-      if (!scopes(p.kind, p.options).every((s) => permissions.includes(s)))
+      if (!(p.health?.recovery && permissions.some(s=>s===sleepScope || s===vitalsScope)) && !scopes(p.kind, p.options).every((s) => permissions.includes(s)))
         return "The selected feature permissions were not granted.";
       const token = tokens.refresh_token
         ? await seal(tokens.refresh_token, this.env.GOOGLE_TOKEN_KEY!, this.id)
-        : previous?.token;
+        : previous?.reconnectRequired || previous?.agentClient !== p.agentClient
+          ? undefined
+          : previous?.token;
       if (!token) return "Offline access was not granted. Reconnect Google.";
       const grant: Grant = {
         ...previous,
@@ -166,20 +197,35 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
         generation: crypto.randomUUID(),
         token,
         permissions,
+        agentClient:p.agentClient, health:p.health,
+        trackSince:p.health?.trackWorkouts ? previous?.trackSince ?? Date.now() : undefined,
+        mailSuggestionsSince:p.kind==='gmail' && (!previous || (previous.reconnectRequired && previous.mailSuggestionsSince!==undefined)) ? Date.now() : previous?.mailSuggestionsSince,
         options: p.kind === "google-calendar" ? p.options : disabled,
         error: undefined,
         failures: 0,
+        reconnectRequired: false,
         retryAt: undefined,
       };
       if (previous?.options.exportEvents && !grant.options.exportEvents)
         await this.cancelDeletions(grant);
       // Persist setup intent before the cross-object mailbox claim. On a crash the alarm retries it.
       await this.ctx.storage.transaction(async (tx) => {
+        if (grant.kind === "gmail") {
+          if (previous && previous.email !== grant.email) {
+            this.kv.put("release-mailbox:" + previous.email, previous.email);
+            const mail = this.kv.get<MailProgress>("mail");
+            if (mail) this.kv.put("mail", { ...mail, renewAt: 0 });
+          }
+          this.kv.delete("mail-next-read");
+        }
+        if(p.kind==='google-health') this.recovery().restrict(p.health?.recovery ? permissions : []);
         this.kv.put("grant", grant);
         this.kv.delete("scan");
-        this.kv.delete("workout-scan");
+        resetWorkoutScan(this.kv);
         await tx.setAlarm(Date.now());
       });
+      if(grant.kind==="gmail") await this.plannerFor(grant).setMailConsent(grant.mailSuggestionsSince ?? null,grant.agentClient ? grant.generation : null);
+      if(grant.kind==='google-health') await this.env.USER_PLANNER.get(this.env.USER_PLANNER.idFromString(grant.planner)).setWorkoutTracking(grant.sub,grant.trackSince ?? null);
       await this.reportExportPermission(grant, grant.options.exportEvents);
       return null;
     });
@@ -187,7 +233,7 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
   private cachedAuth?: { token: string; client: ReturnType<typeof oauth> };
   private async auth(g: Grant) {
     if (this.cachedAuth?.token === g.token) return this.cachedAuth.client;
-    const client = oauth(this.env, g.kind);
+    const client = oauth(this.env, g.kind,g.agentClient);
     client.setCredentials({
       refresh_token: await unseal(g.token, this.env.GOOGLE_TOKEN_KEY!, this.id),
     });
@@ -205,6 +251,60 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
       this.env.USER_PLANNER.idFromString(g.planner),
     ).cancelCalendarDeletions(g.sub);
   }
+  private recovery() {
+    return new RecoveryStore(this.ctx.storage);
+  }
+  recoveryDays(from: string, to: string, chat = false) {
+    recoveryRange.parse({ from, to });
+    const g = this.grant();
+    if (
+      !g?.health?.recovery ||
+      (chat && !g.health.chatRecovery) ||
+      g.reconnectRequired ||
+      this.kv.get("closing")
+    )
+      return [];
+    return this.recovery().days(from, to);
+  }
+  backfillWorkouts(from: string, to: string) {
+    return this.run(async () => {
+      recoveryRange.parse({ from, to });
+      const g = this.grant();
+      if (
+        g?.kind !== "google-health" ||
+        g.trackSince === undefined ||
+        g.reconnectRequired ||
+        this.kv.get("closing")
+      )
+        return null;
+      return this.plannerFor(g).backfillWorkouts(g.sub, from, to);
+    });
+  }
+  setHealthOptions(options: HealthOptions) {
+    return this.run(async () => {
+      const g = this.grant();
+      if (g?.kind !== "google-health" || this.kv.get("closing") || g.reconnectRequired)
+        return false;
+      if (options.recovery && !g.permissions.some((s) => s === sleepScope || s === vitalsScope))
+        return false;
+      if (
+        options.trackWorkouts &&
+        !scopes(g.kind, g.options).every((s) => g.permissions.includes(s))
+      )
+        return false;
+      g.trackSince = options.trackWorkouts ? (g.trackSince ?? Date.now()) : undefined;
+      g.health = { ...options, chatRecovery: options.recovery && options.chatRecovery };
+      await this.env.USER_PLANNER.get(
+        this.env.USER_PLANNER.idFromString(g.planner),
+      ).setWorkoutTracking(g.sub, g.trackSince ?? null);
+      await this.ctx.storage.transaction(async (tx) => {
+        this.kv.put("grant", g);
+        this.recovery().restrict(options.recovery ? g.permissions : []);
+        await tx.setAlarm(Date.now());
+      });
+      return true;
+    });
+  }
   options(options: Directions) {
     return this.run(() => this.setDirections(options));
   }
@@ -212,6 +312,7 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
     const g = this.grant();
     if (
       !g ||
+      g.reconnectRequired ||
       this.kv.get("closing") ||
       !scopes("google-calendar", options).every((s) => g.permissions.includes(s))
     )
@@ -226,6 +327,7 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
     return true;
   }
   disconnect() {
+    this.analysisVersion++;
     return this.run(() => this.closeConnection());
   }
   private async closeConnection() {
@@ -243,25 +345,32 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
       await this.cancelDeletions(g);
       try {
         const api = googleCalendar(await this.auth(g));
-        if (api.notifications) await this.watches.refresh(api.notifications, "", []);
+        if (api.notifications && !g.reconnectRequired)
+          await this.watches.refresh(api.notifications, "", []);
       } catch {
         /* An unusable or revoked credential must still be removable. */
       }
     }
     if (g?.kind === "gmail") {
+      await this.plannerFor(g).setMailConsent(null,null);
       const directory = this.env.GMAIL_DIRECTORY.getByName(g.email);
       if ((await directory.owner()) === this.id) {
         try {
-          await gmailInbox(await this.auth(g), this.env.GMAIL_PUBSUB_TOPIC!).stop();
+          if (!g.reconnectRequired)
+            await gmailInbox(await this.auth(g), this.env.GMAIL_PUBSUB_TOPIC!).stop();
         } catch {
           /* Unrouted watches expire. */
         }
         await directory.release(this.id);
       }
+      await this.releaseOldMailboxes();
     }
     if (g?.kind === "google-health")
-      await this.env.USER_PLANNER.get(this.env.USER_PLANNER.idFromString(g.planner)).clearWearableWorkouts(g.sub);
+      await this.env.USER_PLANNER.get(
+        this.env.USER_PLANNER.idFromString(g.planner),
+      ).clearWearableWorkouts(g.sub);
     this.cachedAuth = undefined;
+    this.mailJobs = undefined;
     await this.ctx.storage.deleteAll();
   }
   async calendarNotice(channel: string, secret: string, resource: string) {
@@ -275,72 +384,198 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
   }
   async wake(email?: string) {
     const g = this.grant();
-    if (this.kv.get("closing") || !g || (email && (g.kind !== "gmail" || g.email !== email)))
+    if (
+      this.kv.get("closing") ||
+      !g ||
+      g.reconnectRequired ||
+      (email && (g.kind !== "gmail" || g.email !== email))
+    )
       return;
     await this.ctx.storage.transaction(async (tx) => {
       this.kv.put("wake", crypto.randomUUID());
       await tx.setAlarm(Math.max(Date.now(), g.retryAt ?? 0));
     });
   }
+  async historyRequest(
+    request: string,
+    turn: string,
+    calendar: string,
+    page: number,
+    expectedGeneration: string,
+  ) {
+    const g = this.grant();
+    if (
+      g?.kind !== "gmail" ||
+      g.generation !== expectedGeneration ||
+      !g.agentClient ||
+      !this.env.AI ||
+      !request.trim() ||
+      this.kv.get("closing") ||
+      g.reconnectRequired
+    )
+      throw new Error("Connect Gmail with the agent client in Settings to search mail.");
+    const active = () =>
+      !this.kv.get("closing") &&
+      this.grant()?.generation === g.generation &&
+      !this.grant()?.reconnectRequired &&
+      this.kv.get("history-turn") === turn;
+    type SearchSession = {
+      turn: string;
+      generation?: string;
+      scope: MailSearchScope;
+      pages: MailCursor[];
+      expires: number;
+    };
+    const stored = this.kv.get<SearchSession>("history-search");
+    const session =
+      stored?.turn === turn && stored.generation === g.generation && stored.expires > Date.now()
+        ? stored
+        : undefined;
+    if (!Number.isInteger(page) || page < 0 || page > 20 || page > (session?.pages.length ?? 0))
+      throw new Error("Invalid Gmail result page.");
+    this.kv.put("history-turn", turn);
+    const scope =
+      session?.scope ?? (await requestedMail(this.env.AI, request.slice(0, 12000), calendar));
+    if (!scope || !active())
+      throw new Error("Gmail history requires an explicit search request in this Main turn.");
+    const result = await searchGoogleMail(
+      await this.auth(g),
+      scope,
+      active,
+      page ? session?.pages[page - 1] : undefined,
+    );
+    if (!active()) throw new Error("Gmail access ended.");
+    const pages = session?.pages ?? [];
+    if (result.cursor) pages[page] = result.cursor;
+    this.kv.put("history-search", {
+      turn,
+      generation: g.generation,
+      scope,
+      pages,
+      expires: Date.now() + 600000,
+    } satisfies SearchSession);
+    return {
+      messages: result.messages.map((m) => ({
+        ...m,
+        viewUrl: m.viewUrl ?? gmailSource(g.email, { id: m.id, threadId: m.threadId }),
+      })),
+      more: result.more,
+      nextPage: result.more && page < 20 ? page + 1 : null,
+    };
+  }
+  closeHistoryTurn(turn: string) {
+    if (this.kv.get("history-turn") === turn) {
+      this.kv.delete("history-turn");
+      this.kv.delete("history-search");
+    }
+  }
+  private plannerFor(g: Grant) {
+    return this.env.USER_PLANNER.get(this.env.USER_PLANNER.idFromString(g.planner));
+  }
+  private analysisVersion = 0;
   setMailSuggestions(enabled: boolean) {
+    if (!enabled) this.analysisVersion++;
     return this.run(async () => {
       const g = this.grant();
       if (g?.kind !== "gmail" || this.kv.get("closing")) return false;
       g.mailSuggestionsSince = enabled ? (g.mailSuggestionsSince ?? Date.now()) : undefined;
-      this.kv.put("grant", g);
+      await this.plannerFor(g).setMailConsent(g.mailSuggestionsSince ?? null);
+      this.ctx.storage.transactionSync(() => {
+        if (!enabled) {
+          this.suggestions().clear();
+        }
+        this.kv.put("grant", g);
+      });
       return true;
     });
   }
   // The ID-only receiver remains available independently of content analysis.
   protected receiveEmail: EmailReceiver = async () => {};
-  private async mail(g: Grant, email: Email) {
-    const directory = this.env.GMAIL_DIRECTORY.getByName(g.email);
-    if (!(await directory.claim(this.id))) throw new Error("Mailbox already connected");
-    const now = Date.now();
-    let progress = this.kv.get<MailProgress>("mail");
-    if (!progress) {
-      const watch = await email.start();
-      progress = { ...watch, since: g.installed, recovering: true };
-      this.kv.put("mail", progress);
+  private mailJobs?: MailSuggestions;
+  private suggestions() {
+    return (this.mailJobs ??= new MailSuggestions(this.ctx.storage.sql));
+  }
+  private async releaseOldMailboxes(current?: string) {
+    for (const [key, email] of this.kv.list<string>({ prefix: "release-mailbox:" })) {
+      if (email !== current) await this.env.GMAIL_DIRECTORY.getByName(email).release(this.id);
+      this.kv.delete(key);
     }
-    const next = await readMailPage(
-      email,
-      g.email,
-      progress,
-      async (mailbox, message) => {
-        const key = "received:" + message.id;
-        if (this.kv.get(key)) return;
-        if (g.mailSuggestionsSince !== undefined && email.excerpt && this.env.AI) {
-          const excerpt = await email.excerpt(message.id);
-          if (excerpt && excerpt.receivedAt >= g.mailSuggestionsSince) {
-            const candidate = await mailCandidate(this.env.AI, excerpt);
-            if (candidate) {
-              const planner = this.env.USER_PLANNER.get(
-                this.env.USER_PLANNER.idFromString(g.planner),
-              );
-              const id =
-                "gmail-" +
-                Buffer.from(
-                  await crypto.subtle.digest(
-                    "SHA-256",
-                    new TextEncoder().encode(JSON.stringify([g.sub, message.id])),
-                  ),
-                ).toString("hex");
-              await planner.proposeMailTask({
-                ...candidate,
-                id,
-                source: gmailSource(mailbox, message),
-              });
-            }
+  }
+  private async mail(g: Grant, email: Email) {
+    const version=this.analysisVersion;
+    if(this.kv.get("mail-planner-generation")!==g.generation && g.generation) {
+      await this.plannerFor(g).setMailConsent(g.mailSuggestionsSince ?? null,g.agentClient ? g.generation : null);
+      this.kv.put("mail-planner-generation",g.generation);
+    }
+    const now = Date.now();
+    const wake = this.kv.get<string>("wake");
+    let pollAt = this.kv.get<number>("mail-next-read") ?? 0;
+    if (pollAt <= now || wake !== this.kv.get<string>("mail-last-wake")) {
+      const directory = this.env.GMAIL_DIRECTORY.getByName(g.email);
+      await this.releaseOldMailboxes(g.email);
+      if (!(await directory.claim(this.id))) throw new Error("Mailbox already connected");
+      let progress = this.kv.get<MailProgress>("mail");
+      if (!progress) {
+        progress = { ...(await email.start()), since: g.installed, recovering: true };
+        this.kv.put("mail", progress);
+      }
+      if(g.mailSuggestionsSince!==undefined) progress.since=Math.max(progress.since,g.mailSuggestionsSince);
+      const next = await readMailPage(
+        email,
+        g.email,
+        progress,
+        async (mailbox, message) => {
+          const key = "received:" + message.id;
+          if (this.kv.get(key)) return;
+          await this.receiveEmail(mailbox, message);
+          this.ctx.storage.transactionSync(() => {
+            if (g.mailSuggestionsSince !== undefined) this.suggestions().enqueue(message, now);
+            this.kv.put(key, true);
+          });
+        },
+        now,
+      );
+      const morePages = !!next.page || !!next.recovering;
+      pollAt = morePages ? now : now + 5 * minute;
+      if (!morePages) g.lastSync = Date.now();
+      this.ctx.storage.transactionSync(() => {
+        this.kv.put("mail", next);
+        this.kv.put("mail-next-read", pollAt);
+        if (wake) this.kv.put("mail-last-wake", wake);
+      });
+    }
+    const since = g.mailSuggestionsSince;
+    if (since !== undefined) {
+      const jobs = this.suggestions();
+      await jobs.processOne(Date.now(), async (message) => {
+        if (!email.excerpt || !this.env.AI) throw new Error("Mail suggestions unavailable");
+        const planner = this.plannerFor(g);
+        // Also upgrades grants installed before the planner held an analysis epoch.
+        await planner.setMailConsent(since);
+        const id = await stableInboxKey([g.sub, message.id]);
+        const thread = await stableInboxKey([g.sub, message.threadId ?? message.id]);
+        let result = jobs.result(message.id);
+        if (result?.id !== id || result.since !== since) {
+          const excerpt = await email.excerpt(message.id, since);
+          if (!excerpt || excerpt.receivedAt < since) return;
+          if (this.analysisVersion !== version) return;
+          const context = await planner.mailContext(thread);
+          let decision = await triageMail(this.env.AI, excerpt, context);
+          if (this.analysisVersion !== version) return;
+          if (decision.needsBody && email.currentText) {
+            const text = await email.currentText(message.id);
+            decision = await triageMail(this.env.AI, { ...excerpt, text }, context);
           }
+          if (decision.needsBody || decision.mode === "quiet") return;
+          result = { id, since, decision, receivedAt: excerpt.receivedAt };
+          jobs.saveResult(message.id,result);
         }
-        await this.receiveEmail(mailbox, message);
-        this.kv.put(key, true);
-      },
-      now,
-    );
-    this.kv.put("mail", next);
-    return next.page || next.recovering ? 1 : 5 * minute;
+        if (this.analysisVersion !== version) return;
+        await planner.receiveMail({ ...result, thread, source: gmailSource(g.email, message) });
+      });
+      pollAt = Math.min(pollAt, jobs.nextDue() ?? Infinity);
+    }
+    return Math.max(1, pollAt - Date.now());
   }
   private async calendars(g: Grant, calendar: Calendar) {
     if (!this.kv.get("scan") && calendar.notifications) {
@@ -350,7 +585,7 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
       ].filter((id): id is string => !!id);
       await this.watches.refresh(
         calendar.notifications,
-        new URL("/hooks/google-calendar", this.env.GOOGLE_CONNECTOR_ORIGIN).href,
+        new URL("/hooks/google-calendar", connectorOrigin(this.env)).href,
         ids,
       );
     }
@@ -429,7 +664,7 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
         return;
       }
       const g = this.grant();
-      if (!g) return;
+      if (!g || g.reconnectRequired) return;
       const wake = this.kv.get<string>("wake");
       // Recover after interruption even if the platform exhausts its short retry window.
       await this.ctx.storage.setAlarm(Date.now() + 5 * minute);
@@ -437,6 +672,7 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
       try {
         const auth = await this.auth(g);
         let paused = false;
+        let recoveryError=false;
         switch (g.kind) {
           case "gmail":
             delay = await this.mail(g, gmailInbox(auth, this.env.GMAIL_PUBSUB_TOPIC!));
@@ -445,37 +681,81 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
             delay = await this.calendars(g, googleCalendar(auth));
             break;
           case "google-health": {
-            const planner = this.env.USER_PLANNER.get(this.env.USER_PLANNER.idFromString(g.planner));
-            const epoch = await planner.fitnessImportEpoch();
-            const result = epoch ? await importWorkoutPage(this.kv, googleHealth(auth), g.installed, epoch,
-              (scan, rows, complete) => planner.applyWorkoutPage(g.sub, epoch, scan, rows, complete)) : "paused";
-            paused = result === "paused";
-            delay = result === "continue" ? 1 : 15 * minute;
+            const planner = this.env.USER_PLANNER.get(
+              this.env.USER_PLANNER.idFromString(g.planner),
+            );
+            const summary = g.health?.recovery
+              ? await this.recovery().sync(auth, g.permissions, Date.now())
+              : undefined;
+            recoveryError = summary?.error ?? false;
+            const epoch = scopes(g.kind, g.options).every((s) => g.permissions.includes(s))
+              ? await planner.fitnessImportEpoch()
+              : null;
+            const result = epoch
+              ? await importWorkoutPage(
+                  this.kv,
+                  googleHealth(auth),
+                  g.installed,
+                  epoch,
+                  (scan, rows, complete, window) =>
+                    planner.applyWorkoutPage(
+                      g.sub,
+                      epoch,
+                      scan,
+                      rows,
+                      complete,
+                      window,
+                      g.trackSince,
+                    ),
+                )
+              : "paused";
+            paused = result === "paused" && !summary;
+            delay = Math.min(summary?.delay ?? Infinity, result === "continue" ? 1 : 15 * minute);
             break;
           }
         }
         await this.reportExportPermission(g, g.options.exportEvents);
-        g.error = paused ? "Enable Fitness in Settings → Plugins to import workouts." : undefined;
+        g.error = recoveryError
+          ? "Some recovery readings could not sync. Retrying."
+          : paused
+            ? "Enable Fitness in Settings → Plugins to import workouts."
+            : undefined;
         g.failures = 0;
         g.retryAt = undefined;
-        if (!paused && delay !== 1) g.lastSync = Date.now();
+        if (g.kind !== "gmail" && !paused && delay !== 1) g.lastSync = Date.now();
       } catch (err) {
+        if (invalidGoogleGrant(err)) {
+          this.cachedAuth = undefined;
+          if (g.kind === "gmail") {
+            await this.plannerFor(g).setMailConsent(null,null);
+            await this.env.GMAIL_DIRECTORY.getByName(g.email).release(this.id);
+            await this.releaseOldMailboxes();
+          }
+          await this.reportExportPermission(g, false);
+          await this.ctx.storage.transaction(async (tx) => {
+            this.kv.put("grant", {
+              ...g,
+              reconnectRequired: true,
+              retryAt: undefined,
+              error: "Google access was revoked or expired. Reconnect with Google to resume sync.",
+            });
+            await tx.deleteAlarm();
+          });
+          return;
+        }
         g.failures = (g.failures ?? 0) + 1;
         const status = httpStatus(err);
         g.error =
           err instanceof Error && err.message === "Mailbox already connected"
             ? err.message
-            : status === 401 ||
-                status === 403 ||
-                (err as { response?: { data?: { error?: string } } })?.response?.data?.error ===
-                  "invalid_grant"
+            : status === 401 || status === 403
               ? "Google access needs attention. Reconnect or check provider permissions."
               : "Sync interrupted. Retrying automatically.";
         if (g.kind === "google-calendar" && g.error.startsWith("Google access needs attention"))
           await this.reportExportPermission(g, false);
         if (g.kind === "google-calendar" && (status === 410 || status === 400))
           this.kv.delete("scan");
-        if (g.kind === "google-health" && status === 400) this.kv.delete("workout-scan");
+        if (g.kind === "google-health" && status === 400) resetWorkoutScan(this.kv);
         const retryAfter = (err as { response?: { headers?: Headers } })?.response?.headers?.get?.(
           "Retry-After",
         );
@@ -504,6 +784,7 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
       ? {
           account: grant.sub,
           enabled:
+            !grant.reconnectRequired &&
             grant.options.exportEvents &&
             !this.kv.get("closing") &&
             scopes("google-calendar", { importEvents: false, exportEvents: true }).every((scope) =>
@@ -576,7 +857,7 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
   }
   private async queueDeletion(taskId: string, revision: number, receiptId?: string) {
     const g = this.grant();
-    if (!g?.options.exportEvents || this.kv.get("closing")) return false;
+    if (!g?.options.exportEvents || g.reconnectRequired || this.kv.get("closing")) return false;
     const planner = this.env.USER_PLANNER.get(this.env.USER_PLANNER.idFromString(g.planner));
     if (!(await planner.requestCalendarDeletion(taskId, g.sub, revision, receiptId))) return false;
     await this.wake();
@@ -592,7 +873,13 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
     receiptId?: string,
   ) {
     const g = this.grant();
-    if (!g || this.kv.get("closing") || (enabled && !g.options.exportEvents)) return false;
+    if (
+      !g ||
+      (enabled && g.reconnectRequired) ||
+      this.kv.get("closing") ||
+      (enabled && !g.options.exportEvents)
+    )
+      return false;
     const planner = this.env.USER_PLANNER.get(this.env.USER_PLANNER.idFromString(g.planner));
     if (!(await planner.publishCalendar(taskId, g.sub, enabled, expected, receiptId))) return false;
     await this.wake();

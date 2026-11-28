@@ -35,8 +35,6 @@ import {
 	Plus,
 	ArrowUp,
 	ArrowDown,
-	Maximize2,
-	Minimize2,
 } from "lucide-react";
 import { type NotebookDoc } from "@2do/api/notebook";
 import { uploadImage } from "./upload-image.ts";
@@ -44,7 +42,11 @@ import { dayBuffer, type DayBuffer } from "./day-buffer.ts";
 import { editorExtensions, notebookDocument } from "./editor-extensions.ts";
 import { beginNotebookInsert, bindNotebookEditorEvents, NotebookVim, type EditorMode } from "./editor-navigation.ts";
 import { addLine, deleteEmptyLine, lineStart, motion, moveLine, removeDeletedTask } from "./editor-keys.ts";
-import { carryoverShadowLabel, dayKey, formatDate, onDay, isCarryoverShadow } from "./calendar.ts";
+import { dayKey, formatDate, isCarryoverShadow } from "./calendar.ts";
+import { RecoverySummary } from "./recovery.tsx";
+import { DayHeading } from "./day-heading.tsx";
+import { notebookDayTasks } from "./notebook-day-tasks.ts";
+import { CarryoverShadow } from "./carryover-shadow.tsx";
 import { TaskList, type ListActions } from "./agenda.tsx";
 
 type EditorNavigationProps = {
@@ -61,6 +63,7 @@ type DayProps = ListActions &
 		focused: boolean;
 		onSelect: () => void;
 	};
+
 export function DayEditor({
 	day,
 	vim,
@@ -97,59 +100,24 @@ export function DayEditor({
 		[buffer],
 	);
 	const error = state.error ?? page.error?.message;
-	const nested = new Map<string, Task[]>();
-	const byId = new Map(actions.plan.tasks.map(task => [task.id, task]));
-	const scheduled = actions.plan.tasks.filter(task => {
-		if (refs.has(task.id) || isCarryoverShadow(task, date)) return false;
-		const scheduledHere = onDay(task, day);
-		if (!scheduledHere && (task.schedule || task.currentDay || task.due)) return false;
-		let parent = task.parentId && byId.get(task.parentId);
-		while (parent) {
-			if (refs.has(parent.id) && !isCarryoverShadow(parent, date)) {
-				const group = nested.get(parent.id) ?? [];
-				group.push(task);
-				nested.set(parent.id, group);
-				return false;
-			}
-			if (!onDay(parent, day)) break;
-			parent = parent.parentId && byId.get(parent.parentId);
-		}
-		return scheduledHere;
-	});
+	const { scheduled, nested, carried } = notebookDayTasks(actions.plan.tasks, day, refs);
 	return (
 		<article
 			className="day-sheet"
 			id={"day-" + date}
 			data-day={date}
+			data-contents-label={focused ? undefined : formatDate(day, { weekday: "short", month: "short", day: "numeric" })}
+			tabIndex={-1}
 			onFocusCapture={onSelect}
 			aria-label={formatDate(day, { dateStyle: "full" })}
 		>
-			<div className="day-line">
-				<h2>{formatDate(day, { weekday: "long" })}</h2>
-				<time dateTime={date}>{formatDate(day, { month: "short", day: "numeric" })}</time>
-				<span className="day-rule" />
-				{date === dayKey(new Date()) && <span className="today-dot">Today</span>}
-				{toggleFocus && (
-					<button
-						type="button"
-						className="focus-day"
-						onClick={toggleFocus}
-						aria-label={
-							focused ? "Return to week" : "Focus " + formatDate(day, { weekday: "long" })
-						}
-						title={
-							(focused ? "Return to week" : "Focus this day") + (vim ? " (z in Normal mode)" : "")
-						}
-					>
-						{focused ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-						{focused && "Return to week"}
-					</button>
-				)}
-			</div>
-			{actions.plan.tasks.filter(task => !refs.has(task.id) && isCarryoverShadow(task, date)).map(task =>
-				<div key={task.id} className="muted carryover-shadow">{carryoverShadowLabel(task, date)}</div>
+			{focused ? <RecoverySummary day={dayKey(day)} /> : <DayHeading day={day} vim={vim} toggleFocus={toggleFocus} />}
+			{focused && (carried.length > 0 || scheduled.length > 0) && <h2 className="day-section-title" data-contents-label="Tasks" tabIndex={-1}>Tasks</h2>}
+			{carried.map(task =>
+				<CarryoverShadow key={task.id} task={task} day={date} />
 			)}
 			{scheduled.length > 0 && <TaskList day={day} tasks={scheduled} {...actions} />}
+			{focused && <h2 className="day-section-title" data-contents-label="Notes" tabIndex={-1}>Notes</h2>}
 			{state.generation !== null ? (
 				<WritingSurface
 					key={state.generation}

@@ -1,8 +1,9 @@
+import { PlannerDatePicker } from "./planner-date-picker.tsx";
 import { EventCalendarLink } from "./connections.tsx";
 import { useInspectorPrompts } from "./task-summary-api.ts";
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, PanelRight, X } from "lucide-react";
+import { Check, FileText, GitBranch, PanelRight, PencilLine, Shapes, X } from "lucide-react";
 import { taskCapture } from "@2do/api/notebook";
 import { kind, type Task, type Plan } from "@2do/api/plan";
 import { dayKey, scheduleStart, timeRange } from "./calendar.ts";
@@ -14,6 +15,7 @@ import { ProposeTime } from "./review-inbox.tsx";
 import { TaskGoalLinks } from "./planner-goals.tsx";
 import { TaskSubtypes } from "./task-subtypes.tsx";
 import { taskForm, prepareTaskEdit, type TaskForm } from "./task-edits.ts";
+import { InspectorSection } from "./inspector-section.tsx";
 import "./task-inspector.css";
 
 function TaskEditor({
@@ -87,10 +89,7 @@ function TaskEditor({
             />
           </label>
         </div>
-        <label>
-          Due date
-          <input type="date" value={form.dueDay} onChange={e=>edit("dueDay",e.target.value)}/>
-        </label>
+        <PlannerDatePicker label="Due date" value={form.dueDay} placeholderDay={day} disabled={busy} onChange={value => edit("dueDay", value)} />
         <label>Due time (optional)
           <input type="time" disabled={!form.dueDay} value={form.dueTime} onChange={e=>edit("dueTime",e.target.value)}/>
         </label>
@@ -104,37 +103,12 @@ function TaskEditor({
           </select>
         </label>
         {type === "day" && (
-          <label>
-            Day
-            <input
-              type="date"
-              required
-              value={date}
-              onChange={(e) => edit("date", e.target.value)}
-            />
-          </label>
+          <PlannerDatePicker label="Day" required disabled={busy} value={date} onChange={value => edit("date", value)} />
         )}
         {(type === "fixed" || type === "window") && (
           <div className="field-pair">
-            <label>
-              Start
-              <input
-                type="datetime-local"
-                required
-                value={start}
-                onChange={(e) => edit("start", e.target.value)}
-              />
-            </label>
-            <label>
-              End
-              <input
-                type="datetime-local"
-                required
-                min={start}
-                value={end}
-                onChange={(e) => edit("end", e.target.value)}
-              />
-            </label>
+            <PlannerDatePicker label="Start" withTime required disabled={busy} value={start} onChange={value => edit("start", value)} />
+            <PlannerDatePicker label="End" withTime required disabled={busy} min={start} value={end} onChange={value => edit("end", value)} />
           </div>
         )}
         <label>
@@ -189,8 +163,7 @@ function OriginalInput({ id }: { id: string }) {
     staleTime: Infinity,
   });
   return (
-    <section className="inspector-source" aria-label="Original input">
-      <h3>Original input</h3>
+    <div className="inspector-source">
       {capture.isPending ? (
         <small role="status">Loading original input…</small>
       ) : capture.isError ? (
@@ -210,7 +183,7 @@ function OriginalInput({ id }: { id: string }) {
       ) : (
         <small>No original input recorded.</small>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -314,28 +287,17 @@ export function TaskInspector({
           </p>
         )}
         {graph && <DependencyGraph plan={plan} task={task} select={select} />}
-        <div hidden={graph}>
+        <div className="inspector-sections" hidden={graph}>
           {task.kind === "event" && <EventCalendarLink key={task.id} id={task.id} revision={task.revision} scheduled={task.schedule?.type === "day" || task.schedule?.type === "fixed"} />}
-          <OriginalInput id={task.id} />
+          <InspectorSection title="Original input" icon={FileText}>
+            <OriginalInput id={task.id} />
+          </InspectorSection>
           <TaskGoalLinks taskId={task.id}/>
-          <TaskSubtypes
-            task={task}
-            active={!graph}
-            openPlugins={openPlugins}
-            renderPrompts={(typeId) =>
-              prompts
-                .filter((p) => p.typeId === typeId && !p.skipped)
-                .map((p) => <InspectorPrompt key={p.id} task={task} prompt={p} />)
-            }
-          />
-          <SkippedHints taskId={task.id} prompts={prompts} />
-          <details className="inspector-section">
-            <summary>Edit task</summary>
+          <InspectorSection title="Edit task" icon={PencilLine}>
             <TaskEditor task={task} plan={plan} day={day} mutate={mutate} busy={busy} />
-          </details>
+          </InspectorSection>
           {task.schedule?.type === "fixed" && <ProposeTime task={task} />}
-          <details className="inspector-section">
-            <summary>Relationships</summary>
+          <InspectorSection title="Relationships" icon={GitBranch} count={children.length + before.size}>
             <h3>Subtasks</h3>
             {children.map((t) => (
               <button className="relation" key={t.id} onClick={() => select(t.id)}>
@@ -412,7 +374,20 @@ export function TaskInspector({
                 Add prerequisite
               </button>
             </form>
-          </details>
+          </InspectorSection>
+          <InspectorSection title="Plugin types" icon={Shapes} initiallyOpen>
+            <TaskSubtypes
+              task={task}
+              active={!graph}
+              openPlugins={openPlugins}
+              renderPrompts={(typeId) =>
+                prompts
+                  .filter((p) => p.typeId === typeId && !p.skipped)
+                  .map((p) => <InspectorPrompt key={p.id} task={task} prompt={p} />)
+              }
+            />
+          </InspectorSection>
+          <SkippedHints taskId={task.id} prompts={prompts} />
           <div className="inspector-actions">
             <button
               type="button"

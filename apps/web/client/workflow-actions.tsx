@@ -5,11 +5,12 @@ import type { TaskDetails } from "@2do/api/task-plugins";
 import { imageMimeTypes } from "@2do/api/notebook";
 import { api, queryClient } from "./query.ts";
 import { uploadImage } from "./upload-image.ts";
+import { PlannerDatePicker } from "./planner-date-picker.tsx";
 
 type Workflow = NonNullable<TaskDetails["workflows"]>[number];
 type Action = Workflow["actions"][number];
 function focusFirstField(form: HTMLFormElement | null) {
-  form?.querySelector<HTMLElement>("input, select, textarea")?.focus();
+  form?.querySelector<HTMLElement>('[role="spinbutton"], input:not([type="hidden"]), select, textarea')?.focus();
 }
 function openDraft(action: Action, workflow: Workflow) {
   return {
@@ -112,6 +113,7 @@ function WorkflowInput({
       />
     );
   const props = { required: field.required, disabled, value };
+  if (field.kind === "date") return <PlannerDatePicker label={field.label} {...props} onChange={change} />;
   return (
     <label>
       {field.label}
@@ -132,9 +134,9 @@ function WorkflowInput({
       ) : (
         <input
           {...props}
-          type={field.kind}
-          min={field.kind === "number" ? field.min : undefined}
-          step={field.kind === "number" ? "any" : undefined}
+          type="number"
+          min={field.min}
+          step="any"
           onChange={(e) => change(e.currentTarget.value)}
         />
       )}

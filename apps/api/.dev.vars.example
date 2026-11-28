@@ -3,10 +3,13 @@
 LOCAL_PLANNER="enabled"
 
 # Optional Google integrations. See docs/google-connectors.md.
-# GOOGLE_CONNECTOR_ORIGIN="https://planner.example.com"
+# GOOGLE_CONNECTOR_ORIGIN="http://localhost:5173"
 # GOOGLE_CLIENT_ID=""
 # GOOGLE_CLIENT_SECRET=""
 # GOOGLE_TOKEN_KEY=""
+# Dedicated agent-enabled OAuth web client for Gmail MCP (same Gmail callback URL)
+# GMAIL_AGENT_CLIENT_ID=""
+# GMAIL_AGENT_CLIENT_SECRET=""
 # GMAIL_PUBSUB_TOPIC="projects/PROJECT/topics/gmail"
 # GMAIL_PUSH_SUBSCRIPTION="projects/PROJECT/subscriptions/2do"
 # GMAIL_PUSH_SERVICE_ACCOUNT="push@PROJECT.iam.gserviceaccount.com"

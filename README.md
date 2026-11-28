@@ -30,11 +30,13 @@ Open an existing task and choose **Classify task** or **Recheck types** to run C
 
 Use `/agent` for the main chat and `/side` for a new side chat. Press Enter on the command to open its sidebar composer, or press Space, write your message inline, and press Enter to send. The first message names a side chat. Press `g a` or choose **Agents** in the notebook sidebar to open the Agents workspace. Press `g q` or choose **Quick chat** to open the current conversation beside the notebook.
 
+Set your default chat model in **Settings → Agent**. The model picker below the message field overrides it for that conversation. Choose **Default** to follow your workspace preference again.
+
 Open a task to edit its schedule, nest it under a parent, or add prerequisites. The Graph tab follows prerequisites from top to bottom across dates. A task's optional `parentId` controls its place in the outline. Deleting a parent promotes its direct children one level.
 
 ## Google connectors
 
-Open **Settings → Connections** to install read-only Gmail intake, choose Google Calendar sync directions, or import Fitbit Air workouts into Fitness goals through Google Health. Publish individual scheduled events from their inspector. [OAuth, webhook setup and sync behavior](docs/google-connectors.md)
+Open **Settings → Connections** for proactive Gmail updates in Main, Google Calendar sync, Fitbit recovery in Week and Month, and workout tracking in completed todos. Main can search historical email on explicit request when Gmail MCP is configured. Publish individual scheduled events from their inspector. [OAuth, webhook setup and sync behavior](docs/google-connectors.md)
 
 ## Planner API
 
@@ -156,7 +158,7 @@ Use a hostname in a Cloudflare-managed zone and enable [One-time PIN](https://de
 
 For Google sign-in, create a web OAuth client for the planner in Google Auth Platform. Use the Zero Trust team origin as its authorized JavaScript origin and `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback` as its redirect URI. Enter the client ID and secret in the team's Google identity provider. [Cloudflare setup guide](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/google/)
 
-Set `CLOUDFLARE_API_TOKEN` for Terraform to an account-scoped token that can manage Access apps and policies. Supply `account_id`, `hostname` and `login_method_ids`. Set `login_method_ids` to the Google and One-time PIN Access provider IDs. This list controls both the choices on the login page and the methods the planner accepts. Keep the state in persistent private storage.
+Set `CLOUDFLARE_API_TOKEN` for Terraform to an account-scoped token that can manage Access apps and policies. Supply `account_id`, `hostname` and `login_method_ids`. For Terraform, export `TF_VAR_hostname="$PLANNER_HOSTNAME"` using the same hostname as the GitHub production environment. Set `login_method_ids` to the Google and One-time PIN Access provider IDs. This list controls both the choices on the login page and the methods the planner accepts. Keep the state in persistent private storage.
 
 ```sh
 terraform -chdir=infra/access init
@@ -175,7 +177,7 @@ Configure the GitHub **production** environment for [the Workers workflow](./.gi
 | Variable `ACCESS_AUD` | Terraform's `access_aud` output |
 | Secret `CLOUDFLARE_API_TOKEN` | Deployment token with Worker script edit and the zone permissions for attaching the custom domain |
 
-The API deploys through Wrangler, which takes the Access values from the `ACCESS_ISSUER` and `ACCESS_AUD` environment variables (`wrangler deploy --var …`, see the `deploy` script in `apps/api/package.json`). Wrangler tracks Durable Object class migrations separately from Drizzle’s per-planner SQL history. Preserve deployed class tags and their order. Before the first Wrangler rollout of a previously deployed Worker, verify the source history against the tags already deployed through `cf`. Append new class migrations after that history.
+The API deploys through Wrangler, which takes the planner hostname and Access values from `PLANNER_HOSTNAME`, `ACCESS_ISSUER` and `ACCESS_AUD` (`wrangler deploy --var …`, see the `deploy` script in `apps/api/package.json`). Wrangler tracks Durable Object class migrations separately from Drizzle’s per-planner SQL history. Preserve deployed class tags and their order. Before the first Wrangler rollout of a previously deployed Worker, verify the source history against the tags already deployed through `cf`. Append new class migrations after that history.
 
 Pull requests run contract checks, type checks, tests, both builds and Terraform validation. After a merge or direct push to `main` passes those checks, the workflow deploys `2do-api` with the Flue agent Durable Object, then `2do-web` with the React/Vite assets and API service binding. The agent uses the Worker's AI binding for inference. The API also binds the `2do-notebook-images` R2 bucket.
 

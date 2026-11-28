@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { task } from "@2do/api/plan";
-import { carryoverShadowLabel, dayKey, dueLabel, monthDays, nextDate, onDay, previousDate, weekDays, weekOfMonth } from "../client/calendar.ts";
+import { carryoverShadowDetails, dayKey, dueLabel, monthDays, nextDate, onDay, previousDate, weekDays, weekOfMonth } from "../client/calendar.ts";
 
 it.each([
   ["2026-12-31", "nextDay", "2027-01-01"],
@@ -40,8 +40,8 @@ it.each([
   });
   const days = [new Date(2027, 0, 31), new Date(2027, 1, 1), new Date(2027, 1, 2)];
   expect(days.map(day => onDay(item, day))).toEqual([true, false, true]);
-  expect(carryoverShadowLabel(item, "2027-01-31")).toContain(dueLabel(item));
-  expect(carryoverShadowLabel(item, "2027-02-01")).toBe("Submit report · Moved to 2027-02-02");
+  expect(carryoverShadowDetails(item, "2027-01-31").label).toContain(dueLabel(item));
+  expect(carryoverShadowDetails(item, "2027-02-01")).toEqual({ label: "Submit report", destination: "2027-02-02" });
 });
 
 it.each([

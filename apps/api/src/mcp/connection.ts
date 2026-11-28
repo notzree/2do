@@ -2,7 +2,7 @@ import { defineMcpConnection } from "@flue/runtime";
 
 import type { ChatCalendar } from "../agents/chat-calendar.ts";
 
-export type AgentTurn = { calendar?: ChatCalendar; origin?: "chat" | "scheduled"; submission: string; replaces?: string };
+export type AgentTurn = { mailGeneration?:string; mailRequest?:string; usedMail?:boolean; calendar?: ChatCalendar; origin?: "chat" | "scheduled"; submission: string; replaces?: string };
 
 // Flue caches a connection by name. Read current turn metadata when the cached
 // transport sends a request. Each conversation processes its deliveries in order.

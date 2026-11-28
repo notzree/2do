@@ -1,7 +1,9 @@
+import { RecoveryRange,RecoverySummary } from "./recovery.tsx";
 import { ChartNoAxesColumn, Columns3 } from "lucide-react";
 import { TaskTitle } from "./task-title.tsx";
 import type { Mutate } from "./use-plan.ts";
 import { useState } from "react";
+import { TaskFilterFeedback, type FilterResultsState } from "./subtype-filter-menu.tsx";
 import { useQuery } from "@tanstack/react-query";
 import type { Task } from "@2do/api/plan";
 import { DailyGoalDetails, PluginReports } from "./plugin-reports.tsx";
@@ -30,9 +32,10 @@ type Props = {
   select: (day: Date) => void;
   openWeek: () => void;
   openSettings: (section: Section) => void;
+  filter?: { results: FilterResultsState; clear: () => void };
 };
 
-export function MonthCalendar({ date, weekStart, tasks, update, open, select, openWeek, openSettings }: Props) {
+export function MonthCalendar({ date, weekStart, tasks, update, open, select, openWeek, openSettings, filter }: Props) {
   const [reportsOpen, setReportsOpen] = useState(false);
   const range = monthRange(date);
   const history = useQuery({ ...historyQuery(range.from, range.to), enabled: !reportsOpen });
@@ -42,7 +45,7 @@ export function MonthCalendar({ date, weekStart, tasks, update, open, select, op
   const today = dayKey(new Date());
   const scheduled = tasks
     .flatMap((task) =>
-      task.parentId === null && task.schedule
+      (filter || task.parentId === null) && task.schedule
         ? [{ task, start: scheduleStart(task.schedule) }]
         : [],
     )
@@ -71,6 +74,8 @@ export function MonthCalendar({ date, weekStart, tasks, update, open, select, op
             </button>
           </div>
         </div>
+        {!reportsOpen && filter && <TaskFilterFeedback results={filter.results} clear={filter.clear}
+          empty={!tasks.some(task => days.some(day => onDay(task, day)))} message="No matching tasks on this calendar." />}
         {reportsOpen ? <PluginReports key={range.from} date={date} weekStart={weekStart}
           manage={() => openSettings("goals")} openPlugins={() => openSettings("plugins")} /> : <div className="calendar-grid">
           {days.slice(0, 7).map((day) => (
@@ -80,7 +85,7 @@ export function MonthCalendar({ date, weekStart, tasks, update, open, select, op
           ))}
           {days.map((day) => {
             const key = dayKey(day);
-            const items = tasks.filter(task=>(task.parentId===null || dueDay(task)===key) && onDay(task,day));
+            const items = tasks.filter(task=>(filter || task.parentId===null || dueDay(task)===key) && onDay(task,day));
             const entries = goals.get(key) ?? [];
             const met = entries.filter(({ entry }) => entry.outcome === "met").length;
             const progress = entries.filter(({ entry }) => entry.outcome === "inProgress").length;
@@ -122,6 +127,7 @@ export function MonthCalendar({ date, weekStart, tasks, update, open, select, op
           })}
         </div>}
       </section>
+      {!reportsOpen && <RecoveryRange from={range.from} to={range.to}><RecoverySummary day={selected} /></RecoveryRange>}
       {!reportsOpen && history.error && <p role="alert" className="error">{history.error.message} <button onClick={() => void history.refetch()}>Retry goals</button></p>}
       {!reportsOpen && !!history.data?.length && <DailyGoalDetails entries={goals.get(selected) ?? []} day={selected} manage={() => openSettings("goals")} />}
       {!reportsOpen && <section className="calendar-upcoming" aria-labelledby="upcoming-heading">
@@ -141,7 +147,7 @@ export function MonthCalendar({ date, weekStart, tasks, update, open, select, op
             ))}
           </ul>
         ) : (
-          <p className="muted">No upcoming items scheduled.</p>
+          <p className="muted">{filter ? "No matching upcoming tasks." : "No upcoming items scheduled."}</p>
         )}
       </section>}
     </>

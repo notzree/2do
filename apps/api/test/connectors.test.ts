@@ -3,12 +3,13 @@ import { expect, it, vi } from "vite-plus/test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { OAuth2Client } from "google-auth-library";
 import { EmailCursorExpired } from "../src/interfaces/connectors.ts";
+import { MailSuggestions } from "../src/connectors/mail-suggestions.ts";
 import { readMailPage } from "../src/connectors/mail-intake.ts";
 import { googleCalendar, googleEvent, gmailInbox } from "../src/connectors/google.ts";
 import type { ConnectorEnv, GoogleConnection } from "../src/connectors/connection.ts";
 import type { Calendar, Email, CalendarEvent, EventFields } from "../src/interfaces/connectors.ts";
 import { reconcileExport, type ExportRow } from "../src/core/calendar-sync.ts";
-import { scopes } from "../src/connectors/auth.ts";
+import { configurationIssue, connectorOrigin, seal, scopes } from "../src/connectors/auth.ts";
 import { connectors } from "../src/connectors/router.ts";
 import { task } from "../src/interfaces/plan.ts";
 
@@ -28,27 +29,30 @@ it("installs Gmail using PKCE and receives individual, deduplicated inbox IDs th
   const sender = "push@test.example";
   const { publicKey, privateKey } = await generateKeyPair("RS256");
   const jwk = await exportJWK(publicKey);
-  const sign = (email: string, aud: string) =>
+  const sign = (email: string, aud: string, subject = email) =>
     new SignJWT({ email, email_verified: true })
-      .setSubject(email)
+      .setSubject(subject)
       .setIssuer("https://accounts.google.com")
       .setAudience(aud)
       .setProtectedHeader({ alg: "RS256", kid: "fixture" })
       .setIssuedAt()
       .setExpirationTime("5m")
       .sign(privateKey);
-  const idToken = await sign(owner, "test-client");
+  let idToken = await sign(owner, "test-client");
+  let revoked = false;
   const push = await sign(sender, "https://twodo.example/hooks/gmail");
   const keys = { keys: [{ ...jwk, kid: "fixture", alg: "RS256" }] };
   const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (url.pathname.includes("/certs")) return Response.json(keys);
     if (url.host === "oauth2.googleapis.com") {
+      if (revoked && String(init?.body).includes("grant_type=refresh_token"))
+        return Response.json({ error: "invalid_grant" }, { status: 400 });
       if (!String(init?.body).includes("refresh_token"))
         expect(String(init?.body)).toContain("code_verifier");
       return Response.json({
         access_token: "fixture-access",
-        expires_in: 3600,
+        expires_in: 30,
         token_type: "Bearer",
         refresh_token: "fixture-refresh",
         id_token: idToken,
@@ -135,6 +139,40 @@ it("installs Gmail using PKCE and receives individual, deduplicated inbox IDs th
       expect(ctx.storage.kv.get<{ cursor: string }>("mail")?.cursor).toBe("101");
       expect(ctx.storage.kv.get<{ token: string }>("grant")?.token).not.toBe("fixture-refresh");
     });
+    // Google may rename an email address while keeping the same account subject.
+    const renamed = "renamed@example.com";
+    const reconnect = async (email: string, sub: string) => {
+      idToken = await sign(email, "test-client", sub);
+      const begin = await stub.begin(planner, "gmail", disabled);
+      if (!begin.url) throw new Error("Expected Google consent");
+      return stub.complete(new URL(begin.url).searchParams.get("state")!, "fixture");
+    };
+    expect(await reconnect(renamed, "another-subject")).toContain("Disconnect");
+    expect(await reconnect(renamed, owner)).toBeNull();
+    await tick();
+    expect(await bindings.GMAIL_DIRECTORY.getByName(owner).owner()).toBeNull();
+    expect(await bindings.GMAIL_DIRECTORY.getByName(renamed).owner()).toBe(stub.id.toString());
+    expect((await stub.status("gmail")).account).toBe(renamed);
+    await runInDurableObject(stub, (_, ctx) => {
+      expect(ctx.storage.kv.get("received:one")).toBe(true);
+      expect(ctx.storage.kv.get<{ cursor: string }>("mail")?.cursor).toBe("101");
+    });
+
+    revoked = true;
+    await stub.wake(renamed);
+    await tick();
+    expect(await stub.status("gmail")).toMatchObject({ reconnectRequired: true });
+    expect(await bindings.GMAIL_DIRECTORY.getByName(renamed).owner()).toBeNull();
+    const calls = fetchSpy.mock.calls.length;
+    await stub.wake(renamed);
+    await tick();
+    expect(fetchSpy.mock.calls.length).toBe(calls);
+    expect(await runInDurableObject(stub, (_, ctx) => ctx.storage.getAlarm())).toBeNull();
+    revoked = false;
+    expect(await reconnect(renamed, owner)).toBeNull();
+    await tick();
+    expect(await stub.status("gmail")).toMatchObject({ reconnectRequired: false, error: null });
+    expect(await bindings.GMAIL_DIRECTORY.getByName(renamed).owner()).toBe(stub.id.toString());
     await stub.disconnect();
     expect(await bindings.GMAIL_DIRECTORY.getByName(owner).owner()).toBeNull();
   } finally {
@@ -590,6 +628,114 @@ it("publishes a selected 2do event, receives a verified calendar notification, a
     await tick();
     expect(calls).toHaveLength(count);
     await stub.disconnect();
+  } finally {
+    transport.mockRestore();
+  }
+});
+
+it("validates Google readiness and gives the deployed hostname precedence over legacy secrets", () => {
+  const configured = {
+    GOOGLE_CLIENT_ID: "client",
+    GOOGLE_CLIENT_SECRET: "secret",
+    GOOGLE_TOKEN_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    GOOGLE_CONNECTOR_ORIGIN: "http://localhost:5173",
+  };
+  expect(configurationIssue(configured, "google-health")).toBeNull();
+  expect(configurationIssue(configured, "gmail")).toContain("GMAIL_PUBSUB_TOPIC");
+  for (const origin of [
+    "not a URL",
+    "http://example.test",
+    "https://example.test/",
+    "https://example.test/path",
+  ])
+    expect(
+      configurationIssue({ ...configured, GOOGLE_CONNECTOR_ORIGIN: origin }, "google-health"),
+    ).toContain("ORIGIN");
+  for (const key of ["AA==", "x".repeat(44), "@".repeat(44)])
+    expect(configurationIssue({ ...configured, GOOGLE_TOKEN_KEY: key }, "google-health")).toContain(
+      "GOOGLE_TOKEN_KEY",
+    );
+  expect(connectorOrigin({ ...configured, PLANNER_HOSTNAME: "planner.example.test" })).toBe(
+    "https://planner.example.test",
+  );
+  expect(
+    connectorOrigin({ ...configured, PLANNER_HOSTNAME: "planner.example.test/path" }),
+  ).toBeUndefined();
+});
+
+it("commits Gmail history despite failed inference and gives other queued messages a turn", async () => {
+  const connection = bindings.GOOGLE_CONNECTION.getByName(crypto.randomUUID());
+  const planner = bindings.USER_PLANNER.idFromName("mail-suggestion-test").toString();
+  const now = Date.now();
+  await runInDurableObject(connection, async (_, ctx) => {
+    ctx.storage.kv.put("grant", {
+      kind: "gmail",
+      sub: "account",
+      email: "isolated@example.test",
+      planner,
+      permissions: scopes("gmail", disabled),
+      options: disabled,
+      installed: now,
+      mailSuggestionsSince: now,
+      token: await seal(
+        "fixture",
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        connection.id.toString(),
+      ),
+    });
+    ctx.storage.kv.put("mail", { cursor: "10", since: now, renewAt: now + 86_400_000 });
+  });
+  const transport = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.host === "oauth2.googleapis.com")
+      return Response.json({ access_token: "fixture", expires_in: 3600, token_type: "Bearer" });
+    if (url.pathname.endsWith("/history"))
+      return Response.json({
+        historyId: "11",
+        history: [
+          {
+            messagesAdded: [
+              { message: { id: "a", labelIds: ["INBOX"] } },
+              { message: { id: "b", labelIds: ["INBOX"] } },
+            ],
+          },
+        ],
+      });
+    throw new Error("Unexpected fixture request");
+  });
+  try {
+    await runInDurableObject(connection, async (instance, ctx) => {
+      await (instance as GoogleConnection).alarm();
+      await ctx.storage.deleteAlarm();
+      expect(ctx.storage.kv.get<{ cursor: string }>("mail")?.cursor).toBe("11");
+      expect(ctx.storage.kv.get("received:a")).toBe(true);
+      expect(ctx.storage.kv.get("received:b")).toBe(true);
+      // This Worker has no AI binding, so the first suggestion fails after durable intake.
+      expect(
+        ctx.storage.sql.exec("SELECT id, attempts FROM gmail_suggestion_job ORDER BY id").toArray(),
+      ).toEqual([
+        { id: "a", attempts: 1 },
+        { id: "b", attempts: 0 },
+      ]);
+      const jobs = new MailSuggestions(ctx.storage.sql);
+      const processed: string[] = [];
+      await jobs.processOne(Date.now(), async (message) => {
+        processed.push(message.id);
+      });
+      expect(processed).toEqual(["b"]);
+      await jobs.processOne(Date.now() + 60_000, async (message) => {
+        processed.push(message.id);
+      });
+      expect(processed).toEqual(["b", "a"]);
+      expect(jobs.nextDue()).toBeUndefined();
+      jobs.enqueue({ id: "c" }, now);
+    });
+    await connection.setMailSuggestions(false);
+    expect(
+      await runInDurableObject(connection, (_, ctx) =>
+        ctx.storage.sql.exec("SELECT id FROM gmail_suggestion_job").toArray(),
+      ),
+    ).toEqual([]);
   } finally {
     transport.mockRestore();
   }

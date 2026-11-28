@@ -19,6 +19,14 @@ export interface RecordedWorkout {
   running: boolean;
 }
 
+/** UTC start instants covered by a completed recent import (exclusive upper bound). */
+export interface WorkoutSweepWindow {
+  from: string;
+  to: string;
+  singlePage: boolean;
+  complete: boolean;
+}
+
 export interface WorkoutSource {
   workouts(from: string, to: string, page?: string): Promise<{
     workouts: RecordedWorkout[];
@@ -28,11 +36,30 @@ export interface WorkoutSource {
 
 export const directions = z.strictObject({ importEvents: z.boolean(), exportEvents: z.boolean() });
 export type Directions = z.infer<typeof directions>;
+export const healthOptions = z.strictObject({
+  recovery: z.boolean(), chatRecovery: z.boolean(), trackWorkouts: z.boolean(),
+});
+export type HealthOptions = z.infer<typeof healthOptions>;
+export const defaultHealthOptions: HealthOptions = { recovery: false, chatRecovery: false, trackWorkouts: false };
+export const recoveryMetric = z.enum(["sleep", "restingHr", "hrv"]);
+export type RecoveryMetric = z.infer<typeof recoveryMetric>;
+export const recoveryReading = z.object({
+  metric: recoveryMetric, value: z.number(), median: z.number().nullable(), samples: z.int(), synced: z.number(),
+});
+export const recoveryDay = z.object({ day: z.iso.date(), readings: z.array(recoveryReading) });
+export type RecoveryDay = z.infer<typeof recoveryDay>;
+export const recoveryRange = z.object({ from: z.iso.date(), to: z.iso.date() }).refine(
+  ({from,to}) => to > from && Date.parse(to) - Date.parse(from) <= 92 * 86400000,
+  "Choose a range of one to 92 days.",
+);
 export const connectorStatus = z.object({
   configured: z.boolean(),
+  reconnectRequired: z.boolean().optional(),
   account: z.string().nullable(),
   directions: directions,
   mailSuggestions: z.boolean().optional(),
+  gmailHistory: z.boolean().optional(),
+  health: healthOptions.optional(),
   lastSync: z.number().nullable(),
   error: z.string().nullable(),
 });
@@ -58,7 +85,8 @@ export interface Email {
     since: number,
     page?: string,
   ): Promise<{ messages: ReceivedEmail[]; nextPage?: string }>;
-  excerpt?(id: string): Promise<{subject:string; snippet:string; receivedAt:number} | null>;
+  currentText?(id:string):Promise<string>;
+  excerpt?(id: string, since?:number): Promise<{subject:string; snippet:string; receivedAt:number} | null>;
   stop(): Promise<void>;
 }
 export type EmailReceiver = (mailbox: string, message: ReceivedEmail) => Promise<void>;

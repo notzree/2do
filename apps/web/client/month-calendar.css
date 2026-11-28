@@ -74,21 +74,13 @@ button.calendar-date-button {
   padding: 0;
   border: 1px solid transparent;
   background: transparent;
-  border-radius: 50%;
+  border-radius: .4rem;
   font-size: 0.87rem;
 }
 .calendar-date-button::after {
   content: "";
   position: absolute;
   inset: 0;
-}
-button.calendar-date-button[aria-current="date"] {
-  border-color: var(--accent);
-}
-button.calendar-date-button[aria-pressed="true"],
-button.calendar-date-button[aria-pressed="true"]:enabled:hover {
-  color: var(--on-accent);
-  background: var(--accent);
 }
 .calendar-tasks,
 .calendar-upcoming ul {

@@ -1,3 +1,5 @@
+import { PlannerDatePicker } from "./planner-date-picker.tsx";
+import { ChatModelPicker } from "./chat-model-picker.tsx";
 import { rememberPushScope } from "./push-scope.ts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
@@ -412,15 +414,8 @@ function RuleEditor({ rule, close }: { rule?: ReminderRule; close: () => void })
         </label>
       )}
       {kind === "at" && (
-        <label>
-          Local date and time
-          <input
-            type="datetime-local"
-            name="at"
-            required
-            defaultValue={rule?.trigger.kind === "at" ? localInput(rule.trigger.at) : undefined}
-          />
-        </label>
+        <PlannerDatePicker label="Local date and time" withTime name="at" required
+          defaultValue={rule?.trigger.kind === "at" ? localInput(rule.trigger.at) : undefined} />
       )}
       {kind === "before" && (
         <>
@@ -702,6 +697,13 @@ export function AgentSettings() {
   });
   return (
     <div className="agent-settings">
+      <section className="setting-row">
+        <div>
+          <h2>Default chat model</h2>
+          <p>Main and side chats use this model unless you choose one in the conversation.</p>
+        </div>
+        <ChatModelPicker />
+      </section>
       <ApprovalSettings />
       {query.isError ? (
         <p role="alert">

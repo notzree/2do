@@ -1209,6 +1209,39 @@
           "additionalProperties": false
         }
       },
+      "ChatModelSettings": {
+        "type": "object",
+        "properties": {
+          "defaultModel": {
+            "type": "string",
+            "enum": [
+              "@cf/zai-org/glm-4.7-flash",
+              "@cf/ibm-granite/granite-4.0-h-micro",
+              "@cf/google/gemma-4-26b-a4b-it",
+              "@cf/openai/gpt-oss-20b",
+              "@cf/openai/gpt-oss-120b"
+            ]
+          },
+          "override": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "@cf/zai-org/glm-4.7-flash",
+              "@cf/ibm-granite/granite-4.0-h-micro",
+              "@cf/google/gemma-4-26b-a4b-it",
+              "@cf/openai/gpt-oss-20b",
+              "@cf/openai/gpt-oss-120b",
+              null
+            ]
+          }
+        },
+        "required": [
+          "defaultModel",
+          "override"
+        ]
+      },
       "ChatList": {
         "type": "array",
         "items": {
@@ -3018,6 +3051,36 @@
       "TaskDetails": {
         "type": "object",
         "properties": {
+          "wearable": {
+            "type": "object",
+            "properties": {
+              "activity": {
+                "type": "string"
+              },
+              "start": {
+                "type": "string"
+              },
+              "minutes": {
+                "type": "number"
+              },
+              "elapsedMinutes": {
+                "type": "number"
+              },
+              "km": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "activity",
+              "start",
+              "minutes",
+              "elapsedMinutes",
+              "km"
+            ]
+          },
           "task": {
             "type": "object",
             "properties": {
@@ -14346,6 +14409,232 @@
         }
       }
     },
+    "/api/chat-model-settings": {
+      "get": {
+        "operationId": "getChatModelSettings",
+        "summary": "Read the workspace default and optional conversation model override",
+        "parameters": [
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "me"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              ]
+            },
+            "required": false,
+            "name": "chat",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatModelSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cloudflare Access authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setChatModel",
+        "summary": "Set the default or a conversation model. Null restores inheritance.",
+        "parameters": [
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "me"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              ]
+            },
+            "required": false,
+            "name": "chat",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "model": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "@cf/zai-org/glm-4.7-flash",
+                      "@cf/ibm-granite/granite-4.0-h-micro",
+                      "@cf/google/gemma-4-26b-a4b-it",
+                      "@cf/openai/gpt-oss-20b",
+                      "@cf/openai/gpt-oss-120b",
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "model"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatModelSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cloudflare Access authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chats": {
       "get": {
         "operationId": "listChats",
@@ -16940,6 +17229,9 @@
                     "configured": {
                       "type": "boolean"
                     },
+                    "reconnectRequired": {
+                      "type": "boolean"
+                    },
                     "account": {
                       "type": [
                         "string",
@@ -16964,6 +17256,29 @@
                     },
                     "mailSuggestions": {
                       "type": "boolean"
+                    },
+                    "gmailHistory": {
+                      "type": "boolean"
+                    },
+                    "health": {
+                      "type": "object",
+                      "properties": {
+                        "recovery": {
+                          "type": "boolean"
+                        },
+                        "chatRecovery": {
+                          "type": "boolean"
+                        },
+                        "trackWorkouts": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "recovery",
+                        "chatRecovery",
+                        "trackWorkouts"
+                      ],
+                      "additionalProperties": false
                     },
                     "lastSync": {
                       "type": [
@@ -17118,6 +17433,26 @@
                   },
                   {
                     "type": "object",
+                    "properties": {
+                      "recovery": {
+                        "type": "boolean"
+                      },
+                      "chatRecovery": {
+                        "type": "boolean"
+                      },
+                      "trackWorkouts": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "recovery",
+                      "chatRecovery",
+                      "trackWorkouts"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
                     "properties": {},
                     "additionalProperties": false
                   }
@@ -17237,6 +17572,301 @@
           },
           "400": {
             "description": "Invalid or declined consent"
+          },
+          "401": {
+            "description": "Cloudflare Access authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/connections/google-health/options": {
+      "put": {
+        "operationId": "setHealthOptions",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "recovery": {
+                    "type": "boolean"
+                  },
+                  "chatRecovery": {
+                    "type": "boolean"
+                  },
+                  "trackWorkouts": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "recovery",
+                  "chatRecovery",
+                  "trackWorkouts"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "authorized": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "authorized"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cloudflare Access authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/connections/google-health/track": {
+      "post": {
+        "operationId": "backfillWorkoutTasks",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "examined": {
+                      "type": "integer"
+                    },
+                    "newItems": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "examined",
+                    "newItems"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cloudflare Access authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision, graph or ID conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/connections/google-health/recovery": {
+      "get": {
+        "operationId": "readRecoveryDays",
+        "x-mcp": true,
+        "summary": "Read authorized daily sleep, resting heart rate and HRV with personal baselines (exclusive end).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": true,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": true,
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "day": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "readings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "metric": {
+                              "type": "string",
+                              "enum": [
+                                "sleep",
+                                "restingHr",
+                                "hrv"
+                              ]
+                            },
+                            "value": {
+                              "type": "number"
+                            },
+                            "median": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "samples": {
+                              "type": "integer"
+                            },
+                            "synced": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "metric",
+                            "value",
+                            "median",
+                            "samples",
+                            "synced"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "day",
+                      "readings"
+                    ]
+                  }
+                }
+              }
+            }
           },
           "401": {
             "description": "Cloudflare Access authentication required",

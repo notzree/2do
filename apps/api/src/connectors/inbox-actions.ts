@@ -5,6 +5,7 @@ import type { ConnectorEnv } from "./connection.ts";
 export const connectorAgentToolNames = new Set([
   "guideGoogleConnection",
   "connectionStatus",
+  "readRecoveryDays",
   "getCalendarLink",
   "calendarSyncDirections",
   "disconnectProvider",

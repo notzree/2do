@@ -1,9 +1,10 @@
 import { createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Ellipsis } from "lucide-react";
+import { ChevronRight, Ellipsis, EyeOff } from "lucide-react";
+import { InspectorSection } from "./inspector-section.tsx";
 import { useMutation } from "@tanstack/react-query";
 import type { Task } from "@2do/api/plan";
 import type { TaskSummary } from "@2do/api/task-summaries";
-import { summariesKey, type useWeekTaskHints } from "./task-summary-api.ts";
+import { summariesKey, type usePlannerTaskHints } from "./task-summary-api.ts";
 import { api, queryClient } from "./query.ts";
 import { PromptFields } from "./task-subtypes.tsx";
 import { InlineTaskProperties } from "./inline-task-properties.tsx";
@@ -15,15 +16,17 @@ const Summaries = createContext<ReadonlyMap<string, TaskSummary>>(new Map());
 export function WeekTaskHints({
   hints,
   children,
+  showErrors = true,
 }: {
-  hints: ReturnType<typeof useWeekTaskHints>;
+  hints: Pick<ReturnType<typeof usePlannerTaskHints>, "summaries" | "failed" | "status">;
   children: ReactNode;
+  showErrors?: boolean;
 }) {
   const { summaries, failed } = hints;
   return (
     <Summaries.Provider value={summaries}>
       {children}
-      {failed.length > 0 && (
+      {showErrors && failed.length > 0 && (
         <div className="hint-status" role="status">
           Task hints unavailable.{" "}
           <button
@@ -110,15 +113,14 @@ export function SkippedHints({
   const skipped = prompts.filter((p) => p.skipped);
   if (!skipped.length) return null;
   return (
-    <details>
-      <summary>Skipped hints ({skipped.length})</summary>
+    <InspectorSection title="Skipped hints" icon={EyeOff} count={skipped.length}>
       {skipped.map((prompt) => (
         <div className="hint-actions" key={prompt.id}>
           {prompt.label}
           <PromptPreference taskId={taskId} prompt={prompt} skipped={false} />
         </div>
       ))}
-    </details>
+    </InspectorSection>
   );
 }
 
@@ -127,11 +129,13 @@ export function TaskHints({
   inspect,
   title,
   meta,
+  subtasks = [],
 }: {
   task: Task;
   inspect: () => void;
   title: ReactNode;
   meta?: string;
+  subtasks?: Task[];
 }) {
   const summary = useContext(Summaries).get(task.id);
   const [panel, setPanel] = useState<"initial" | "open" | "closed">("initial");
@@ -148,7 +152,6 @@ export function TaskHints({
           ? inlay.label + " · " + inlay.value
           : inlay.value,
       ),
-      ...new Set(types.flatMap((type) => (type.status ? [type.status] : []))),
       meta,
       task.carriedFrom?.length &&
         (task.createdDate ? "Created " + task.createdDate : "Carried from " + task.carriedFrom[0]) +
@@ -165,6 +168,9 @@ export function TaskHints({
       <div className="hint-heading">
         {title}
         <div className="hint-tags">
+          {subtasks.length > 0 && <span className="hint-chip">
+            {subtasks.filter(child => child.completed).length}/{subtasks.length} {subtasks.length === 1 ? "subtask" : "subtasks"}
+          </span>}
           {task.kind !== "task" && (
             <button type="button" className="hint-chip" onClick={inspect} title="Task kind">
               <TaskTypeIcon icon={task.kind === "event" ? "calendar" : "tag"} />
@@ -177,11 +183,12 @@ export function TaskHints({
               key={t.typeId}
               className="hint-chip"
               onClick={inspect}
-              aria-label={`Inspect ${t.label} · ${t.source === "automatic" ? "Inferred" : "User-selected"}`}
+              aria-label={[`Inspect ${t.label}`, t.status, t.source === "automatic" ? "Inferred" : "User-selected"].filter(Boolean).join(" · ")}
               title={t.source === "automatic" ? "Inferred type" : "User-selected type"}
             >
               <TaskTypeIcon icon={t.icon} />
               {t.label}
+              {t.status && <span className="hint-chip-status">{t.status}</span>}
             </button>
           ))}
           {summary?.classification === "pending" && (

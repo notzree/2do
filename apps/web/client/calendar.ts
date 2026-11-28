@@ -12,9 +12,11 @@ export function dayKey(date: Date) {
 export function isCarryoverShadow(task: Task, date: string) {
 	return task.currentDay !== date && !!task.carriedFrom?.includes(date);
 }
-export function carryoverShadowLabel(task: Task, date: string) {
-	return [task.title, dueDay(task) === date && dueLabel(task), "Moved to " + (task.currentDay ?? "backlog")]
-		.filter(Boolean).join(" · ");
+export function carryoverShadowDetails(task: Task, date: string) {
+	return {
+		label: [task.title, dueDay(task) === date && dueLabel(task)].filter(Boolean).join(" · "),
+		destination: task.currentDay ?? "backlog",
+	};
 }
 export function onDay(task: Task, day: Date) {
 	const date = dayKey(day);

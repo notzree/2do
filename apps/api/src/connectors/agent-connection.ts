@@ -69,6 +69,10 @@ export function connectorConnection(bindings: Env, identity: string, conversatio
     .openapi(ops.status, async (c) =>
       c.json(await connection(c.req.valid("param").kind).status(c.req.valid("param").kind), 200),
     )
+    .openapi(ops.recovery,async c=>{
+      const {from,to}=c.req.valid("query");
+      return c.json(await connection("google-health").recoveryDays(from,to,true),200);
+    })
     .openapi(ops.readLink, async (c) =>
       c.json({ status: await planner().calendarLinkStatus(c.req.valid("param").id) }, 200),
     );

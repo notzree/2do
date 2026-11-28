@@ -31,6 +31,7 @@ export const taskSubtype = z.strictObject({
 });
 
 export const taskDetails = z.strictObject({
+  wearable:z.object({activity:z.string(), start:z.string(), minutes:z.number(), elapsedMinutes:z.number(), km:z.number().nullable()}).optional(),
 	task,
 	subtypes: z.array(taskSubtype),
 	workflows: z.array(workflowDetails).optional(),
@@ -186,7 +187,24 @@ export interface TaskSubtypeDefinition<Data extends NonNullable<TaskSubtype["dat
 	view(task: Task, data: Data): View;
 }
 
+export interface ConnectorFactValues {
+  "google-health.workout": import("./connectors.ts").RecordedWorkout;
+}
+export type ConnectorSubscription = {
+  [F in keyof ConnectorFactValues]: {
+    fact: F;
+    version: 1;
+    subtypeId: string;
+    describe(record: ConnectorFactValues[F]): {
+      title: string;
+      data: PluginData;
+      matches: (label: string) => boolean;
+      matchesPlainTask?: (title: string) => boolean;
+    };
+  };
+}[keyof ConnectorFactValues];
 export interface TaskPlugin {
+  readonly subscriptions?: readonly ConnectorSubscription[];
 	readonly id: string;
 	readonly label: string;
 	readonly description?: string;

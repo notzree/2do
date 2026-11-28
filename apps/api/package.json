@@ -5,7 +5,7 @@
 	"scripts": {
 		"dev": "vp dev",
 		"build": "vp build",
-		"deploy": "vp build && wrangler deploy --var ACCESS_ISSUER:\"$ACCESS_ISSUER\" --var ACCESS_AUD:\"$ACCESS_AUD\"",
+		"deploy": "vp build && wrangler deploy --var PLANNER_HOSTNAME:\"${PLANNER_HOSTNAME:?Set PLANNER_HOSTNAME}\" --var ACCESS_ISSUER:\"$ACCESS_ISSUER\" --var ACCESS_AUD:\"$ACCESS_AUD\"",
 		"format": "vp fmt",
 		"test": "node ../../scripts/test-api.mjs",
 		"typecheck": "wrangler types && tsc -p tsconfig.json",

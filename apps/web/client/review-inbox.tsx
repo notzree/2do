@@ -1,3 +1,4 @@
+import { PlannerDatePicker } from "./planner-date-picker.tsx";
 import { SavedProposalChanges } from "./proposal-changes.tsx";
 import { resolveDeviceChange, useDeviceReceipts, useDeviceErrors } from "./agent-workspace.ts";
 import { ProviderQuestion } from "./provider-question.tsx";
@@ -95,36 +96,21 @@ export function ProposeTime({ task }: { task: Task }) {
             if (valid) save.mutate(draft);
           }}
         >
-          <label>
-            Proposed start
-            <input
-              type="datetime-local"
-              required
-              value={draft.start}
-              onChange={(e) => {
-                const start = e.target.value;
-                const duration = Date.parse(draft.end) - Date.parse(draft.start);
-                edit(
-                  Number.isFinite(Date.parse(start)) && duration > 0
-                    ? {
-                        start,
-                        end: localTime(new Date(Date.parse(start) + duration).toISOString()),
-                      }
-                    : { start },
-                );
-              }}
-            />
-          </label>
-          <label>
-            Proposed end
-            <input
-              type="datetime-local"
-              required
-              min={draft.start}
-              value={draft.end}
-              onChange={(e) => edit({ end: e.target.value })}
-            />
-          </label>
+          <PlannerDatePicker label="Proposed start" withTime required value={draft.start}
+            onChange={start => {
+              const duration = Date.parse(draft.end) - Date.parse(draft.start);
+              edit(
+                Number.isFinite(Date.parse(start)) && duration > 0
+                  ? {
+                      start,
+                      end: localTime(new Date(Date.parse(start) + duration).toISOString()),
+                    }
+                  : { start },
+              );
+            }}
+          />
+          <PlannerDatePicker label="Proposed end" withTime required min={draft.start} value={draft.end}
+            onChange={end => edit({ end })} />
           <label>
             Reason (optional)
             <input
@@ -434,14 +420,17 @@ export function InboxCard({
   item,
   detailed = false,
   inChat = false,
+  compact = false,
   requestedAction,
 }: {
   item: InboxItem;
   detailed?: boolean;
   inChat?: boolean;
+  compact?: boolean;
   requestedAction?: RequestedInboxAction;
 }) {
-  const [expanded, setExpanded] = useState(detailed || inChat);
+  const [open, setExpanded] = useState<boolean>();
+  const expanded = open ?? (compact ? item.status === "pending" : detailed || inChat);
   const [receipt, setReceipt] = useState("");
   const mark = useMutation({
     mutationFn: (body: { read?: boolean; archived?: boolean }) => markItem(item.id, body),
@@ -468,7 +457,7 @@ export function InboxCard({
           aria-expanded={expanded}
           onClick={toggle}
         >
-          {receiptHeading(item)}
+          {compact && !expanded ? item.title : receiptHeading(item)}
         </button>
         <small className="receipt-status">
           {item.status === "applied" && <Check size={13} aria-hidden="true" />}
@@ -558,10 +547,12 @@ export function InboxCard({
 export function InboxCardById({
   id,
   inChat,
+  compact,
   requestedAction,
 }: {
   id: string;
   inChat?: boolean;
+  compact?: boolean;
   requestedAction?: RequestedInboxAction;
 }) {
   const card = useContext(ConversationInbox).get(id);
@@ -575,5 +566,5 @@ export function InboxCardById({
       </p>
     );
   if (!card?.item) return <p role="status">Loading inbox item…</p>;
-  return <InboxCard item={card.item} inChat={inChat} requestedAction={requestedAction} detailed />;
+  return <InboxCard item={card.item} inChat={inChat} compact={compact} requestedAction={requestedAction} detailed />;
 }

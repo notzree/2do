@@ -1,12 +1,12 @@
 import type { FlueConversationMessage } from "@flue/sdk";
 import { hasWorkspaceCall } from "./agents/device-receipt.ts";
 import { connectors } from "./connectors/router.ts";
-import { stableInboxKey, digestUuid } from "./core/agent-keys.ts";
+import { stableInboxKey } from "./core/agent-keys.ts";
 import { z } from "zod";
 import { env } from "cloudflare:workers";
 import { instrument, setProvider } from "@flue/runtime";
 import { createCloudflareTracing } from "@flue/runtime/cloudflare";
-import { cloudflareBindingProvider } from "@flue/runtime/cloudflare/workers-ai";
+import { chatProvider } from "./agents/chat-provider.ts";
 import type { UserPlanner } from "./user-planner.ts";
 import { sideConversation } from "./agents/chat-identity.ts";
 import { createAgentRouter } from "@flue/runtime/routing";
@@ -21,13 +21,7 @@ import { plannerOperations, publicOperations, openApiDocument } from "./routes/c
 const tracing = import.meta.hot?.data.tracing ?? createCloudflareTracing({ content: false });
 if (import.meta.hot) import.meta.hot.data.tracing = tracing;
 instrument(tracing);
-if (env.AI)
-  setProvider(
-    cloudflareBindingProvider({
-      binding: env.AI,
-      gateway: { id: "default", collectLog: false, skipCache: true },
-    }),
-  );
+if (env.AI) setProvider(chatProvider(env.AI));
 
 type PlannerBindings = Omit<Env, "USER_PLANNER"> & {
   USER_PLANNER: DurableObjectNamespace<UserPlanner>;
@@ -138,10 +132,7 @@ app.all(mount + "/*", async (c) => {
     const result = publicTurn.safeParse(await incoming.json().catch(() => null));
     if (!result.success) return c.json({ error: "Expected a user message." }, 400);
     const message = result.data;
-    // Derive the marker from the SDK admission key so a network retry sends
-    // byte-for-byte identical Flue input, including for non-UUID client keys.
     const key = message.idempotencyKey ?? crypto.randomUUID();
-    const marker = digestUuid(await stableInboxKey([key]));
     let scope;
     try { scope=chatScope.parse(JSON.parse(incoming.headers.get("x-2do-context-scope") ?? "[]")); }
     catch { return c.json({error:"Invalid conversation references."},400); }
@@ -151,7 +142,7 @@ app.all(mount + "/*", async (c) => {
     const claim=incoming.headers.get("x-2do-device-claim");
     if(claim && !z.uuid().safeParse(claim).success)return c.json({error:"Invalid originating tab."},400);
     const receipt=await c.env.USER_PLANNER.getByName(identity).admitWorkspaceTurn(identity,chat==="me"||conversation===identity?"me":chat,{
-      idempotencyKey:key, ...(uid!==undefined&&{uid}),message:{kind:"user", body:`[2do turn ${marker}]\n${message.body}`,...(attachments&&{attachments})}
+      idempotencyKey:key, ...(uid!==undefined&&{uid}),message:{kind:"user",body:message.body,...(attachments&&{attachments})}
     },scope,claim??undefined);
     if(!receipt.ok)return receipt;
     return Response.json({...await receipt.json<object>(),streamUrl:publicUrl,offset:"-1"},{status:202,headers:{Location:publicUrl}});

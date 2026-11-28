@@ -1,3 +1,4 @@
+import { PlannerDatePicker } from "./planner-date-picker.tsx";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import {
@@ -224,16 +225,8 @@ function GoalEditor({
 					</select>
 				</label>
 				<TargetFields op={op} unit={metric.unit} defaults={defaults} />
-				<label>
-					{op === "end" ? "First inactive day" : "Effective from"}
-					<input
-						type="date"
-						required
-						min={goal?.versions[0].effectiveFrom}
-						value={start}
-						onChange={(e) => setStart(e.target.value)}
-					/>
-				</label>
+				<PlannerDatePicker label={op === "end" ? "First inactive day" : "Effective from"}
+					required min={goal?.versions[0].effectiveFrom} value={start} onChange={setStart} />
 				{op === "end" && goal?.versions.some((v) => v.effectiveFrom >= start && v.target) && (
 					<p>Ending this goal removes scheduled targets from this date onward.</p>
 				)}

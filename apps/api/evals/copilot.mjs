@@ -12,7 +12,7 @@ const { values: options } = parseArgs({
 });
 if (
   options.case &&
-  !["ideas", "ambiguous", "conflict", "brief", "routine", "device", "placement", "scheduling"].includes(options.case)
+  !["ideas", "ambiguous", "conflict", "brief", "routine", "device", "placement", "scheduling","mail"].includes(options.case)
 )
   throw new Error("Choose a case from ideas, ambiguous, conflict, brief, routine, device, placement or scheduling.");
 const run = (name) => !options.smoke && (!options.case || options.case === name);
@@ -128,6 +128,28 @@ try {
     console.log("Built Worker, synthetic planner and Flue conversation are ready.");
   }
   const before = await api("tasks");
+  if(run("mail")) {
+    await api("tasks?syntheticArrival=1");
+    const main=createFlueClient({url:url+"agents/copilot/me"});
+    let received=false;
+    const deadline=Date.now()+120000;
+    while(Date.now()<deadline) {
+      const history=await main.history().catch(()=>null);
+      received=history?.messages.some(m=>m.role==="assistant" && m.parts.some(p=>p.type==="text" && p.text.includes("D9")));
+      if(received) break;
+      await new Promise(resolve=>setTimeout(resolve,800));
+    }
+    assert.ok(received,"Expected unsolicited gate update in Main history");
+    const inbox=await api("agent/inbox?view=updates");
+    assert.equal(inbox.items.filter(i=>i.title.includes("ZX42")).length,1);
+    console.log("Passed unsolicited Flue Main reply on duplicated synthetic Gmail arrival");
+    await api("tasks?syntheticGmailConnection=1");
+    const lookup=await turn(main,"Search my Gmail for Maya’s email about the slides. What is the deck called? Include the source.");
+    assert.ok(lookup.calls.includes("readRequestedGmail"));
+    assert.match(lookup.text,/Poppy Orchard/i);
+    assert.ok(lookup.text.includes("synthetic-maya"));
+    console.log("Passed explicit Main search through the connected Gmail tool with a fixture mailbox");
+  }
   if (run("ideas")) {
     const ideas = await conversation("Planning ideas");
     const suggestion = await turn(ideas, "Any ideas for organizing my travel planning this week?");

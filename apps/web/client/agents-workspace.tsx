@@ -1,3 +1,4 @@
+import { PlannerDatePicker } from "./planner-date-picker.tsx";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import {
@@ -351,14 +352,7 @@ function ChatSettings({ chat, close }: { chat: SideChat; close: () => void }) {
               onChange={(e) => setSummary(e.target.value)}
             />
           </label>
-          <label>
-            Notebook page (optional)
-            <input
-              type="date"
-              value={notebookDay}
-              onChange={(e) => setNotebookDay(e.target.value)}
-            />
-          </label>
+          <PlannerDatePicker label="Notebook page (optional)" value={notebookDay} onChange={setNotebookDay} />
           <button className="primary" disabled={report.isPending}>
             Report to Main
           </button>

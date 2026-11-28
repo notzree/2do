@@ -99,6 +99,41 @@ export const fitnessPlugin: TaskPlugin = {
   id: "fitness",
   label: "Fitness",
   description: "Plan activity, log training and track fitness goals.",
+  subscriptions: [
+    {
+      fact: "google-health.workout",
+      version: 1,
+      subtypeId: "fitness.activity",
+      describe(record) {
+        const groups = [
+          ["running", "run", "jog", "jogging"],
+          ["cycling", "biking", "bicycle", "bike", "ride"],
+          ["walking", "walk"],
+          ["swimming", "swim"],
+          ["weightlifting", "weights", "strength training"],
+        ];
+        const aliases = groups.find((group) => group.includes(record.activity.toLowerCase())) ?? [
+          record.activity.toLowerCase(),
+        ];
+        return {
+          title: record.activity[0].toUpperCase() + record.activity.slice(1),
+          data: { activity: record.activity },
+          matchesPlainTask: (title) =>
+            aliases.some((a) =>
+              [a, "go for a " + a, "morning " + a, "evening " + a].includes(
+                title.toLowerCase().trim(),
+              ),
+            ),
+          matches: (label) =>
+            aliases.some((word) =>
+              (" " + label.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ") + " ").includes(
+                " " + word + " ",
+              ),
+            ),
+        };
+      },
+    },
+  ],
   metrics: [
     metric("fitness.sessions", "Activities", "sessions"),
     metric("fitness.minutes", "Active minutes", "min"),

@@ -11,7 +11,7 @@ import {
   Plus,
   Sparkles,
 } from "lucide-react";
-import { dayKey, formatDate, type View } from "./calendar.ts";
+import { formatDate, type View } from "./calendar.ts";
 import type { Preferences } from "./preferences.ts";
 import { NotebookBrand } from "./notebook-brand.tsx";
 import { agentsHref, chatLocation, openAgents, type AgentLocation } from "./agents-navigation.ts";
@@ -24,8 +24,8 @@ const nav = [
 
 type Props = {
   view: View;
+  viewHref: (view: View) => string;
   date: Date;
-  days: Date[];
   go: (view: View, date: Date, focused?: boolean) => void;
   settings: boolean;
   settingsHref: string;
@@ -60,8 +60,8 @@ function RecentChats({ route, navigate, close }: { route: AgentLocation; navigat
 }
 export function Sidebar({
   view,
+  viewHref,
   date,
-  days,
   go,
   settings,
   settingsHref,
@@ -96,7 +96,7 @@ export function Sidebar({
         aria-label="Notebook sidebar"
       >
         <div className="brand-row">
-          <a className="brand-link" href={`/app/week?date=${dayKey(date)}`}
+          <a className="brand-link" href={viewHref("week")}
             onClick={(event) => navigate(event, () => go("week", date))}>
             <NotebookBrand />
           </a>
@@ -112,7 +112,7 @@ export function Sidebar({
           {nav.map(({ view: v, title, Icon }) => (
             <a
               key={v}
-              href={`/app/${v}?date=${dayKey(date)}`}
+              href={viewHref(v)}
               aria-current={!settings && !agents && view === v ? "page" : undefined}
               onClick={(e) => navigate(e, () => go(v, date))}
             >
@@ -128,30 +128,14 @@ export function Sidebar({
             {prefs.keysEnabled && <kbd>g {prefs.bindings.agents}</kbd>}
           </a>
         </nav>
-        {agents ? <RecentChats route={agents} navigate={navigate} close={() => setOpen(false)} /> : !settings && (
+        {agents ? <RecentChats route={agents} navigate={navigate} close={() => setOpen(false)} /> : !settings && view === "calendar" && (
           <div className="contents">
-            <h2>{view === "calendar" ? "Selected day" : "On this page"}</h2>
-            {days.map((d) => (
-              <button
-                key={dayKey(d)}
-                aria-current={dayKey(d) === dayKey(date) ? "date" : undefined}
-                onClick={() => {
-                  if (view === "calendar") {
-                    go("week", d, true);
-                    setOpen(false);
-                    return;
-                  }
-                  const el = document.getElementById("day-" + dayKey(d));
-                  el?.scrollIntoView({ block: "start" });
-                  el?.querySelector<HTMLElement>(".ProseMirror")?.focus({ preventScroll: true });
-                  setOpen(false);
-                }}
-              >
-                <span className="index-dot" />
-                {formatDate(d, { weekday: "short", month: "short", day: "numeric" })}
-                <ChevronRight size={12} />
-              </button>
-            ))}
+            <h2>Selected day</h2>
+            <button aria-current="date" onClick={() => { go("week", date, true); setOpen(false); }}>
+              <span className="index-dot" />
+              {formatDate(date, { weekday: "short", month: "short", day: "numeric" })}
+              <ChevronRight size={12} />
+            </button>
           </div>
         )}
         <div className="side-bottom">

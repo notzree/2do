@@ -5,11 +5,24 @@ import type {AgentsWorkspace} from "../core/agents-workspace.ts";
 import { desc, eq, isNull } from "drizzle-orm";
 import { sideChats } from "../db/schema.ts";
 import type { PlannerStore } from "../db/planner.ts";
-import { chatList, chatTitle, sideChat } from "../interfaces/chats.ts";
+import { chatList, chatModel, chatModelSettings, chatTitle, sideChat } from "../interfaces/chats.ts";
 
 export const chatId = z.uuid();
+const modelQuery = z.object({ chat: z.union([z.literal("me"), chatId]).optional() });
+const modelResponse = { 200: jsonResponse(named(chatModelSettings, "ChatModelSettings")), ...accessErrors, ...jsonErrors };
 
 export const chatOperations = {
+  getChatModelSettings: createRoute({
+    operationId: "getChatModelSettings", method: "get", path: "/api/chat-model-settings",
+    summary: "Read the workspace default and optional conversation model override",
+    request: { query: modelQuery }, responses: modelResponse,
+  }),
+  setChatModel: createRoute({
+    operationId: "setChatModel", method: "put", path: "/api/chat-model-settings",
+    summary: "Set the default or a conversation model. Null restores inheritance.",
+    middleware: jsonLimits(),
+    request: { query: modelQuery, body: jsonBody(z.strictObject({ model: chatModel.nullable() })) }, responses: modelResponse,
+  }),
 	listChats: createRoute({
 		operationId: "listChats",
 		"x-mcp": true,
@@ -32,6 +45,8 @@ export const chatOperations = {
 
 export function chatRoutes(db: PlannerStore,workspace:AgentsWorkspace) {
 	const app = new OpenAPIHono();
+  app.openapi(chatOperations.getChatModelSettings, c => c.json(workspace.modelSettings(c.req.valid("query").chat), 200));
+  app.openapi(chatOperations.setChatModel, c => c.json(workspace.setModel(c.req.valid("query").chat, c.req.valid("json").model), 200));
   const basic={id:sideChats.id,title:sideChats.title,createdAt:sideChats.createdAt};
   app.openapi(chatOperations.listChats,c=>{
     if(!c.req.valid("query").view)return c.json(db.select(basic).from(sideChats).where(isNull(sideChats.archivedAt)).orderBy(desc(sideChats.createdAt),sideChats.id).all(),200);

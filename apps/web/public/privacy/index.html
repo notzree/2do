@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy · 2do</title>
+  <style>
+    :root { color-scheme: light dark; font: 1rem/1.6 system-ui, sans-serif; }
+    body { max-width: 66ch; margin: 3rem auto; padding: 0 1.25rem 4rem; }
+    h1, h2 { line-height: 1.25; }
+    h2 { margin-top: 2rem; font-size: 1.2rem; }
+    a { color: LinkText; }
+  </style>
+</head>
+<body><main>
+  <a href="/">2do home</a>
+  <h1>Privacy policy</h1>
+  <p>2do stores your tasks, notes, goals, attachments and agent conversations so you can use your planner across sessions. Cloudflare hosts the service, controls sign-in through Cloudflare Access, stores planner data and runs the models used by 2do Copilot. Your verified sign-in identity selects your planner. Each Google connection is optional and asks for its own permissions.</p>
+
+  <h2>Google account and credentials</h2>
+  <p>When you connect a Google service, 2do receives the account ID, verified email address and permissions you granted. It uses the ID to recognize your account and the address to show which account is connected. 2do stores the refresh token encrypted in connection-specific Cloudflare storage so sync can run while the planner is closed.</p>
+
+  <h2>Gmail</h2>
+  <p>2do receives notifications through Google Cloud Pub/Sub and reads inbox message identifiers to track deliveries. New connections enable agent triage of new arrivals. You can turn it off in Connections. Cloudflare Workers AI uses the subject, excerpt and, when needed, bounded plain text from the arriving message, along with nearby planner commitments, to decide whether to interrupt, include an item in a digest, or stay quiet. Items can retain supporting evidence and a Gmail link. You decide whether to create or amend a task. An explicit mailbox lookup in Main uses Google’s Gmail MCP server and read-only access. Search results can become part of the conversation.</p>
+
+  <h2>Google Calendar</h2>
+  <p>If you enable import, 2do reads event titles, times and identifiers to show your schedule. If you enable export and select an event for sync, 2do sends its title and time to a dedicated calendar in your Google account. Sync records track the linked items and changes.</p>
+
+  <h2>Google Health and Fitbit</h2>
+  <p>With Fitness enabled, 2do imports recorded exercise IDs, workout types, start times, durations and distances from Google Health. These records and their contribution to goal progress are stored in your planner on Cloudflare. If you enable workout tracking, a recorded session can complete a compatible task or create a completed todo. Ambiguous matches go to review. With recovery enabled, 2do stores daily main-sleep duration, resting heart rate and heart rate variability for calendar summaries and personal baselines. A separate switch lets Copilot read those summaries. The Connections screen shows recent workouts. Fitness reports use totals, and Copilot or a planner tool you connect can read those totals and goal progress. When Copilot uses a report, Cloudflare Workers AI processes the information returned to the conversation. An external tool you authorize can receive the planner information it requests.</p>
+  <p>2do uses Google data for the planner features described here. 2do does not sell that data, use it for advertising or use it to train generalized AI models. 2do’s use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a> and the <a href="https://developers.google.com/health/policies/health-api-developer-user-data-policy">Google Health API Developer and User Data Policy</a>, including the Limited Use requirements.</p>
+
+  <h2>Retention, disconnection and deletion</h2>
+  <p>In Settings → Connections, Disconnect stops sync and removes the local credential and connection records. Disconnecting Google Health clears recovery readings, imported workouts and their goal credit. It removes untouched imported todos and detaches planned or edited ones. Disabling Fitness pauses workout import. Disconnecting Gmail discards pending suggestion jobs. Tasks, proposal evidence, calendar copies and conversation history already saved to your planner can persist after disconnect. You can delete tasks in the planner. To withdraw Google's authorization, visit <a href="https://myaccount.google.com/connections">your Google account connections</a>.</p>
+  <p>Signing out or losing access to your sign-in account does not erase stored planner records. For a privacy question or a request to delete your planner and its retained records, contact the app operator at the support address shown on the Google consent screen. Identify your planner account and the records concerned. Please keep message contents and health details out of the request.</p>
+</main></body>
+</html>

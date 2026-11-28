@@ -11,6 +11,10 @@ import { plan } from "@2do/api/plan";
 import { api, planKey } from "./query.ts";
 import { useTaskPlugins } from "./task-plugin-api.ts";
 import { Modal } from "./modal.tsx";
+import { Target } from "lucide-react";
+import { InspectorSection } from "./inspector-section.tsx";
+import { PlannerDatePicker } from "./planner-date-picker.tsx";
+import { PlannerMonthPicker } from "./planner-month-picker.tsx";
 
 const plannerGoalsQuery = queryOptions({
   queryKey: ["planner", "reports", "planner-goals"],
@@ -39,7 +43,9 @@ function useGoalChange(goal: PlannerGoal) {
 function Criteria({ type, data }: { type: GoalType; data: GoalConfig }) {
   return (
     <>
-      {type.fields.map((f) => (
+      {type.fields.map((f) => f.kind === "month" ? (
+        <PlannerMonthPicker key={f.key} label={f.label} name={"field-" + f.key} defaultValue={String(data[f.key] ?? "")} />
+      ) : (
         <label key={f.key}>
           {f.label}
           {f.kind === "choice" ? (
@@ -54,9 +60,9 @@ function Criteria({ type, data }: { type: GoalType; data: GoalConfig }) {
               name={"field-" + f.key}
               required
               defaultValue={data[f.key] ?? ""}
-              type={f.kind}
-              min={f.kind === "number" ? f.min : undefined}
-              step={f.kind === "number" && !f.integer ? "any" : undefined}
+              type="number"
+              min={f.min}
+              step={f.integer ? undefined : "any"}
             />
           )}
         </label>
@@ -134,14 +140,8 @@ function GoalForm({
           />
         </label>
         <div className="report-toolbar">
-          <label>
-            Target date
-            <input name="targetDate" type="date" defaultValue={goal?.targetDate ?? ""} />
-          </label>
-          <label>
-            Next check-in
-            <input name="nextCheckIn" type="date" defaultValue={goal?.nextCheckIn ?? ""} />
-          </label>
+          <PlannerDatePicker label="Target date" name="targetDate" defaultValue={goal?.targetDate ?? ""} />
+          <PlannerDatePicker label="Next check-in" name="nextCheckIn" defaultValue={goal?.nextCheckIn ?? ""} />
         </div>
         {!goal?.dailyMetric && (
           <label>
@@ -220,10 +220,7 @@ function GoalInspector({ goal, edit }: { goal: PlannerGoal; edit: () => void }) 
         )}
       </div>
       {(goal.subtype || goal.dailyMetric) && (
-        <label>
-          Review progress on{" "}
-          <input type="date" value={reviewDay} onChange={(e) => setReviewDay(e.target.value)} />
-        </label>
+        <PlannerDatePicker label="Review progress on" value={reviewDay} onChange={setReviewDay} />
       )}
       {reviewDay && (
         <p>
@@ -293,15 +290,7 @@ function GoalInspector({ goal, edit }: { goal: PlannerGoal; edit: () => void }) 
             onChange={(e) => setNote(e.target.value)}
           />
         </label>
-        <label>
-          Next check-in
-          <input
-            name="next"
-            type="date"
-            defaultValue={goal.nextCheckIn ?? ""}
-            key={goal.nextCheckIn}
-          />
-        </label>
+        <PlannerDatePicker key={goal.nextCheckIn} label="Next check-in" name="next" defaultValue={goal.nextCheckIn ?? ""} />
         <button disabled={change.isPending}>Record check-in</button>
       </form>
       {change.error && (
@@ -395,19 +384,20 @@ export function TaskGoalLinks({ taskId }: { taskId: string }) {
     [id, select] = useState("");
   const goals = useQuery({ ...plannerGoalsQuery, enabled: opened });
   const chosen = goals.data?.find((g) => g.id === id);
+  const linked = (goals.data ?? []).flatMap(goal => {
+    const link = goal.links.find(link => link.taskId === taskId);
+    return link ? [{ goal, role: link.role }] : [];
+  });
   return (
-    <details className="inspector-section" onToggle={(e) => open(e.currentTarget.open)}>
-      <summary>Goal links</summary>
+    <InspectorSection title="Goal links" icon={Target} count={linked.length} onToggle={open}>
       {goals.error && <p role="alert">{goals.error.message}</p>}
-      {goals.data
-        ?.filter((g) => g.links.some((l) => l.taskId === taskId))
-        .map((g) => (
-          <p key={g.id}>
-            {g.title} · {g.links.find((l) => l.taskId === taskId)?.role}
-          </p>
-        ))}
-      <label>
-        Goal{" "}
+      {linked.length > 0 && <ul className="inspector-goal-links">
+        {linked.map(({ goal, role }) => <li key={goal.id}>
+          <span>{goal.title}</span><small>{role === "satisfies" ? "Completes goal" : "Contributes"}</small>
+        </li>)}
+      </ul>}
+      <label className="inspector-goal-picker">
+        Goal
         <select value={id} onChange={(e) => select(e.target.value)}>
           <option value="">Choose a goal</option>
           {goals.data?.map((g) => (
@@ -418,18 +408,19 @@ export function TaskGoalLinks({ taskId }: { taskId: string }) {
         </select>
       </label>
       {chosen && <TaskLinkActions goal={chosen} taskId={taskId} />}
-    </details>
+    </InspectorSection>
   );
 }
 function TaskLinkActions({ goal, taskId }: { goal: PlannerGoal; taskId: string }) {
   const change = useGoalChange(goal),
     link = goal.links.find((l) => l.taskId === taskId);
   return (
-    <div className="report-toolbar">
+    <div className="inspector-goal-actions">
       {(["contributes", "satisfies"] as const).map((role) => (
         <button
           key={role}
           disabled={change.isPending || link?.role === role}
+          aria-pressed={link?.role === role}
           onClick={() => change.mutate({ action: "link", role, taskId })}
         >
           {role === "contributes" ? "Contributes" : "Completes goal"}

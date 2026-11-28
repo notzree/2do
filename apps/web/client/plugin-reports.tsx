@@ -1,3 +1,4 @@
+import { PlannerDatePicker } from "./planner-date-picker.tsx";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -228,14 +229,8 @@ export function PluginReports({
 								))}
 							</select>
 						</label>
-						<label>
-							From
-							<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-						</label>
-						<label>
-							Through
-							<input type="date" value={through} onChange={(e) => setThrough(e.target.value)} />
-						</label>
+						<PlannerDatePicker label="From" value={from} onChange={setFrom} />
+						<PlannerDatePicker label="Through" value={through} onChange={setThrough} />
 						<label>
 							Group by
 							<select value={bucket} onChange={(e) => setBucket(e.target.value as Bucket)}>

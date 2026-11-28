@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { UNSAFE_PortalProvider } from "react-aria/PortalProvider";
 
 export function Modal({
 	title,
@@ -12,6 +13,7 @@ export function Modal({
 	alert?: boolean;
 }) {
 	const ref = useRef<HTMLDialogElement>(null);
+	const overlays = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		const dialog = ref.current!;
 		dialog.showModal();
@@ -33,7 +35,8 @@ export function Modal({
 					Close
 				</button>
 			</div>
-			{children}
+			<UNSAFE_PortalProvider getContainer={() => overlays.current}>{children}</UNSAFE_PortalProvider>
+			<div className="modal-overlays" ref={overlays} />
 		</dialog>
 	);
 }

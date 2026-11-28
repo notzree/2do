@@ -1,0 +1,34 @@
+.notebook-brand {
+	display: inline-flex;
+	align-items: center;
+	gap: .55rem;
+	color: var(--ink);
+	font: 400 2rem/1 "Baskervville", Georgia, serif;
+}
+.ascii-two {
+	display: grid;
+	flex: none;
+	width: 2.35rem;
+	aspect-ratio: 1;
+	grid-template: repeat(12, 1fr) / repeat(12, 1fr);
+	gap: .015rem;
+	font: 600 .18rem/1 var(--notebook-mono);
+	user-select: none;
+}
+.ascii-tile { display: grid; place-items: center; }
+.ascii-tile[data-ink] {
+	background: var(--ink);
+	color: var(--brand-surface, var(--rail));
+}
+.ascii-tile[data-ink="mid"] {
+	background: color-mix(in srgb, var(--ink) 74%, var(--brand-surface, var(--rail)));
+}
+@media (prefers-reduced-motion: no-preference) {
+	.ascii-two[data-visible] .ascii-tile {
+		animation: ascii-sweep 4.8s steps(4, end) infinite;
+	}
+}
+@keyframes ascii-sweep {
+	0%, 20%, 100% { opacity: 1; transform: none; }
+	8% { opacity: .38; transform: translate(40%, -65%); }
+}

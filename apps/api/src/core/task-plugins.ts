@@ -78,6 +78,9 @@ export class TaskPlugins {
 			pluginId.parse(plugin.id);
 			if (this.plugins.has(plugin.id)) throw new Error("Duplicate task plugin " + plugin.id);
 			this.plugins.set(plugin.id, plugin);
+      for(const subscription of plugin.subscriptions ?? []) {
+        if(!plugin.subtypes.some(subtype=>subtype.id===subscription.subtypeId) || subscription.version!==1) throw new Error("Invalid connector subscription for "+plugin.id);
+      }
 			for (const metric of plugin.metrics ?? []) {
 				metricDefinition.parse(metric);
 				if (!metric.id.startsWith(plugin.id + ".") || metrics.has(metric.id))
@@ -155,6 +158,11 @@ export class TaskPlugins {
 		}
 	}
 
+  connectorSubscriptions(fact: import("../interfaces/task-plugins.ts").ConnectorSubscription["fact"], version:number, grants:ReadonlyMap<string,string>) {
+    const installed=this.db.installations();
+    return [...this.plugins.values()].flatMap(p=>installed.has(p.id) && installed.get(p.id)===grants.get(p.id)
+      ? (p.subscriptions ?? []).filter(s=>s.fact===fact && s.version===version) : []);
+  }
 	installations(): TaskPluginInstallation[] {
 		const enabled = this.db.installations();
 		return this.manifests.map((plugin) => ({ ...plugin, enabled: enabled.has(plugin.id) }));
@@ -279,6 +287,7 @@ export class TaskPlugins {
 			task,
 			subtypes,
 			...(workflows.length ? { workflows } : {}),
+      ...(this.db.installations().has("fitness") && {wearable:this.db.wearable(id)}),
 			classification: this.db.classification(id),
 			...(this.db.extracting([id]).has(id) && { extracting: true }),
 			lastClassification: this.db.lastResult(id, task.title, enabled),

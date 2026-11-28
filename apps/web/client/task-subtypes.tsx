@@ -213,11 +213,9 @@ export function SubtypeCard({
   if (!data && !draft)
     return (
       <div className="type-add">
-        <span>{subtype?.source === "manual" ? label + " · Removed by you" : "Add type"}</span>
         <button
           type="button"
           disabled={busy}
-          aria-label={(subtype?.source === "manual" ? "Restore " : "Add ") + label}
           onClick={() =>
             mutation.mutate({
               revision: subtype?.revision ?? null,
@@ -225,8 +223,7 @@ export function SubtypeCard({
             })
           }
         >
-          {subtype?.source === "manual" ? "Restore " : "+ "}
-          {label}
+          Add {label}
         </button>
         {error && (
           <p className="error" role="alert">
@@ -434,14 +431,11 @@ export function TaskSubtypes({
   );
   return (
     <section className="task-subtypes" aria-label="Task subtypes">
-      <div className="section-head">
-        <h3>Plugin types</h3>
-        {!definitions?.length && plugins && (
-          <button type="button" onClick={openPlugins}>
-            Enable plugins
-          </button>
-        )}
-      </div>
+      {!definitions?.length && plugins && (
+        <button type="button" onClick={openPlugins}>
+          Enable plugins
+        </button>
+      )}
       {(pluginError || error) && (
         <div className="actions">
           <p className="error" role="alert">
@@ -474,6 +468,8 @@ export function TaskSubtypes({
         <p className="type-note">No plugins enabled for this planner.</p>
       )}
       {details && !task.due && definitions?.some(d=>d.captureTiming==="deadline" && details.subtypes.some(s=>s.typeId===d.id && s.data)) && <p className="type-note">When is this deliverable due? Set its due date under Edit task.</p>}
+      {details?.wearable && <p className="type-note"><strong>Recorded by Fitbit</strong> · {details.wearable.activity} · {Number(details.wearable.minutes.toFixed(1))} active min
+        {details.wearable.km!==null && " · "+Number(details.wearable.km.toFixed(2))+" km"} · {new Date(details.wearable.start).toLocaleString()}</p>}
       {details && definitions?.map(card)}
       {receipt && (
         <div className="type-activity">

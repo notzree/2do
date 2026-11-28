@@ -1,5 +1,8 @@
+import { connectorOrigin } from "./connectors/auth.ts";
+import { MailAttention, type MailArrival } from "./core/mail-attention.ts";
+import { WorkoutTracking } from "./core/workout-tracking.ts";
 import { FitnessImports } from "./db/fitness-import.ts";
-import type { RecordedWorkout } from "./interfaces/connectors.ts";
+import type { RecordedWorkout, WorkoutSweepWindow } from "./interfaces/connectors.ts";
 import type { WorkspaceInput } from './agents/workspace-runtime.ts';
 import type { reportMilestone } from './interfaces/agents-workspace.ts';
 import type { z as workspaceZod } from 'zod';
@@ -13,6 +16,7 @@ import { connectionGuide, guideTool } from "./connectors/connection-guide.ts";
 import { runElicitingTool, UnsupportedElicitation } from "./mcp/elicitation-client.ts";
 import type { ConnectorKind } from "./interfaces/connectors.ts";
 import { stableInboxKey, digestUuid as taskUuid } from "./core/agent-keys.ts";
+import { defaultChatModel } from "./interfaces/chats.ts";
 import type { ConnectorEnv } from "./connectors/connection.ts";
 import { PlannerReminders } from "./core/reminders.ts";
 import { reminderRoutes } from "./routes/reminders.ts";
@@ -123,6 +127,7 @@ export class UserPlanner extends DurableObject<Env> {
     this.db,
     (task, previous, rawInput) => {
       if (previous) this.guardCalendarDeletion(task.id);
+      if(previous && previous.completed!==task.completed) this.ctx.storage.sql.exec("UPDATE workout_task_link SET completedHere=0 WHERE taskId=? AND completedHere=1",task.id);
       this.reminders.taskChanged(task);
       this.calendars.guard(task, previous);
       this.plugins.workflows.taskChanged(task, previous);
@@ -145,17 +150,96 @@ export class UserPlanner extends DurableObject<Env> {
     },
     (id) => this.guardCalendarDeletion(id),
   );
-  private readonly fitnessImports = new FitnessImports(this.store);
+  private readonly tracking = new WorkoutTracking(
+    this.ctx.storage.sql,
+    this.db,
+    this.planner,
+    this.plugins,
+    () => this.inbox,
+  );
+  private readonly fitnessImports = new FitnessImports(this.store, (id) =>
+    this.tracking.remove(id),
+  );
+  setWorkoutTracking(account: string, since: number | null) {
+    this.ctx.storage.kv.put("workout-tracking", { account, since });
+    if (since === null) {
+      this.ctx.storage.sql.exec(
+        "UPDATE agent_inbox SET status='stale' WHERE status='pending' AND id IN (SELECT question FROM workout_task_link WHERE state='review')",
+      );
+      this.ctx.storage.sql.exec("DELETE FROM workout_task_link WHERE state='review'");
+    }
+  }
 
+  async rememberConnectorOwner(owner: string) {
+    if (this.env.USER_PLANNER.idFromName(owner).toString() !== this.ctx.id.toString())
+      throw new PlannerError(403, "Planner changed.");
+    await this.commitTaskWrite(() => this.workspaceDelivery.remember(owner));
+  }
   fitnessImportEpoch() {
     return this.pluginDb.installations().get("fitness") ?? null;
   }
-  applyWorkoutPage(account: string, epoch: string, scan: string, rows: RecordedWorkout[], complete: boolean) {
+  applyWorkoutPage(
+    account: string,
+    epoch: string,
+    scan: string,
+    rows: RecordedWorkout[],
+    fullSweepComplete: boolean,
+    window?: WorkoutSweepWindow,
+    trackSince?: number,
+  ) {
     return this.db.transaction(() => {
       if (this.fitnessImportEpoch() !== epoch) return false;
-      if (this.fitnessImports.apply(account, scan, rows, complete, this.pluginDb.reports.timeZone()))
+      const grant = this.ctx.storage.kv.get<{ account: string; since: number | null }>(
+        "workout-tracking",
+      );
+      const since =
+        grant?.account === account && grant.since === trackSince ? trackSince : undefined;
+      const subs =
+        since === undefined
+          ? []
+          : this.plugins.connectorSubscriptions(
+              "google-health.workout",
+              1,
+              new Map([["fitness", epoch]]),
+            );
+      if (
+        this.fitnessImports.apply(
+          account,
+          scan,
+          rows,
+          fullSweepComplete,
+          this.pluginDb.reports.timeZone(),
+          window,
+          (row, day) => {
+            if (since !== undefined && Date.parse(row.start) >= since)
+              for (const sub of subs) this.tracking.project(row, day, sub, epoch);
+          },
+        )
+      )
         this.db.advanceRevision();
       return true;
+    });
+  }
+  backfillWorkouts(account: string, from: string, to: string) {
+    return this.commitTaskWrite(() => {
+      const grant = this.ctx.storage.kv.get<{ account: string; since: number | null }>(
+        "workout-tracking",
+      );
+      const epoch = this.fitnessImportEpoch();
+      if (grant?.account !== account || grant.since === null || !epoch) return null;
+      const rows = this.fitnessImports.range(account, from, to);
+      if (rows.length > 500)
+        throw new PlannerError(400, "Choose a shorter range with at most 500 workouts.");
+      const subs = this.plugins.connectorSubscriptions(
+        "google-health.workout",
+        1,
+        new Map([["fitness", epoch]]),
+      );
+      let newItems = 0;
+      for (const row of rows)
+        for (const sub of subs) if (this.tracking.project(row, row.day, sub, epoch)) newItems++;
+      if (newItems) this.db.advanceRevision();
+      return { examined: rows.length, newItems };
     });
   }
   recentWearableWorkouts() {
@@ -163,6 +247,7 @@ export class UserPlanner extends DurableObject<Env> {
   }
   clearWearableWorkouts(account: string) {
     this.db.transaction(() => {
+      this.ctx.storage.kv.delete("workout-tracking");
       if (this.fitnessImports.clear(account)) this.db.advanceRevision();
     });
   }
@@ -383,6 +468,7 @@ export class UserPlanner extends DurableObject<Env> {
     trackCalendar: (receiptId, expectations) => {
       for (const item of expectations) this.calendarReceipts.remember({ ...item, receiptId });
     },
+    onDecision:(id,answer)=>{if(id.startsWith('workout-')) this.tracking.decide(id,answer,this.ctx.storage.kv.get<{since:number|null}>('workout-tracking')?.since!=null);},
     group: (input, context) => this.groupAgentChanges(input, context),
     deliver: async (row) => {
       const continuation = row.document.continuation;
@@ -680,7 +766,7 @@ export class UserPlanner extends DurableObject<Env> {
 
   private googleGuide() {
     const env = this.env as unknown as ConnectorEnv;
-    return connectionGuide(env.GOOGLE_CONNECTOR_ORIGIN, (kind) =>
+    return connectionGuide(connectorOrigin(env), (kind) =>
       env.GOOGLE_CONNECTION.getByName(kind + "/" + this.ctx.id.toString()).status(kind),
     );
   }
@@ -704,6 +790,28 @@ export class UserPlanner extends DurableObject<Env> {
   }
   proposeConnector(input: Parameters<AgentInbox["external"]>[0]) {
     return this.inbox.external(input);
+  }
+  private readonly mailAttention = new MailAttention(
+    this.ctx.storage,
+    this.inbox,
+    this.workspace,
+    this.reminders,
+    () => this.workspaceDelivery.owner(),
+    this.commitTaskWrite,
+  );
+  setMailConsent(since: number | null, historyGeneration?: string | null) {
+    return this.commitTaskWrite(() => {
+      this.mailAttention.consent(since);
+      if (historyGeneration === null) this.ctx.storage.kv.delete("gmail-history-generation");
+      else if (historyGeneration)
+        this.ctx.storage.kv.put("gmail-history-generation", historyGeneration);
+    });
+  }
+  mailContext(thread: string) {
+    return this.mailAttention.context(thread);
+  }
+  receiveMail(mail: MailArrival) {
+    return this.mailAttention.receive(mail);
   }
   async proposeMailTask(input: { id: string; title: string; body: string; source: string }) {
     const digest = await stableInboxKey(["mail", input.id]);
@@ -848,6 +956,7 @@ export class UserPlanner extends DurableObject<Env> {
       this.carryover.nextDue(),
       this.inbox.nextDue(),
       this.workspaceDelivery.nextDue(),
+      this.mailAttention.nextDue(),
       this.reminders.nextDue(),
       this.extraction?.queue.nextDue(),
     ].filter((time): time is number => time != null);
@@ -861,6 +970,7 @@ export class UserPlanner extends DurableObject<Env> {
 
   async alarm() {
     const work: Promise<void>[] = [];
+    if(this.mailAttention.nextDue()!==null) work.push(this.commitTaskWrite(()=>this.mailAttention.deliver()));
     if(this.workspaceDelivery.nextDue()!==null) work.push(this.workspaceDelivery.process());
     if (this.reminders.nextDue() !== null)
       work.push(this.reminders.processDue(this.commitTaskWrite));
@@ -880,12 +990,22 @@ export class UserPlanner extends DurableObject<Env> {
     try{
       if(this.env.USER_PLANNER.idFromName(owner).toString()!==this.ctx.id.toString()) return Response.json({error:"Planner changed."},{status:403});
       const marker=taskUuid(await stableInboxKey([input.idempotencyKey]));
-      await this.commitTaskWrite(()=>{
+      const admitted = await this.commitTaskWrite(()=>{
         this.workspaceDelivery.remember(owner);
-        this.workspace.requireChat(chat,input.message instanceof Object && input.message.kind==="user");
-        if(typeof input.message!=="string" && input.message.kind==="user")this.workspace.grant(chat,marker,scope);
+        const message = input.message;
+        const user = typeof message !== "string" && message.kind === "user";
+        this.workspace.requireChat(chat, user);
+        if (!user) return input;
+        const previous=this.ctx.storage.sql.exec("SELECT 1 FROM agent_turn_scope WHERE chat=? AND turn=?",chat,marker).toArray().length;
+        const model = this.workspace.grant(chat, marker, scope);
+        const grantKey="gmail-turn/"+marker;
+        const generation=chat==="me" ? this.ctx.storage.kv.get<string>(previous ? grantKey : "gmail-history-generation") : undefined;
+        if(!previous && generation) this.ctx.storage.kv.put(grantKey,generation);
+        // Keep the original wire format for legacy turns and freeze the choice across retries.
+        const header = generation ? `${marker} ${model} gmail=${generation}` : model === defaultChatModel ? marker : `${marker} ${model}`;
+        return { ...input, message: { ...message, body: `[2do turn ${header}]\n${message.body}` } };
       });
-      const receipt=await this.workspaceDelivery.admit(owner,chat,input);
+      const receipt=typeof input.message!=="string" && input.message.kind==="user" ? await this.workspaceDelivery.admitUser(owner,chat,admitted) : await this.workspaceDelivery.admit(owner,chat,admitted);
       if(claim){
         const hash=await stableInboxKey([claim]);
         this.workspace.sql.exec("INSERT OR IGNORE INTO agent_device_origin(chat,submission,claim) VALUES(?,?,?)",chat,receipt.submissionId,hash);

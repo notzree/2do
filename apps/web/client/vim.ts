@@ -32,6 +32,7 @@ type Options = {
 	enabled: boolean;
 	bindings: Bindings;
 	selectedDay: string;
+	capture?: () => void;
 	deleteTask: (id: string) => void;
 	inspect: (id: string) => void;
 	command: (id: Command) => void;
@@ -53,7 +54,7 @@ export function usePlannerKeys(options: Options) {
 			return false;
 		if (
 			document.querySelector("dialog[open]") ||
-			target.closest(".graph, .copilot, .task-inspector, .review-panel")
+			target.closest(".graph, .copilot, .task-inspector, .review-panel, [role=dialog], [role=menu]")
 		)
 			return false;
 		const title = target.matches("button[data-task]") ? target :
@@ -127,7 +128,7 @@ export function usePlannerKeys(options: Options) {
 			}
 			return false;
 		}
-		if (target.closest("input:not([type=checkbox]), textarea, select, [contenteditable=true]")) {
+		if (target.closest("input:not([type=checkbox]), textarea, select, [contenteditable=true], [role=spinbutton]")) {
 			if (event.key === "Escape") {
 				event.preventDefault();
 				(
@@ -206,7 +207,8 @@ export function usePlannerKeys(options: Options) {
 							break;
 						}
 						const input = agenda?.querySelector<HTMLInputElement>("[data-quick-add]");
-						if (input) input.focus();
+						if (!agenda && options.capture) options.capture();
+						else if (input) input.focus();
 						else agenda?.querySelector<HTMLButtonElement>("[data-add-day]")?.click();
 						break;
 					}

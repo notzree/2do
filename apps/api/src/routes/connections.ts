@@ -2,6 +2,7 @@ import {inboxItem} from "../interfaces/agent-inbox.ts";
 import {jsonLimits} from "./json-body.ts";
 import { createRoute, z } from "@hono/zod-openapi";
 import {
+  healthOptions, recoveryRange, recoveryDay,
   connectorKind,
   connectorStatus,
   directions,
@@ -30,7 +31,7 @@ export const connectionOperations = {
     method: "post",
     path: "/api/connections/{kind}/authorize",
     operationId: "authorizeConnection",
-    request: { params, body: jsonBody(z.union([directions, z.strictObject({})])) },
+    request: { params, body: jsonBody(z.union([directions, healthOptions, z.strictObject({})])) },
     responses: { 200: jsonResponse(z.object({ url: z.url() })), 400: invalidInput, ...accessErrors },
   }),
   callback: createRoute({
@@ -50,6 +51,34 @@ export const connectionOperations = {
       400: { description: "Invalid or declined consent" },
       ...accessErrors,
     },
+  }),
+  healthOptions: createRoute({
+    method: "put",
+    path: "/api/connections/google-health/options",
+    operationId: "setHealthOptions",
+    request: { body: jsonBody(healthOptions) },
+    responses: { 200: jsonResponse(z.object({ authorized: z.boolean() })), ...accessErrors },
+  }),
+  backfill: createRoute({
+    method: "post",
+    path: "/api/connections/google-health/track",
+    operationId: "backfillWorkoutTasks",
+    request: { body: jsonBody(recoveryRange) },
+    responses: {
+      200: jsonResponse(z.object({ examined: z.int(), newItems: z.int() })),
+      409: conflict,
+      ...accessErrors,
+    },
+  }),
+  recovery: createRoute({
+    method: "get",
+    path: "/api/connections/google-health/recovery",
+    operationId: "readRecoveryDays",
+    "x-mcp": true,
+    summary:
+      "Read authorized daily sleep, resting heart rate and HRV with personal baselines (exclusive end).",
+    request: { query: recoveryRange },
+    responses: { 200: jsonResponse(z.array(recoveryDay)), ...accessErrors },
   }),
   recentWorkouts: createRoute({
     method: "get", path: "/api/connections/google-health/workouts", operationId: "recentWearableWorkouts",

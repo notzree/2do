@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+import "./notebook-brand.css";
 
 // Spaces cut the counter and diagonal out of the character grid.
 const two = [
@@ -36,7 +37,7 @@ const tiles = two.map((line, row) =>
   }),
 );
 
-export function NotebookBrand() {
+export function NotebookBrand({ children = "twodo" }: { children?: ReactNode }) {
   const mark = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const node = mark.current;
@@ -51,7 +52,7 @@ export function NotebookBrand() {
   return (
     <span className="notebook-brand">
       <span ref={mark} className="ascii-two" aria-hidden="true">{tiles}</span>
-      <span>twodo</span>
+      <span>{children}</span>
     </span>
   );
 }

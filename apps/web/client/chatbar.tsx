@@ -2,36 +2,30 @@ import {inboxPage} from "@2do/api/agent-inbox";
 import {api} from "./query.ts";
 import {useConversationActivity} from "./agent-activity.ts";
 import {BranchDialog,ConversationReferences,WorkspaceItemPicker} from "./conversation-controls.tsx";
-import {openAgents, type AgentLocation} from "./agents-navigation.ts";
+import {type AgentLocation} from "./agents-navigation.ts";
 import type {FlueConversationMessage} from "@flue/sdk";
-import { setActivePanel, useWorkspacePanels } from "./workspace-panels.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import * as Menu from "@radix-ui/react-dropdown-menu";
+import { ChatModelPicker } from "./chat-model-picker.tsx";
+import { useSavingChatModel } from "./chat-model-settings.ts";
+import { QuickChatAdd, QuickChatHeader } from "./quick-chat-controls.tsx";
 import { useFlueAgent } from "@flue/react";
 import {
 	AtSign, Link2,
 	ArrowUp,
 	Paperclip,
-	Inbox,
-	Check,
-	ChevronDown,
 	CornerDownLeft,
-	History,
 	ListChecks,
 	MessageCircle,
-	NotebookPen,
 	Square,
-	SquarePen,
 	Sun,
 	X,
 } from "lucide-react";
 import {
 	chatClient,
+	closeQuickChat,
 	chatsQuery,
 	emptyComposer,
-	newSideChat,
-	selectChat,
 	sendChat,
 	setChatError,
 	setAttachment, setChatScope,
@@ -44,55 +38,7 @@ import { ConversationInbox, useConversationCards } from "./conversation-inbox.ts
 import { uploadImage } from "./upload-image.ts";
 import { ChatTranscript } from "./chat-transcript.tsx";
 import "./chatbar.css";
-
-function AgentMark() {
-	return (
-		<span className="agent-mark" aria-hidden="true">
-			2
-		</span>
-	);
-}
-
-function ChatPicker({ id, options }: { id: string; options: { id: string; title: string }[] }) {
-	const title = options.find((chat) => chat.id === id)?.title ?? "Side chat";
-	return (
-		<Menu.Root modal={false}>
-			<Menu.Trigger
-				className="chat-picker"
-				aria-label={`Switch conversation, current conversation: ${title}`}
-			>
-				<History size={16} />
-				<span>{title}</span>
-				<ChevronDown size={15} />
-			</Menu.Trigger>
-			<Menu.Content
-				className="chat-menu"
-				align="start"
-				sideOffset={6}
-				collisionPadding={12}
-				aria-label="Conversations"
-			>
-				<Menu.Label className="chat-menu-label">Conversations</Menu.Label>
-				<Menu.RadioGroup value={id} onValueChange={selectChat}>
-					{options.map((chat) => (
-						<Menu.RadioItem
-							key={chat.id}
-							value={chat.id}
-							textValue={chat.title}
-							className="chat-menu-item"
-						>
-							{chat.id === "me" ? <NotebookPen size={15} /> : <MessageCircle size={15} />}
-							<span>{chat.title}</span>
-							<Menu.ItemIndicator>
-								<Check size={15} />
-							</Menu.ItemIndicator>
-						</Menu.RadioItem>
-					))}
-				</Menu.RadioGroup>
-			</Menu.Content>
-		</Menu.Root>
-	);
-}
+import "./quick-chat.css";
 
 function EmptyChat({
 	main,
@@ -105,24 +51,7 @@ function EmptyChat({
 }) {
 	return (
 		<div className="chat-empty">
-			<div className="chat-paper-stack" aria-hidden="true">
-				<div className="chat-paper-back" />
-				<div className="chat-paper-note">
-					<div className="chat-binding">
-						<i />
-						<i />
-						<i />
-					</div>
-					<span className="chat-note-line">
-						<Check />
-						<i />
-					</span>
-					<span className="chat-note-line">
-						<span />
-						<i />
-					</span>
-				</div>
-			</div>
+      <div className="chat-empty-symbol" aria-hidden="true"><MessageCircle size={29} /></div>
 			<h2>{main ? "What’s on for today?" : "A fresh conversation"}</h2>
 			<p>
 				{main
@@ -150,6 +79,7 @@ export function Chatbar({route}:{route?:AgentLocation}={}) {
 }
 
 function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
+  const savingModel = useSavingChatModel();
   const [branch,setBranch]=useState<FlueConversationMessage>();
   const [picker,setPicker]=useState<"context"|"proposal">();
   const composers = useChats((s) => s.composers);
@@ -225,6 +155,7 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
 		...pending.map((id) => ({
 			id,
 			title: composers[id].draft.trim() || "New side chat",
+			draft: true,
 		})),
 		...sides.filter(s=>!s.archivedAt),
 	];
@@ -236,72 +167,52 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
 		last.submissionId &&
 		!settled.has(last.submissionId) &&
 		last.parts.some((part) => (part.type === "text" && part.text) || part.type === "dynamic-tool");
-	function close() {
-		if(route)return;
-		setActivePanel(null);
-		requestAnimationFrame(() => {
-			if (useWorkspacePanels.getState().activePanel) return;
-			document.querySelector<HTMLButtonElement>("[data-chat-launch]")?.focus({ preventScroll: true });
-		});
-	}
+  function closePicker() {
+    setPicker(undefined);
+    requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
+  }
 	function suggest(text: string) {
 		setDraft(id, text);
 		input.current?.focus();
 	}
+  const archived = sides.some(chat => chat.id === id && chat.archivedAt);
+  const sendButton = busy ? (
+    <button className="chat-send" type="button" title="Stop response" aria-label="Stop the agent"
+      disabled={composer.admitting} onClick={() => void client.abort().catch(e => setChatError(id, e))}>
+      <Square size={13} fill="currentColor" />
+    </button>
+  ) : (
+    <button className="chat-send" type="submit" title="Send message" aria-label="Send message"
+      disabled={(!composer.draft.trim() && !composer.attachment) || decide.isPending || attach.isPending || savingModel}>
+      <ArrowUp size={18} strokeWidth={2.6} />
+    </button>
+  );
 	return (
 		<aside
-			className={route?"copilot workspace-conversation":"copilot"}
+			className={route?"copilot workspace-conversation":"copilot quick-chat"}
 			aria-label="Agent chat"
 			onKeyDown={(event) => {
 				if (
 					event.key === "Escape" &&
 					!event.defaultPrevented &&
 					!event.nativeEvent.isComposing &&
+					!(event.target instanceof Element && event.target.closest("dialog[open]")) &&
 					!event.currentTarget.querySelector('[data-state="open"]')
 				) {
 					event.stopPropagation();
 					if (route) event.currentTarget.closest("main")?.focus({ preventScroll: true });
-					else close();
+					else closeQuickChat();
 				}
 			}}
 		>
-			{!route && <header className="copilot-head">
-				<div className="chat-identity">
-					<AgentMark />
-					<strong>Agent</strong>
-				</div>
-				<button type="button" className="chat-icon" title="Open Agents" aria-label="Open Agents" onClick={() => openAgents(id==="me"?{page:"main"}:{page:"chat",id})}><Inbox size={17}/></button>
-				<button
-					className="chat-icon"
-					title="New side chat"
-					aria-label="New side chat"
-					onClick={newSideChat}
-				>
-					<SquarePen size={17} />
-				</button>
-				<button
-					className="chat-icon"
-					title="Close chat"
-					aria-label="Close the chat"
-					onClick={close}
-				>
-					<X size={18} />
-				</button>
-			</header>}
-			{!route && <div className="chat-switcher">
-				<ChatPicker id={id} options={options} />
-				{list.error && (
-					<p className="chat-error" role="alert">
-						Could not load chats. <button onClick={() => void list.refetch()}>Retry</button>
-					</p>
-				)}
-			</div>}
+      {!route && <QuickChatHeader id={id} options={options} busy={busy || decide.isPending} archived={archived} close={closeQuickChat} />}
+      {!route && list.isError && <p className="chat-error" role="alert">Couldn’t load conversations. <button type="button" onClick={() => void list.refetch()}>Retry</button></p>}
       {branch&&<BranchDialog message={branch} previous={branch.role==="assistant"?messages.slice(0,messages.findIndex(m=>m.id===branch.id)).findLast(m=>m.role==="user"):undefined} close={()=>setBranch(undefined)}/>}
-      {picker==="context"&&<ConversationReferences id={id} chats={sides} scope={composer.scope??[]} onClose={()=>setPicker(undefined)}/>}
-      {picker==="proposal"&&<WorkspaceItemPicker chat={id} close={()=>setPicker(undefined)}/>}
+      {picker==="context"&&<ConversationReferences id={id} chats={sides} scope={composer.scope??[]} onClose={closePicker}/>}
+      {picker==="proposal"&&<WorkspaceItemPicker chat={id} close={closePicker}/>}
 			<ConversationInbox.Provider value={cards}>
 			<ChatTranscript
-				messages={messages} route={route} chat={id} events={timelineEvents} resolvingSource={!!route?.message && older.isPending} unavailableSource={!!route?.message && (older.isError || older.isSuccess && !older.data?.length)}
+				messages={messages} outgoing={route ? undefined : composer.outgoing} route={route} chat={id} events={timelineEvents} resolvingSource={!!route?.message && older.isPending} unavailableSource={!!route?.message && (older.isError || older.isSuccess && !older.data?.length)}
         branch={id==="me"?setBranch:undefined}
 				busy={busy}
 				settled={settled}
@@ -326,7 +237,7 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
 			</ChatTranscript>
 			</ConversationInbox.Provider>
 			{pendingQuery.hasNextPage&&<button onClick={()=>void pendingQuery.fetchNextPage()}>Load more pending decisions</button>}
-      {sides.some(c=>c.id===id&&c.archivedAt)?<p className="archived-notice">Archived conversation</p>:<footer className="chat-dock">
+      {archived?<p className="archived-notice">Archived conversation</p>:<footer className="chat-dock">
 				{error && (
 					<p className="chat-error" role="alert">
 						{error}
@@ -341,7 +252,7 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
 								void client.abort().then(() => setDraft(id,"")).catch((e) => setChatError(id,e));
 							return;
 						}
-						if (attach.isPending || decide.isPending) return;
+						if (attach.isPending || decide.isPending || savingModel) return;
 						const ready = !targetsLoading;
 						const bypass = composer.replyTarget?.kind === "message";
 						if (!ready && !bypass) {
@@ -354,7 +265,7 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
 							if (composer.attachment) {setChatError(id,new Error("Remove the attachment or start a new message.")); return;}
 							decide.mutate(reply.value); return;
 						}
-						void sendChat(id, composer.draft);
+						void sendChat(id, composer.draft, route ? undefined : last?.id ?? "");
 					}}
 				>
 					{(pendingTargets.length > 0 || boundItem || replyTarget.kind === "choose" || items.some(card => card?.error)) &&
@@ -374,12 +285,23 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
 							</select>
 						</label>}
 					{!!composer.scope?.length && <div className="context-chips">{composer.scope.map(source=><button key={source} type="button" title="Remove conversation reference" onClick={()=>setChatScope(id,composer.scope!.filter(c=>c!==source))}>@{source==="me"?"Main chat":source==="active-sides"?"Active side chats":sides.find(s=>s.id===source)?.title??"Side chat"} ×</button>)}</div>}
+          {composer.attachment && <div className="chat-attachment">
+            {!route && <img src={"/api/images/" + composer.attachment.id} alt="" />}
+            <span>{composer.attachment.name}</span>
+            <button type="button" aria-label="Remove attached image" onClick={() => setAttachment(id,undefined)}><X size={14}/></button>
+          </div>}
+            <input type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif" ref={fileInput}
+							onChange={event => {const file=event.currentTarget.files?.[0]; event.currentTarget.value=""; if(file) attach.mutate(file);}}/>
+          <div className="chat-input-line">
+            {!route && <QuickChatAdd canAttach={!attach.isPending && !busy && !replying}
+              attach={() => fileInput.current?.click()} reference={() => setPicker("context")} link={() => setPicker("proposal")} />}
+            <div className="chat-input-field">
           <textarea
             ref={input}
 						value={composer.draft}
 						maxLength={2000}
-						rows={2}
-						placeholder={replying ? "Answer this question…" : replyTarget.kind==="proposal" ? "Approve, reject, or describe your changes…" : "Message your agent…"}
+						rows={route ? 2 : 1}
+						placeholder={replying ? "Answer this question…" : replyTarget.kind==="proposal" ? "Approve, reject, or describe your changes…" : route ? "Message your agent…" : "Message…"}
 						aria-label={replying ? "Reply to " + replyTarget.title : "Message the agent"}
 						readOnly={composer.admitting || decide.isPending}
 						onChange={(e) => {
@@ -402,44 +324,26 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
 							}
 						}}
 					/>
-					{composer.attachment && <div className="chat-attachment">{composer.attachment.name}
-						<button type="button" aria-label="Remove attached image" onClick={() => setAttachment(id)}>×</button>
-					</div>}
-					<div className="chat-composer-bar">
+              {!route && sendButton}
+            </div>
+          </div>
+          {!route && attach.isPending && <small role="status">Uploading image…</small>}
+          {!route && composer.draft.length >= 1800 && <small className="quick-count">{composer.draft.length}/2000</small>}
+
+					{route && <div className="chat-composer-bar">
 						<button type="button" className="chat-icon" aria-label="Reference a conversation" title="Reference a conversation" onClick={()=>setPicker("context")}><AtSign size={16}/></button>
             {<button type="button" className="chat-icon" aria-label="Link a workspace proposal" title="Link a workspace proposal" onClick={()=>setPicker("proposal")}><Link2 size={16}/></button>}
-            <input type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif" ref={fileInput}
-							onChange={event => {const file=event.currentTarget.files?.[0]; event.currentTarget.value=""; if(file) attach.mutate(file);}}/>
+
 						<button className="chat-icon" type="button" aria-label="Attach a notebook image" disabled={attach.isPending || busy || replying}
 							onClick={() => fileInput.current?.click()}><Paperclip size={16}/></button>
 						{attach.isPending && <small role="status">Uploading image…</small>}
+						<ChatModelPicker chat={id} disabled={busy || decide.isPending} />
 						<span className="chat-key-hint">
 							<CornerDownLeft size={12} /> Send <span>·</span> Shift + Enter for a new line
 						</span>
 						{composer.draft.length >= 1800 && <small>{composer.draft.length}/2000</small>}
-						{busy ? (
-							<button
-								className="chat-send"
-								type="button"
-								title="Stop response"
-								aria-label="Stop the agent"
-								disabled={composer.admitting}
-								onClick={() => void client.abort().catch((e) => setChatError(id, e))}
-							>
-								<Square size={13} fill="currentColor" />
-							</button>
-						) : (
-							<button
-								className="chat-send"
-								type="submit"
-								title="Send message"
-								aria-label="Send message"
-								disabled={(!composer.draft.trim() && !composer.attachment) || decide.isPending || attach.isPending}
-							>
-								<ArrowUp size={18} />
-							</button>
-						)}
-					</div>
+            {sendButton}
+					</div>}
 				</form>
 			</footer>}
 		</aside>

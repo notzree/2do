@@ -35,6 +35,7 @@ export type Execution = {
   review?: boolean;
 };
 type Hooks = {
+  onDecision?:(id:string,answer?:string)=>void;
   transaction: <T>(write: () => Promise<T>) => Promise<T>;
   run: (command: InboxCommand, preview: boolean) => Promise<Execution>;
   trackCalendar: (id: string, expectations: CalendarExpectation[]) => void;
@@ -220,6 +221,7 @@ export class AgentInbox {
       title: string;
       body: string;
       taskId?: string;
+      source?:string;
       reminderId?: string;
       choices?: string[];
       expiresAt?: string;
@@ -318,6 +320,7 @@ export class AgentInbox {
     command: InboxCommand,
     ctx: AgentContext,
     description?: { title: string; body: string; source?: string; expiresAt?: string },
+    published?:()=>void,
   ) {
     const existing = this.row(id);
     if (existing) {
@@ -367,6 +370,7 @@ export class AgentInbox {
         authorization: auto ? "policy " + this.policy().revision : undefined,
       };
       const waiting = auto && (await this.apply(id, doc));
+      published?.();
       return publicInboxItem(
         this.insert(
           id,
@@ -566,6 +570,7 @@ export class AgentInbox {
           (await this.apply(id, doc))
         )
           status = "queued";
+        this.hooks.onDecision?.(id,input.decision==="answer" ? input.answer : undefined);
         if (input.answer) doc.answer = input.answer;
         doc.authorization = "human";
         const due =

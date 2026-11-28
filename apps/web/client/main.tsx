@@ -1,3 +1,4 @@
+import "./style.css";
 import { currentAgents, notebookReturnHref, openAgents, returnToNotebook } from "./agents-navigation.ts";
 import { AgentsWorkspaceView } from "./agents-workspace.tsx";
 import { LazyChatbar } from "./lazy-chatbar.tsx";
@@ -22,8 +23,14 @@ import {
   views,
   type View,
 } from "./calendar.ts";
+import { RecoveryRange } from "./recovery.tsx";
 import { MonthCalendar } from "./month-calendar.tsx";
 import { Sidebar } from "./sidebar.tsx";
+import { PageContents } from "./page-contents.tsx";
+import { SubtypeFilterMenu, TaskFilterFeedback } from "./subtype-filter-menu.tsx";
+import { noSubtypeFilter, readSubtypeFilter, withSubtypeFilter, type SubtypeFilter } from "./planner-task-filter.ts";
+import { FilteredNotebookDays } from "./filtered-notebook-days.tsx";
+import "./notebook-page.css";
 import {
   BookOpen,
   ChevronLeft,
@@ -37,7 +44,7 @@ import { TaskList, type ListActions } from "./agenda.tsx";
 import { WorkspaceCommands, type CommandScope } from "./workspace-commands.tsx";
 import { useInboxCounts } from "./agent-inbox-api.ts";
 import { TaskInspector } from "./task-dialog.tsx";
-import { useWeekTaskHints } from "./task-summary-api.ts";
+import { usePlannerTaskHints } from "./task-summary-api.ts";
 import { WeekTaskHints } from "./task-hints.tsx";
 import { usePlannerKeys } from "./vim.ts";
 import { planQuery, usePlan } from "./use-plan.ts";
@@ -61,8 +68,8 @@ function readLocation() {
   const key = params.get("date") ?? "";
   const date = new Date(key + "T00:00:00");
   const selected = dayKey(date) === key ? date : new Date();
-  const focused = view === "week" && params.get("focus") === "1";
-  return { view, date: selected, section, focused };
+  const focused = view === "week" && (segment === "day" || params.get("focus") === "1");
+  return { view, date: selected, section, focused, filter: readSubtypeFilter(params) };
 }
 
 type Go = (view: View, date: Date, focused?: boolean) => void;
@@ -86,11 +93,11 @@ function LocalClock() {
 
 const weekRange = new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric" });
 
-function plannerHref(view: View, date: Date, focused: boolean) {
-  return "/app/" + view + "?date=" + dayKey(date) + (focused ? "&focus=1" : "");
+function plannerHref(view: View, date: Date, focused: boolean, filter: SubtypeFilter) {
+  return withSubtypeFilter("/app/" + (focused && view === "week" ? "day" : view) + "?date=" + dayKey(date), filter);
 }
 
-function NotebookHeader({ view, focused, today, shift, commands, inspect, inspectorOpen }: {
+function NotebookControls({ view, focused, today, shift, commands, inspect, inspectorOpen, filterControl }: {
   view: View;
   focused: boolean;
   today: () => void;
@@ -98,49 +105,59 @@ function NotebookHeader({ view, focused, today, shift, commands, inspect, inspec
   commands: () => void;
   inspect: () => void;
   inspectorOpen: boolean;
+  filterControl: ReactNode;
 }) {
   const unit = view === "calendar" ? "month" : focused ? "day" : "week";
   return (
-    <header className="notebook-top">
-      <span className="notebook-crumb"><BookOpen size={14} /> Notebook <ChevronRight size={12} />
-        {view === "calendar" ? "Month" : focused ? "Focused week" : "Week"}</span>
-      <div className="controls">
-        <button type="button" className="commands-trigger" aria-label="Commands" title="Commands" onClick={commands}>
-          <Search size={14} /><span>Commands</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
-        </button>
-        <span className="tool-divider" />
-        <button aria-label={`Previous ${unit}`} onClick={() => shift(-1)}><ChevronLeft size={15} /></button>
-        <button onClick={today}>Today</button>
-        <button aria-label={`Next ${unit}`} onClick={() => shift(1)}><ChevronRight size={15} /></button>
-        <button type="button" onClick={inspect} aria-label={inspectorOpen ? "Close task inspector" : "Choose a task to inspect"}
-          title="Task inspector" aria-pressed={inspectorOpen}><PanelRight size={15}/></button>
-      </div>
-    </header>
-  );
-}
-
-function WeekHeading({ days, focused, tasks, selectedDate, weekStart }: {
-  days: Date[]; focused: boolean; tasks?: Task[]; selectedDate: Date; weekStart: Preferences["weekStart"];
-}) {
-  const start = days[0], end = days[days.length - 1];
-  const scheduled = tasks?.filter((t) => days.some((d) => onDay(t, d)));
-  const open = scheduled?.filter((t) => !t.completed).length ?? 0;
-  const range = focused ? formatDate(start, { weekday: "long", month: "short", day: "numeric" })
-    : weekRange.formatRange(start, end);
-  return (
-    <div className="week-heading">
-      <p className="week-dateline">{focused ? "Focused week" :
-        "Week " + weekOfMonth(selectedDate, weekStart) + " of " + formatDate(selectedDate, { month: "long" })} <span> / </span>
-        {selectedDate.getFullYear()}</p>
-      <h1>{range}</h1>
-      {scheduled && <p className="week-meta">Notebook <i>·</i> {open} open {open === 1 ? "task" : "tasks"} <i>·</i> {scheduled.length - open} done</p>}
+    <div className="controls notebook-controls">
+      {filterControl}
+      <button type="button" className="commands-trigger" aria-label="Commands" title="Commands" onClick={commands}>
+        <Search size={14} /><span>Commands</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
+      </button>
+      <span className="tool-divider" />
+      <button aria-label={`Previous ${unit}`} onClick={() => shift(-1)}><ChevronLeft size={15} /></button>
+      <button onClick={today}>Today</button>
+      <button aria-label={`Next ${unit}`} onClick={() => shift(1)}><ChevronRight size={15} /></button>
+      <button type="button" onClick={inspect} aria-label={inspectorOpen ? "Close task inspector" : "Choose a task to inspect"}
+        title="Task inspector" aria-pressed={inspectorOpen}><PanelRight size={15}/></button>
     </div>
   );
 }
 
-function Notebook({
-  view, date, days, focused, prefs, actions, error, go, shift, focusTarget, finishFocus, selectDay, commands, inspect, inspectorOpen, renderFooter, openSettings,
-}: {
+function WeekHeading({ days, focused, tasks, selectedDate, weekStart, navigate, controls, filter }: {
+  days: Date[]; focused: boolean; tasks?: Task[]; selectedDate: Date; weekStart: Preferences["weekStart"];
+  navigate: (view: View) => void; controls: ReactNode;
+  filter: SubtypeFilter;
+}) {
+  const start = days[0], end = days[days.length - 1];
+  const scheduled = filter.ids.length ? tasks : tasks?.filter((t) => days.some((d) => onDay(t, d)));
+  const open = scheduled?.filter((t) => !t.completed).length ?? 0;
+  const range = focused ? formatDate(start, { weekday: "long", month: "short", day: "numeric" })
+    : weekRange.formatRange(start, end);
+  const week = "Week " + weekOfMonth(selectedDate, weekStart);
+  function parentLink(view: View, label: string) {
+    return <a href={plannerHref(view, selectedDate, false, filter)} onClick={event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      navigate(view);
+    }}>{label}</a>;
+  }
+  return (
+    <div className="week-heading">
+      <nav aria-label="Breadcrumb" className="notebook-breadcrumb">
+        <ol>
+          <li>{parentLink("calendar", formatDate(selectedDate, { month: "long", year: "numeric" }))}</li>
+          <li><ChevronRight aria-hidden="true" />{focused ? parentLink("week", week) : <span aria-current="page">{week}</span>}</li>
+          {focused && <li><ChevronRight aria-hidden="true" /><span aria-current="page">{formatDate(start, { weekday: "long" })}</span></li>}
+        </ol>
+      </nav>
+      <div className="notebook-title-row"><h1>{range}</h1>{controls}</div>
+      {scheduled && <p className="week-meta">{open} open {open === 1 ? "task" : "tasks"} <i>·</i> {scheduled.length - open} done</p>}
+    </div>
+  );
+}
+
+type NotebookProps = {
   view: View;
   date: Date;
   days: Date[];
@@ -149,6 +166,7 @@ function Notebook({
   actions?: ListActions;
   error: string;
   go: Go;
+  navigateParent: (view: View) => void;
   shift: (amount: number) => void;
   focusTarget: string | null;
   finishFocus: () => void;
@@ -158,51 +176,99 @@ function Notebook({
   inspectorOpen: boolean;
   renderFooter: (hintStatus: string) => ReactNode;
   openSettings: (section: Section) => void;
-}) {
-  const loose = actions?.plan.tasks.filter((t) => !t.schedule) ?? [];
-  const [showLoose, setShowLoose] = useState(true);
-  const hints = useWeekTaskHints(view === "week" ? days : [], actions?.plan.tasks ?? [], !focused && showLoose);
-  const notebook = (
-    <main className="notebook-main" tabIndex={-1}>
-      <NotebookHeader view={view} focused={focused} shift={shift} commands={commands} inspect={inspect} inspectorOpen={inspectorOpen} today={() => go(view, new Date(), focused)} />
-      <div className={view === "calendar" ? "month-page" : "paper"}>
-        {view === "week" && <WeekHeading days={days} selectedDate={date} weekStart={prefs.weekStart} focused={focused} tasks={actions?.plan.tasks} />}
-        {error && <p className="error" role="alert">{error}</p>}
-        {!actions && !error && <p role="status">Loading your plan…</p>}
-        {actions && (view === "calendar" ? (
-          <MonthCalendar date={date} weekStart={prefs.weekStart} tasks={actions.plan.tasks}
-            update={actions.mutate.updateTask} open={actions.open} select={(d) => go(view, d)}
-            openWeek={() => go("week", date)} openSettings={openSettings} />
-        ) : (
-          <WeekTaskHints hints={hints}>
-            <Suspense fallback={<p role="status">Opening day editors…</p>}>
-            {days.map((day) => (
-              <DayEditor
-                key={dayKey(day)}
-                day={day}
-                focused={focused}
-                shiftPeriod={shift}
-                toggleFocus={() => go("week", day, !focused)}
-                onSelect={() => selectDay(day)}
-                onFocusRequested={focusTarget === dayKey(day) ? finishFocus : undefined}
-                vim={prefs.keysEnabled}
-                bindings={prefs.bindings}
-                {...actions}
-              />
-            ))}
-            </Suspense>
-            {!focused && loose.length > 0 && (
-              <details className="unscheduled" open={showLoose} onToggle={(e) => setShowLoose(e.currentTarget.open)}>
-                <summary>Unscheduled · {loose.length}</summary>
-                <TaskList tasks={loose} {...actions} />
-              </details>
-            )}
-          </WeekTaskHints>
+  filter: SubtypeFilter;
+  changeFilter: (filter: SubtypeFilter) => void;
+};
+
+function WeekEntries({ days, focused, prefs, selectDay, go, shift, focusTarget, finishFocus, filter, changeFilter,
+  actions, hints, showLoose, setShowLoose }: Pick<NotebookProps,
+    "days" | "focused" | "prefs" | "selectDay" | "go" | "shift" | "focusTarget" | "finishFocus" | "filter" | "changeFilter"> & {
+    actions: ListActions; hints: ReturnType<typeof usePlannerTaskHints>; showLoose: boolean; setShowLoose: (open: boolean) => void;
+  }) {
+  const filtering = filter.ids.length > 0;
+  const { visible, groups, loose } = hints;
+  return (
+    <RecoveryRange from={dayKey(days[0])} to={dayKey(offsetDay(days[days.length-1],1))}><WeekTaskHints hints={hints} showErrors={!filtering}>
+      {filtering ? <>
+        <TaskFilterFeedback results={hints} empty={!visible.length} message="No tasks match this filter." clear={() => changeFilter(noSubtypeFilter)} />
+        <FilteredNotebookDays groups={groups} actions={actions} focused={focused}
+          select={selectDay} focus={day => go("week", day, true)} />
+      </> : <Suspense fallback={<p role="status">Opening day editors…</p>}>
+        {days.map(day => (
+          <DayEditor
+            key={dayKey(day)}
+            day={day}
+            focused={focused}
+            shiftPeriod={shift}
+            toggleFocus={() => go("week", day, !focused)}
+            onSelect={() => selectDay(day)}
+            onFocusRequested={focusTarget === dayKey(day) ? finishFocus : undefined}
+            vim={prefs.keysEnabled}
+            bindings={prefs.bindings}
+            {...actions}
+          />
         ))}
+      </Suspense>}
+      {!focused && loose.length > 0 && (
+        <details className="unscheduled" data-contents-label="Unscheduled" open={showLoose}
+          onToggle={event => setShowLoose(event.currentTarget.open)}>
+          <summary>Unscheduled · {loose.length}</summary>
+          <TaskList tasks={loose} {...actions} />
+        </details>
+      )}
+    </WeekTaskHints></RecoveryRange>
+  );
+}
+
+function Notebook(props: NotebookProps) {
+  const { view, date, days, focused, prefs, actions, error, go, navigateParent, shift,
+    commands, inspect, inspectorOpen, renderFooter, openSettings, filter, changeFilter } = props;
+  const [showLoose, setShowLoose] = useState(true);
+  const filtering = filter.ids.length > 0;
+  const tasks = actions?.plan.tasks ?? [];
+  const hints = usePlannerTaskHints({
+    days: view === "week" ? days : [], tasks, filter,
+    includeUnscheduled: view === "week" && !focused && (showLoose || filtering),
+    calendar: view === "calendar" ? { date, weekStart: prefs.weekStart } : undefined,
+  });
+  const { visible } = hints;
+  const clearFilter = () => changeFilter(noSubtypeFilter);
+  const entries = useRef<HTMLDivElement>(null);
+  const controls = <NotebookControls view={view} focused={focused} shift={shift} commands={commands}
+    filterControl={<SubtypeFilterMenu filter={filter} change={changeFilter} />}
+    inspect={inspect} inspectorOpen={inspectorOpen} today={() => go(view, new Date(), focused)} />;
+  const status = error ? <p className="error" role="alert">{error}</p>
+    : !actions && <p role="status">Loading your plan…</p>;
+  if (view === "calendar") return <>
+    <main className="notebook-main" tabIndex={-1}>
+      <header className="notebook-top">
+        <span className="notebook-crumb"><BookOpen size={14} /> Notebook <ChevronRight size={12} /> Month</span>
+        {controls}
+      </header>
+      <div className="month-page">
+        {status}
+        {actions && <MonthCalendar date={date} weekStart={prefs.weekStart} tasks={visible}
+          filter={filtering ? { results: hints, clear: clearFilter } : undefined}
+          update={actions.mutate.updateTask} open={actions.open} select={d => go(view, d)}
+          openWeek={() => go("week", date)} openSettings={openSettings} />}
       </div>
     </main>
-  );
-  return <>{notebook}{renderFooter(hints.status)}</>;
+    {renderFooter(hints.status)}
+  </>;
+  return <>
+    <main className="notebook-main" tabIndex={-1}>
+      <div className="paper notebook-page">
+        <WeekHeading days={days} selectedDate={date} weekStart={prefs.weekStart} focused={focused}
+          tasks={actions && (!filtering || !hints.loading) ? visible : undefined} navigate={navigateParent} controls={controls} filter={filter} />
+        <PageContents key={(focused ? "day-" : "week-") + dayKey(days[0])} content={entries} focused={focused} />
+        <div ref={entries} className="notebook-entries">
+          {status}
+          {actions && <WeekEntries {...props} actions={actions} hints={hints} showLoose={showLoose} setShowLoose={setShowLoose} />}
+        </div>
+      </div>
+    </main>
+    {renderFooter(hints.status)}
+  </>;
 }
 
 function focusedEditorMode() {
@@ -273,7 +339,7 @@ function PlannerView({
   prefs: Preferences;
   change: (patch: Partial<Preferences>) => void;
 }) {
-  const [{ view, date, section, focused }, setLocation] = useState(readLocation);
+  const [{ view, date, section, focused, filter }, setLocation] = useState(readLocation);
   const agents=currentAgents();
   useReportSettings();
   const settingsOpen = !agents && section !== null;
@@ -311,35 +377,36 @@ function PlannerView({
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
   }, []);
-  useEffect(() => {
-    if (window.location.pathname.replace(/\/$/, "") === "/app/day")
-      history.replaceState(null, "", plannerHref("week", date, false));
-  }, [date]);
-  function go(nextView: View, nextDate: Date, nextFocused = false, focusGrid = false) {
+  function go(nextView: View, nextDate: Date, nextFocused = false, requestFocus = nextView === "week", nextFilter = filter) {
     closeNotebookPanel();
-    const link = plannerHref(nextView, nextDate, nextFocused);
+    const link = plannerHref(nextView, nextDate, nextFocused, nextFilter);
     if (location.pathname + location.search !== link) history.pushState(null, "", link);
-    setFocusTarget(nextView === "week" || focusGrid ? dayKey(nextDate) : null);
-    setLocation({ view: nextView, date: nextDate, section: null, focused: nextFocused });
+    setFocusTarget(requestFocus && (nextView === "calendar" || !nextFilter.ids.length) ? dayKey(nextDate) : null);
+    setLocation({ view: nextView, date: nextDate, section: null, focused: nextFocused, filter: nextFilter });
+  }
+  function changeFilter(next: SubtypeFilter) {
+    history.replaceState(history.state, "", withSubtypeFilter(location.href, next));
+    setFocusTarget(null);
+    setLocation(current => ({ ...current, filter: next }));
   }
   function selectDay(day: Date) {
     if (view !== "week" || dayKey(day) === dateKey) return;
     setFocusTarget(null);
-    history.replaceState(null, "", plannerHref(view, day, focused));
-    setLocation({ view, date: day, section: null, focused });
+    history.replaceState(null, "", plannerHref(view, day, focused, filter));
+    setLocation({ view, date: day, section: null, focused, filter });
   }
   function settingsHref(nextSection: Section) {
     const params = new URLSearchParams({ from: view, date: dateKey });
     if (focused) params.set("focus", "1");
     if (nextSection !== "appearance") params.set("section", nextSection);
-    return "/app/settings?" + params;
+    return withSubtypeFilter("/app/settings?" + params, filter);
   }
   function openSettings(nextSection: Section = "appearance") {
     closeNotebookPanel();
     const link = settingsHref(nextSection);
     if (location.pathname + location.search !== link) history.pushState(null, "", link);
     setFocusTarget(null);
-    setLocation({ view, date, section: nextSection, focused });
+    setLocation({ view, date, section: nextSection, focused, filter });
   }
   function runCommand(command: Command) {
     if (command === "agents") return openAgents();
@@ -412,7 +479,7 @@ function PlannerView({
   }
   function startCapture() {
     captureTarget.current = dateKey;
-    go("week", date, view === "week" && focused, true);
+    go("week", date, view === "week" && focused, true, noSubtypeFilter);
   }
   const plannerScope = getVerifiedScope();
   useEffect(() => {
@@ -462,6 +529,7 @@ function PlannerView({
     return () => window.removeEventListener("agent-workspace-command",onCommand);
   },[]);
   usePlannerKeys({
+    capture: !section && view === "week" && filter.ids.length ? startCapture : undefined,
     selectedDay: dateKey,
     deleteTask: (id) => { void mutate.deleteTask(id); },
     inspect: openTask,
@@ -525,6 +593,8 @@ function PlannerView({
     );
     return (
         <Notebook
+          filter={filter}
+          changeFilter={changeFilter}
           view={view}
           date={date}
           days={days}
@@ -548,6 +618,11 @@ function PlannerView({
           actions={actions}
           error={current ? "" : error}
           go={go}
+          navigateParent={parent => {
+            go(parent, date, false, false);
+            document.querySelector<HTMLElement>("main")?.focus({ preventScroll: true });
+            window.scrollTo(0, 0);
+          }}
           shift={shift}
         />
     );
@@ -556,9 +631,9 @@ function PlannerView({
   return (
     <NotebookNavigation.Provider value={{go:runCommand, help:() => openSettings("keybinds")}}>
       <Sidebar
+        viewHref={v => plannerHref(v, date, false, filter)}
         view={view}
         date={date}
-        days={days}
         go={go}
         settings={settingsOpen}
         settingsHref={settingsHref("appearance")}

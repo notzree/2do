@@ -186,7 +186,7 @@
   margin: 1.3rem auto;
   text-align: center;
 }
-.workspace-conversation .chat-paper-stack {
+.workspace-conversation .chat-empty-symbol {
   display: none;
 }
 .timeline-byline {

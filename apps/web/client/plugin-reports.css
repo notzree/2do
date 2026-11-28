@@ -46,7 +46,7 @@
 	min-width: 0;
 	font-weight: normal;
 }
-.report-form .report-toolbar > label {
+.report-form .report-toolbar > :is(label, .planner-picker) {
 	flex: 1;
 }
 .goal-list,
@@ -135,7 +135,7 @@
 		font-size: 0.6rem;
 		margin: 0.1rem 0;
 	}
-	.report-toolbar > label {
+	.report-toolbar > :is(label, .planner-picker) {
 		flex: 1 1 9rem;
 	}
 	.metric-table :is(th, td) {
