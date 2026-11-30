@@ -7,6 +7,10 @@ export type AccessConfig = {
 };
 let cachedKeys: { issuer: string; keys: JWTVerifyGetKey } | undefined;
 
+export function isLocalPlannerEnabled(config: Pick<AccessConfig, "LOCAL_PLANNER">): boolean {
+	return config.LOCAL_PLANNER === "enabled";
+}
+
 function signingKeys(issuer: string) {
 	if (cachedKeys?.issuer !== issuer) {
 		cachedKeys = { issuer, keys: createRemoteJWKSet(new URL("/cdn-cgi/access/certs", issuer)) };
@@ -20,7 +24,7 @@ export async function identifySession(
 	getKeys = signingKeys,
 ): Promise<{ identity: string; expires: number | null } | Response> {
 	const host = new URL(request.url).hostname;
-	if (config.LOCAL_PLANNER === "enabled" && ["localhost", "127.0.0.1", "[::1]"].includes(host))
+	if (isLocalPlannerEnabled(config) && ["localhost", "127.0.0.1", "[::1]"].includes(host))
 		return { identity: "dev:local", expires: null };
 	const issuer = config.ACCESS_ISSUER;
 	if (!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer) || !config.ACCESS_AUD) {

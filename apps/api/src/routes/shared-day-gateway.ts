@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { identifySession, type AccessConfig } from "../access.ts";
+import { identifySession, isLocalPlannerEnabled, type AccessConfig } from "../access.ts";
 import type { GoogleSecrets } from "../connectors/auth.ts";
 import type { UserPlanner } from "../user-planner.ts";
 
@@ -26,7 +26,7 @@ sharedDayGateway.all("/api/shared-days/:owner/:day/:action", async (c) => {
       ? "https://" + c.env.PLANNER_HOSTNAME
       : c.env.GOOGLE_CONNECTOR_ORIGIN || new URL(c.req.url).origin;
     const localOrigin =
-      c.env.LOCAL_PLANNER === "enabled" &&
+      isLocalPlannerEnabled(c.env) &&
       origin &&
       /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin) &&
       ["localhost", "127.0.0.1", "[::1]"].includes(new URL(c.req.url).hostname);
