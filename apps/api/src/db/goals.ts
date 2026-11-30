@@ -4,11 +4,12 @@ import type { PlannerStore } from "./planner.ts";
 import {
   goalCheckIns,
   goalLinks,
+  goalResults,
   plannerGoals,
   reportGoals,
   tasks,
 } from "./schema.ts";
-import type { GoalRecord } from "../interfaces/goals.ts";
+import type { GoalRecord, PlannerGoal } from "../interfaces/goals.ts";
 import type { MetricDefinition } from "../interfaces/plugin-reports.ts";
 
 export class GoalDatabase {
@@ -73,6 +74,18 @@ export class GoalDatabase {
         .values({ goalId, taskId, role })
         .onConflictDoUpdate({ target: [goalLinks.goalId, goalLinks.taskId], set: { role } })
         .run();
+  }
+  results(goalId: string) {
+    const {id, day, value, taskId} = goalResults;
+    return this.store.select({id, day, value, taskId}).from(goalResults)
+      .where(eq(goalResults.goalId, goalId)).orderBy(day, id).all();
+  }
+  record(goalId: string, entry: NonNullable<PlannerGoal["results"]>[number]) {
+    this.store.insert(goalResults).values({goalId, ...entry})
+      .onConflictDoUpdate({target: [goalResults.goalId, goalResults.id], set: entry}).run();
+  }
+  removeResult(goalId: string, id: string) {
+    this.store.delete(goalResults).where(and(eq(goalResults.goalId, goalId), eq(goalResults.id, id))).run();
   }
   checkIns(id: string) {
     return this.store

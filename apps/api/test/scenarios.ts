@@ -64,7 +64,8 @@ export async function checkPlanner(env: Env) {
 	for (const e of snapshot.edges) assert.ok(order.indexOf(e.from) < order.indexOf(e.to));
 	assert.equal((await edge(b, c)).status, 409);
 	assert.equal((await bob.fetch(base + "tasks/" + a)).status, 404);
-	assert.equal((await patch(b, { completed: true, kind: "event" })).status, 200);
+	assert.equal((await patch(b, { completed: true, kind: "event" })).status, 409);
+	assert.equal((await patch(b, { completed: true })).status, 200);
 	assert.equal(task.parse(await (await call("tasks/" + b)).json()).completed, true);
 	assert.equal(
 		(

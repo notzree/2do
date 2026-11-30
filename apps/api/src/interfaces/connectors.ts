@@ -3,6 +3,8 @@ import { fixedSchedule, daySchedule } from "./plan.ts";
 
 export const connectorKind = z.enum(["gmail", "google-calendar", "google-health"]);
 export type ConnectorKind = z.infer<typeof connectorKind>;
+export const connectionGuideKind = z.enum([...connectorKind.options, "gmail-agent"]);
+export type ConnectionGuideKind = z.infer<typeof connectionGuideKind>;
 export const connectorLabels: Record<ConnectorKind, string> = {
   gmail: "Gmail",
   "google-calendar": "Google Calendar",
@@ -59,9 +61,14 @@ export const connectorStatus = z.object({
   account: z.string().nullable(),
   directions: directions,
   mailSuggestions: z.boolean().optional(),
-  gmailHistory: z.boolean().optional(),
   health: healthOptions.optional(),
   lastSync: z.number().nullable(),
+  error: z.string().nullable(),
+});
+export const gmailAgentStatus = z.object({
+  configured: z.boolean(),
+  account: z.string().nullable(),
+  reconnectRequired: z.boolean(),
   error: z.string().nullable(),
 });
 export const calendarLinkStatus = z.enum(["unlinked", "imported", "linked", "conflict"]);

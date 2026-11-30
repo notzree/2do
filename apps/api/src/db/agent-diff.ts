@@ -51,6 +51,7 @@ const surfaces: Surface[] = [
   { table: "plugin_goal", key: ["id"], value: "json_remove(@.document,'$.revision')" },
   { table: "planner_goal", key: ["id"], value: "json(@.document)" },
   { table: "goal_task_link", key: ["goalId", "taskId"], value: "json_object('role',@.role)" },
+  { table: "goal_result", key: ["goalId", "id"], value: "json_object('value',@.value,'day',@.day,'taskId',@.taskId)" },
   { table: "goal_check_in", key: ["goalId", "id"], value: "json_object('note',@.note)" },
   { table: "task_capture", key: ["taskId"], value: "json(@.document)" },
   { table: "time_proposal", key: ["id"], value: "json_object('status',@.status)" },
@@ -61,7 +62,7 @@ const surfaces: Surface[] = [
   },
 ];
 export function installChangeCapture(storage: DurableObjectStorage) {
-  if (storage.kv.get("agent:diff-schema") === 2) return;
+  if (storage.kv.get("agent:diff-schema") === 3) return;
   storage.transactionSync(() => {
     storage.sql.exec("CREATE TABLE IF NOT EXISTS agent_diff_scope (enabled INTEGER PRIMARY KEY)");
     storage.sql.exec(
@@ -80,7 +81,7 @@ export function installChangeCapture(storage: DurableObjectStorage) {
 					BEGIN INSERT INTO agent_diff_log VALUES ('${surface.table}',${key},${oldValue},${newValue}); END`);
       }
     }
-    storage.kv.put("agent:diff-schema", 2);
+    storage.kv.put("agent:diff-schema", 3);
   });
 }
 

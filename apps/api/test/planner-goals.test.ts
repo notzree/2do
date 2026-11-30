@@ -236,7 +236,7 @@ it("preserves a deliverable deadline independently of scheduled and actual work"
   const d = await f.capture("productivity.deadline", "Submit the proposal Friday", {
     due_date: "2026-11-27",
   });
-  expect(d.task).toMatchObject({ due: { type: "day", date: "2026-11-27" }, schedule: null });
+  expect(d.task).toMatchObject({ kind: "event", due: { type: "day", date: "2026-11-27" }, schedule: null });
   const s = await f.capture(
     "productivity.work-session",
     "Draft proposal Thursday 2–3pm, due Friday 5pm",
@@ -263,9 +263,9 @@ it("preserves a deliverable deadline independently of scheduled and actual work"
   });
   expect((await f.details(s.task.id)).task.due).toEqual(s.task.due);
   const day = reportingDay("UTC");
-  await f.goal("Weekly focus", "productivity.weekly-work", { count: 3 });
+  await f.goal("Weekly focus", "productivity.weekly-work", { count: 1 });
   await f.log(s.task.id, "productivity.work-session", "log", { day, minutes: 40 });
-  expect((await f.goals())[0].progress?.label).toContain("1 of 3");
+  expect((await f.goals())[0]).toMatchObject({achieved: false, progress: {satisfied: true, period: "week"}});
 });
 
 it.each([
@@ -490,4 +490,65 @@ it("repairs a v1 partial amount before rename and accepts an explicit price edit
     data: { currency: "CAD", amount: 250 },
   });
   expect((await f.details(expense.task.id)).workflows![0].actions[0].defaults.amount).toBe(250);
+});
+
+it("tracks practice scores independently of completion and updates a shared deadline atomically", async () => {
+  const f = fixture();
+  const exam = await f.ok("tasks", "POST", {title: "ABC final", kind: "event",
+    schedule: {type: "fixed", start: "2026-10-16T09:00:00Z", end: "2026-10-16T12:00:00Z"}});
+  expect((await f.request("tasks/" + exam.id, "PATCH", {revision: exam.revision, completed: true})).status).toBe(409);
+  const cutoff = await f.ok("tasks", "POST", {title: "Practice submissions close", kind: "event",
+    due: {type: "day", date: "2026-10-15"}});
+  let g = plannerGoal.parse(await f.ok("planner-goals", "POST", {id: crypto.randomUUID(), title: "Exam readiness",
+    measurement: {unit: "%", target: 80, comparison: "atLeast", samples: 2}}));
+  const tasks = [];
+  for (const title of ["Practice final A", "Practice final B"]) {
+    tasks.push(await f.ok("tasks", "POST", {title, supportsGoalId: g.id, deadlineEventId: cutoff.id}));
+  }
+  g = (await f.goals())[0];
+  expect(g.links).toHaveLength(2);
+  expect(g.progress?.label).toContain("0/2");
+  for (const t of tasks) await f.ok("tasks/" + t.id, "PATCH", {revision: t.revision, completed: true});
+  expect((await f.goals())[0].achieved).toBe(false);
+  const record = async (id: string, value: number) => {
+    g = await f.change(g.id, g.revision, {action: "record", entry: {id, taskId: id, value, day: "2026-10-12"}});
+  };
+  await record(tasks[0].id, 83);
+  await record(tasks[0].id, 85);
+  expect(g.progress?.label).toContain("1/2");
+  await record(tasks[1].id, 91);
+  expect(g.achieved).toBe(true);
+  await record(tasks[1].id, 79);
+  expect(g.achieved).toBe(false);
+  const due = {type: "time", timeZone: "UTC", at: "2026-10-16T17:00:00Z"};
+  await f.ok("tasks/" + cutoff.id, "PATCH", {revision: cutoff.revision, due});
+  for (const t of tasks) expect((await f.details(t.id)).task.due).toEqual(due);
+  const latest = (await f.details(tasks[0].id)).task;
+  expect((await f.request("tasks/" + latest.id, "PATCH", {revision: latest.revision, due: null})).status).toBe(409);
+  expect((await f.request("tasks/" + cutoff.id, "DELETE")).status).toBe(409);
+  const orphan = crypto.randomUUID();
+  expect((await f.request("tasks", "POST", {id: orphan, title: "Orphan", supportsGoalId: crypto.randomUUID()})).status).toBe(404);
+  expect((await f.request("tasks/" + orphan)).status).toBe(404);
+});
+
+it("migrates active deadline subtypes once while preserving the original deliverable and its goal", async () => {
+  const f = fixture();
+  await f.enable("productivity");
+  const due = {type: "day", date: "2026-10-12"};
+  const task = await f.ok("tasks", "POST", {title: "Submit lab", completed: true, due});
+  const goal = await f.goal("Finish lab");
+  await f.change(goal.id, goal.revision, {action: "link", taskId: task.id, role: "satisfies"});
+  await runInDurableObject(f.stub, async (_, ctx) => {
+    ctx.storage.sql.exec("INSERT INTO task_subtype(taskId,typeId,schemaVersion,revision,source,document) VALUES(?, 'productivity.deadline',1,?,'manual','{}')", task.id, crypto.randomUUID());
+    ctx.storage.sql.exec("DELETE FROM __drizzle_migrations WHERE created_at=?", migrations.journal.entries.at(-1)!.when);
+    await migratePlanner(drizzle(ctx.storage));
+    await migratePlanner(drizzle(ctx.storage));
+  });
+  const plan = await f.ok("tasks");
+  expect(plan.tasks).toHaveLength(2);
+  const event = plan.tasks.find((t: {kind: string}) => t.kind === "event");
+  expect(event).toMatchObject({due, completed: false});
+  expect((await f.details(event.id)).subtypes[0].typeId).toBe("productivity.deadline");
+  expect((await f.details(task.id)).task).toMatchObject({kind: "task", completed: true, deadlineEventId: event.id});
+  expect((await f.goals())[0]).toMatchObject({achieved: true, links: [{taskId: task.id}]});
 });

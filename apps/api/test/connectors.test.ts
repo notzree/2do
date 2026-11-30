@@ -9,7 +9,7 @@ import { googleCalendar, googleEvent, gmailInbox } from "../src/connectors/googl
 import type { ConnectorEnv, GoogleConnection } from "../src/connectors/connection.ts";
 import type { Calendar, Email, CalendarEvent, EventFields } from "../src/interfaces/connectors.ts";
 import { reconcileExport, type ExportRow } from "../src/core/calendar-sync.ts";
-import { configurationIssue, connectorOrigin, seal, scopes } from "../src/connectors/auth.ts";
+import { configurationIssue, connectorOrigin, gmailAgentConnectionName, seal, scopes } from "../src/connectors/auth.ts";
 import { connectors } from "../src/connectors/router.ts";
 import { task } from "../src/interfaces/plan.ts";
 
@@ -25,6 +25,8 @@ const other: EventFields = { ...primary, schedule: { type: "day", date: "2026-12
 it("installs Gmail using PKCE and receives individual, deduplicated inbox IDs through signed Pub/Sub delivery", async () => {
   const planner = bindings.USER_PLANNER.idFromName("dev:local").toString();
   const stub = bindings.GOOGLE_CONNECTION.getByName("gmail/" + planner);
+  const agent = bindings.GOOGLE_CONNECTION.getByName(gmailAgentConnectionName(planner));
+  const plannerStub = bindings.USER_PLANNER.getByName("dev:local");
   const owner = "inbox@example.com";
   const sender = "push@test.example";
   const { publicKey, privateKey } = await generateKeyPair("RS256");
@@ -97,6 +99,7 @@ it("installs Gmail using PKCE and receives individual, deduplicated inbox IDs th
     );
     expect(start.status).toBe(200);
     const consent = new URL((await start.json<{ url: string }>()).url);
+    expect(consent.searchParams.get("client_id")).toBe("test-client");
     expect(consent.searchParams.get("code_challenge_method")).toBe("S256");
     expect(consent.searchParams.get("scope")).not.toContain("gmail.send");
     const state = consent.searchParams.get("state")!;
@@ -108,6 +111,33 @@ it("installs Gmail using PKCE and receives individual, deduplicated inbox IDs th
         await (instance as GoogleConnection).alarm();
       });
     await tick();
+    expect(await bindings.GMAIL_DIRECTORY.getByName(owner).owner()).toBe(stub.id.toString());
+    expect(await stub.status("gmail")).toMatchObject({ mailSuggestions: false });
+
+    const agentPath = "http://localhost/api/connections/gmail/agent";
+    const connectSearch = async () => {
+      const start = await connectors.request(agentPath + "/authorize", { method: "POST" }, testEnv);
+      expect(start.status).toBe(200);
+      const consent = new URL((await start.json<{ url: string }>()).url);
+      expect(consent.searchParams.get("client_id")).toBe("test-gmail-agent");
+      expect(consent.searchParams.get("redirect_uri")).toBe("https://twodo.example/api/connections/gmail/agent/callback");
+      const agentState = consent.searchParams.get("state")!;
+      expect((await connectors.request(callback.replace(state, agentState), {}, testEnv)).status).toBe(400);
+      idToken = await sign(owner, "test-gmail-agent");
+      const complete = await connectors.request(agentPath + "/callback?code=fixture&state=" + agentState, {}, testEnv);
+      expect(complete.status).toBe(303);
+      expect(complete.headers.get("Location")).toBe("https://twodo.example/app/settings?section=agent#connection-gmail-agent");
+    };
+    await connectSearch();
+    const generation = () => runInDurableObject(plannerStub, (_, ctx) =>
+      ctx.storage.kv.get<string>("gmail-agent-history-generation"));
+    expect(await generation()).toEqual(expect.any(String));
+    expect(await agent.gmailAgentStatus()).toMatchObject({ account: owner, configured: true, reconnectRequired: false });
+    expect(await bindings.GMAIL_DIRECTORY.getByName(owner).owner()).toBe(stub.id.toString());
+    expect((await connectors.request(agentPath, { method: "DELETE" }, testEnv)).status).toBe(204);
+    expect(await generation()).toBeUndefined();
+    expect(await agent.gmailAgentStatus()).toMatchObject({ account: null });
+    expect(await stub.status("gmail")).toMatchObject({ account: owner });
     expect(await bindings.GMAIL_DIRECTORY.getByName(owner).owner()).toBe(stub.id.toString());
     const body = JSON.stringify({
       subscription: testEnv.GMAIL_PUSH_SUBSCRIPTION,
@@ -173,7 +203,13 @@ it("installs Gmail using PKCE and receives individual, deduplicated inbox IDs th
     await tick();
     expect(await stub.status("gmail")).toMatchObject({ reconnectRequired: false, error: null });
     expect(await bindings.GMAIL_DIRECTORY.getByName(renamed).owner()).toBe(stub.id.toString());
+    await connectSearch();
+    const activeSearch = await generation();
+    expect(activeSearch).toEqual(expect.any(String));
     await stub.disconnect();
+    expect(await generation()).toBe(activeSearch);
+    expect(await agent.gmailAgentStatus()).toMatchObject({ account: owner, reconnectRequired: false });
+    await agent.disconnect();
     expect(await bindings.GMAIL_DIRECTORY.getByName(owner).owner()).toBeNull();
   } finally {
     fetchSpy.mockRestore();

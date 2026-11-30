@@ -1333,7 +1333,7 @@
   },
   {
     "name": "listPlannerGoals",
-    "description": "Read planner goals, linked tasks, check-ins and plugin progress",
+    "description": "Read planner goals, linked tasks, measured results and check-ins",
     "annotations": {
       "readOnlyHint": true,
       "openWorldHint": true
@@ -1347,7 +1347,7 @@
   },
   {
     "name": "createPlannerGoal",
-    "description": "Create a personal goal with optional dates and plugin criteria",
+    "description": "Create a personal goal with an optional measured target or plugin rule",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -1414,6 +1414,44 @@
                 "data"
               ],
               "additionalProperties": false
+            },
+            "measurement": {
+              "type": "object",
+              "properties": {
+                "unit": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "comparison": {
+                  "type": "string",
+                  "enum": [
+                    "atLeast",
+                    "atMost"
+                  ],
+                  "description": "Compare each observation with the target. atLeast means value >= target. atMost means value <= target, such as '25 minutes or less'. The samples field separately counts qualifying observations."
+                },
+                "target": {
+                  "type": "number"
+                },
+                "samples": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000,
+                  "description": "Number of distinct qualifying observations needed."
+                }
+              },
+              "required": [
+                "unit",
+                "comparison",
+                "target",
+                "samples"
+              ],
+              "additionalProperties": false
+            },
+            "supportsTaskId": {
+              "type": "string",
+              "format": "uuid"
             }
           },
           "required": [
@@ -1464,7 +1502,7 @@
   },
   {
     "name": "editPlannerGoal",
-    "description": "Edit a goal, record a check-in, or change a task contribution or completion link",
+    "description": "Edit a goal, record or correct a measured result, add a check-in, or link a task",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -1549,6 +1587,43 @@
                         "data"
                       ],
                       "additionalProperties": false
+                    },
+                    "measurement": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "unit": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "comparison": {
+                          "type": "string",
+                          "enum": [
+                            "atLeast",
+                            "atMost"
+                          ],
+                          "description": "Compare each observation with the target. atLeast means value >= target. atMost means value <= target, such as '25 minutes or less'. The samples field separately counts qualifying observations."
+                        },
+                        "target": {
+                          "type": "number"
+                        },
+                        "samples": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 10000,
+                          "description": "Number of distinct qualifying observations needed."
+                        }
+                      },
+                      "required": [
+                        "unit",
+                        "comparison",
+                        "target",
+                        "samples"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -1556,6 +1631,73 @@
                     "title",
                     "targetDate",
                     "nextCheckIn"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "record"
+                      ]
+                    },
+                    "entry": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "For a linked task use its ID to correct the same result on retry."
+                        },
+                        "day": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "taskId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "day",
+                        "value",
+                        "taskId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "action",
+                    "entry"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "remove-result"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "action",
+                    "id"
                   ],
                   "additionalProperties": false
                 },
@@ -2162,6 +2304,17 @@
                     "minLength": 1,
                     "maxLength": 240
                   },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "task",
+                      "event"
+                    ]
+                  },
+                  "supportsGoalId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
                   "rawInput": {
                     "type": "string",
                     "maxLength": 4000,
@@ -2548,6 +2701,14 @@
                 }
               ]
             },
+            "deadlineEventId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Link a task to a deadline event. Its due date follows the event."
+            },
             "parentId": {
               "type": [
                 "string",
@@ -2565,8 +2726,7 @@
               "type": "string",
               "enum": [
                 "task",
-                "event",
-                "milestone"
+                "event"
               ],
               "default": "task"
             },
@@ -2663,6 +2823,11 @@
               ],
               "exclusiveMinimum": 0,
               "maximum": 525600
+            },
+            "supportsGoalId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Create a contribution link to this goal in the same transaction."
             },
             "id": {
               "type": "string",
@@ -2859,6 +3024,14 @@
                 }
               ]
             },
+            "deadlineEventId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Link a task to a deadline event. Its due date follows the event."
+            },
             "parentId": {
               "type": [
                 "string",
@@ -2875,8 +3048,7 @@
               "type": "string",
               "enum": [
                 "task",
-                "event",
-                "milestone"
+                "event"
               ]
             },
             "completed": {
@@ -3232,7 +3404,7 @@
   },
   {
     "name": "guideGoogleConnection",
-    "description": "Help connect Gmail, Google Calendar or Google Health (Fitbit); collect missing choices and consent through the user's inbox.",
+    "description": "Guide consent for platform connections or Gmail search in Main. Use gmail-agent for Gmail search.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -3250,7 +3422,8 @@
               "enum": [
                 "gmail",
                 "google-calendar",
-                "google-health"
+                "google-health",
+                "gmail-agent"
               ]
             }
           },

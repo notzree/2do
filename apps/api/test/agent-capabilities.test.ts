@@ -112,9 +112,20 @@ const nonToolPaths: Record<string, string> = {
   authorizeConnection: "OAuth in the browser",
   completeConnection: "Google callback",
   recentWearableWorkouts: "private recent workout list in Connections",
+  readFitnessCatalog: "activity catalog in Fitness settings",
+  createFitnessActivity: "custom activity creation in Fitness settings",
+  changeFitnessMapping: "provider type mapping in Fitness settings",
   setHealthOptions: "human recovery, chat and workout tracking settings",
   backfillWorkoutTasks: "explicit workout tracking for a selected date range in Connections",
   setMailSuggestions: "human content-access setting",
+  readGmailAgentConnection: "agent connection settings",
+  authorizeGmailAgent: "human Gmail search consent",
+  completeGmailAgent: "Google callback for Gmail search",
+  disconnectGmailAgent: "human Gmail search revocation",
+  listAgentMemory: "memory settings and inspection",
+  setAgentMemory: "human automatic memory setting",
+  editAgentPreference: "human memory correction",
+  forgetAgentPreference: "human memory removal",
 };
 
 it("assigns each contracted product action to an agent tool or its user-facing entry point", () => {

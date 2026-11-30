@@ -27,7 +27,7 @@ export class TaskClassification {
 	) {}
 
 	enqueue(task: Task, now = Date.now(), rawInput?: string) {
-		if (this.plugins.enabledTypes().length === 0) {
+		if (this.plugins.enabledTypes(task.kind).length === 0) {
 			this.plugins.db.supersedeCaptureInput(task.id, now);
 			return;
 		}
@@ -36,8 +36,9 @@ export class TaskClassification {
 	}
 
 	request(taskId: string) {
-		if (!this.planner.task(taskId)) throw new PlannerError(404, "Task not found");
-		const enabled = this.plugins.enabledTypes();
+		const task = this.planner.task(taskId);
+		if (!task) throw new PlannerError(404, "Task not found");
+		const enabled = this.plugins.enabledTypes(task.kind);
 		if (!enabled.length) throw new PlannerError(409, "Enable a task plugin to classify this task.");
 		this.plugins.db.requestClassification(taskId, Date.now());
 	}
@@ -71,7 +72,7 @@ export class TaskClassification {
 		let request: ClassificationRequest | undefined;
 		try {
 			const task = this.planner.task(job.taskId);
-			const candidates = task ? this.plugins.enabledTypes() : [];
+			const candidates = task ? this.plugins.enabledTypes(task.kind) : [];
 			request = { job, title: task?.title, candidates };
 			if (task && candidates.length) {
 				const input = {
@@ -138,7 +139,7 @@ export class TaskClassification {
 			db.finish(job);
 			return;
 		}
-		const enabled = this.plugins.enabledTypes();
+		const enabled = this.plugins.enabledTypes(task.kind);
 		const epochs = new Map(enabled.map(({ definition, epoch }) => [definition.id, epoch]));
 		const current = candidates.filter(
 			({ definition, epoch }) => epochs.get(definition.id) === epoch,

@@ -173,8 +173,8 @@ export function TaskHints({
           </span>}
           {task.kind !== "task" && (
             <button type="button" className="hint-chip" onClick={inspect} title="Task kind">
-              <TaskTypeIcon icon={task.kind === "event" ? "calendar" : "tag"} />
-              {task.kind === "event" ? "Event" : "Milestone"}
+              <TaskTypeIcon icon="calendar" />
+              Event
             </button>
           )}
           {types.map((t) => (

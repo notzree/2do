@@ -10,6 +10,7 @@ export interface PlannerDatabase {
 	advanceRevision(): void;
 	tasks(): Task[];
 	children(id: string): Task[];
+	deadlineDependents(id: string): Task[];
 	search(input: TaskSearch): { tasks: Task[]; nextCursor: string | null };
 	task(id: string): Task | undefined;
 	insert(task: Task): void;

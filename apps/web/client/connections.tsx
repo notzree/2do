@@ -2,13 +2,13 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { paths } from "./openapi.d.ts";
 import { api } from "./query.ts";
+import { connectionKey, useConnection } from "./connection-query.ts";
 import { defaultHealthOptions, type HealthOptions, connectorKind, connectorLabels, type ConnectorKind as Kind } from "@2do/api/connectors";
 
 type Status =
   paths["/api/connections/{kind}"]["get"]["responses"][200]["content"]["application/json"];
 type Directions = Status["directions"];
 const initial: Directions = { importEvents: true, exportEvents: false };
-const key = (kind: Kind) => ["planner", "connections", kind];
 async function authorize(kind: Kind, options: Directions, health?: HealthOptions) {
   const { data } = await api.POST("/api/connections/{kind}/authorize", {
     params: { path: { kind } },
@@ -17,15 +17,6 @@ async function authorize(kind: Kind, options: Directions, health?: HealthOptions
   if (!data) throw new Error("Could not start Google sign-in.");
   window.location.assign(data.url);
 }
-function useConnection(kind: Kind) {
-  return useQuery({
-    queryKey: key(kind),
-    queryFn: async () =>
-      (await api.GET("/api/connections/{kind}", { params: { path: { kind } } })).data!,
-    refetchInterval: (query) => (query.state.data?.account ? 30_000 : false),
-  });
-}
-
 function BackfillWorkouts() {
   const client = useQueryClient();
   const [from, setFrom] = useState(""),
@@ -90,7 +81,7 @@ function RecentWorkouts() {
       <ul>
         {data.map((row, index) => (
           <li key={row.start + row.activity + index}>
-            {new Date(row.start).toLocaleDateString()} · {row.activity} · {Number(row.minutes.toFixed(1))} min
+            {new Date(row.start).toLocaleDateString()} · {row.exerciseLabel ?? row.activity} · {Number(row.minutes.toFixed(1))} min
             {row.km !== null && ` · ${Number(row.km.toFixed(2))} km`}
           </li>
         ))}
@@ -100,7 +91,7 @@ function RecentWorkouts() {
 }
 
 const descriptions: Record<Kind, string> = {
-  gmail: "Copilot checks new arrivals and can message you in Main, save a digest, or stay quiet. It searches older email only when you ask in Main.",
+  gmail: "Sync new inbox arrivals with 2do. Manage email triage and mailbox search in Agents.",
   "google-calendar": "Import your primary calendar and publish selected events to a dedicated 2do calendar.",
   "google-health": "See daily sleep, resting heart rate and HRV in your planner. Fitness can import recorded activities for goals and complete matching todos. Workout history starts 30 days back. Disconnecting clears imported measurements and goal credit.",
 };
@@ -124,12 +115,8 @@ function Connection({ kind }: { kind: Kind }) {
     },
     onSettled: () => {
       if (kind === "google-health") { void client.invalidateQueries({ queryKey: ["planner", "reports"] }); void client.invalidateQueries({queryKey:["planner","recovery"]}); }
-      return client.invalidateQueries({ queryKey: key(kind) });
+      return client.invalidateQueries({ queryKey: connectionKey(kind) });
     },
-  });
-  const suggestions = useMutation({
-    mutationFn: (enabled:boolean) => api.PUT("/api/connections/gmail/suggestions", {body:{enabled}}),
-    onSuccess: () => client.invalidateQueries({queryKey:key(kind)}),
   });
   const healthAction = useMutation({
     mutationFn: async (options: HealthOptions) => {
@@ -137,7 +124,7 @@ function Connection({ kind }: { kind: Kind }) {
       if (!data?.authorized) await authorize(kind, initial, options);
     },
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: key(kind) });
+      await client.invalidateQueries({ queryKey: connectionKey(kind) });
       await client.invalidateQueries({ queryKey: ["planner", "recovery"] });
     },
   });
@@ -156,20 +143,13 @@ function Connection({ kind }: { kind: Kind }) {
             : "Waiting for first sync"}
         </p>
       )}
-      {status?.account && kind === "gmail" && <label>
-        <input type="checkbox" id="gmail-suggestions" checked={!!status.mailSuggestions} disabled={suggestions.isPending}
-          onChange={event => suggestions.mutate(event.target.checked)} />
-        Let Copilot triage new arrivals and message me in Main
-      </label>}
-      {status?.account && kind==="gmail" && <p>{status.gmailHistory ? "Gmail search available in Main." : "Gmail history search needs the agent OAuth client and a reconnect."}</p>}
       {status?.account && kind==="google-health" && <fieldset disabled={healthAction.isPending}><legend>Use Fitbit data</legend>
-        {([["recovery","Show recovery in Week and Month"],["chatRecovery","Let Copilot read recovery"],["trackWorkouts","Track workouts in todos with Fitness"]] as const).map(([field,label])=>
-          <label key={field}><input type="checkbox" checked={health[field]} disabled={field==="chatRecovery" && !health.recovery}
+        {([["recovery","Show recovery in Week and Month"],["trackWorkouts","Track workouts in todos with Fitness"]] as const).map(([field,label])=>
+          <label key={field}><input type="checkbox" checked={health[field]}
             onChange={e=>healthAction.mutate({...health,[field]:e.target.checked})}/>{label}</label>)}
       </fieldset>}
       {status?.account && kind==='google-health' && health.trackWorkouts && <BackfillWorkouts/>}
       {healthAction.error && <p role="alert">{healthAction.error.message}</p>}
-      {suggestions.error && <p role="alert">{suggestions.error.message}</p>}
       {status && kind === "google-calendar" && (
         <fieldset disabled={mutation.isPending}>
           <legend>Sync directions</legend>

@@ -19,10 +19,12 @@ export function plannerConnection(
   planners: Env["USER_PLANNER"],
   identity: string,
   conversation?: string,
+  tools?: string[],
 ) {
   return defineMcpConnection({
     name: "planner",
     url: "https://planner.internal/mcp",
+    ...(tools && { tools }),
     fetch: (input, init) => {
       const request = new Request(input, init);
       if (conversation) {

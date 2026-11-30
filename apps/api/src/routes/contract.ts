@@ -16,6 +16,8 @@ import { taskOperations } from "./tasks.ts";
 import { summaryOperations } from "./task-summaries.ts";
 import { reviewOperations } from "./review.ts";
 import { reportOperations } from "./plugin-reports.ts";
+import { fitnessOperations } from "./fitness-catalog.ts";
+import { memoryOperations } from "./agent-memory.ts";
 
 export const publicOperations = {
   deviceReceipt: deviceReceiptOperation,
@@ -39,10 +41,12 @@ export const publicOperations = {
 
 export const plannerOperations = {
   ...workspaceOperations,
+  ...memoryOperations,
   ...sharedDayOperations,
   ...inboxOperations,
   ...reminderOperations,
   ...reportOperations,
+  ...fitnessOperations,
   ...carryoverOperations,
   ...goalOperations,
   ...reviewOperations,

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vite-plus/test";
+import { AgentConnections } from "./agent-connections.tsx";
 import { Connections } from "./connections.tsx";
 
 it("shows Fitbit workouts only on the connected Google Health card", () => {
@@ -34,4 +35,47 @@ it("shows Fitbit workouts only on the connected Google Health card", () => {
   expect(health).not.toContain("gmail-suggestions");
   client.setQueryData(key, { ...status, account: null });
   expect(render()).not.toContain("4.2 km");
+});
+
+it("shows Gmail search and agent permissions only in Agents settings", () => {
+  const client = new QueryClient();
+  client.setQueryData(["planner", "agent-connections", "gmail"], {
+    configured: true,
+    account: "search@example.test",
+    reconnectRequired: false,
+    error: null,
+  });
+  client.setQueryData(["planner", "connections", "gmail"], {
+    configured: true,
+    account: "intake@example.test",
+    directions: { importEvents: false, exportEvents: false },
+    mailSuggestions: true,
+    lastSync: null,
+    error: null,
+  });
+  client.setQueryData(["planner", "connections", "google-health"], {
+    configured: true,
+    account: "tracker@example.test",
+    health: { recovery: true, chatRecovery: true, trackWorkouts: false },
+    directions: { importEvents: false, exportEvents: false },
+    lastSync: null,
+    error: null,
+  });
+  const view = (content: React.ReactNode) =>
+    renderToStaticMarkup(<QueryClientProvider client={client}>{content}</QueryClientProvider>);
+  const platform = view(<Connections />);
+  expect(platform).toContain("intake@example.test");
+  expect(platform).not.toContain("search@example.test");
+  expect(platform).not.toContain("Let Copilot read synced");
+  const agents = view(<AgentConnections />);
+  const dataAccessStart = agents.indexOf('<section aria-labelledby="agent-data-access">');
+  expect(dataAccessStart).toBeGreaterThan(0);
+  const connections = agents.slice(0, dataAccessStart);
+  const dataAccess = agents.slice(dataAccessStart);
+  expect(connections).toContain("search@example.test");
+  expect(connections).toContain("Disconnect Gmail search");
+  expect(connections).not.toContain("Fitbit recovery");
+  expect(dataAccess).toContain("Gmail triage");
+  expect(dataAccess).toContain("Let Copilot read synced sleep, resting heart rate, and HRV");
+  expect(agents).not.toContain("intake@example.test");
 });

@@ -248,11 +248,11 @@ export class TaskPlugins {
 		return this.installations().find((installation) => installation.id === id)!;
 	}
 
-	enabledTypes() {
+	enabledTypes(kind?: Task["kind"]) {
 		const installations = this.db.installations();
 		return Array.from(this.types.values()).flatMap(({ pluginId, definition }) => {
 			const epoch = installations.get(pluginId);
-			return epoch ? [{ definition, epoch }] : [];
+			return epoch && (!kind || (definition.appliesTo ?? "task") === kind) ? [{ definition, epoch }] : [];
 		});
 	}
 
@@ -281,6 +281,19 @@ export class TaskPlugins {
 			...(this.db.extracting([id]).has(id) && { extracting: true }),
 			lastClassification: this.db.lastResult(id, task.title, enabled),
 		};
+	}
+
+	changeKind(previous: Task, kind: Task["kind"]) {
+		for (const subtype of this.db.subtypes(previous.id, previous.title)) {
+			if (!subtype.data || this.captureKind(subtype.typeId) === kind) continue;
+			if (subtype.source === "manual")
+				throw new PlannerError(409, "Remove the attached subtype before changing the item kind.");
+			this.removeAutomatic(previous, subtype.typeId);
+		}
+	}
+
+	captureKind(typeId?: string) {
+		return typeId ? this.types.get(typeId)?.definition.appliesTo ?? "task" : undefined;
 	}
 
 	captureTiming(typeId?: string) {
@@ -333,6 +346,8 @@ export class TaskPlugins {
 			if (stored && stored.version !== definition.schemaVersion)
 				throw new PlannerError(409, "This subtype needs a compatible version before editing.");
 			const task = this.getTask(id);
+			if (data !== null && (definition.appliesTo ?? "task") !== task.kind)
+				throw new PlannerError(409, "This subtype belongs to a different kind of planner item.");
 			const previous = this.db.subtypes(id, task.title).find((s) => s.typeId === definition.id);
 			this.db.putSubtype(id, subtype, classifiedTitle);
 			this.workflows.changed(definition.id, task, subtype, task, previous);

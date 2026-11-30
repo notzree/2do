@@ -6,6 +6,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { ApprovalPolicy } from "@2do/api/agent-inbox";
 import { api, queryClient, getVerifiedScope } from "./query.ts";
 import { usePlan } from "./use-plan.ts";
+import { AgentConnections } from "./agent-connections.tsx";
+import { AgentMemorySettings } from "./agent-memory-settings.tsx";
 import type {
   ReminderRule,
   ReminderInput as RuleInput,
@@ -697,6 +699,8 @@ export function AgentSettings() {
   });
   return (
     <div className="agent-settings">
+      <AgentConnections />
+      <AgentMemorySettings />
       <section className="setting-row">
         <div>
           <h2>Default chat model</h2>

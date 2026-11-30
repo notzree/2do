@@ -14,7 +14,7 @@ import { InspectorPrompt, SkippedHints } from "./task-hints.tsx";
 import { ProposeTime } from "./review-inbox.tsx";
 import { TaskGoalLinks } from "./planner-goals.tsx";
 import { TaskSubtypes } from "./task-subtypes.tsx";
-import { taskForm, prepareTaskEdit, type TaskForm } from "./task-edits.ts";
+import { shiftDate, taskForm, prepareTaskEdit, type TaskForm } from "./task-edits.ts";
 import { InspectorSection } from "./inspector-section.tsx";
 import "./task-inspector.css";
 
@@ -37,7 +37,10 @@ function TaskEditor({
   const form = draft?.form ?? taskForm(task, day);
   const { title, type, date, start, end, taskKind, parent, duration } = form;
   function edit<K extends keyof TaskForm>(key: K, value: TaskForm[K]) {
-    setDraft({ base: draft?.base ?? task, form: { ...form, [key]: value } });
+    const next = { ...form, [key]: value };
+    if (key === "date" && form.lastDay && form.date && value)
+      next.lastDay = shiftDate(String(value), (Date.parse(form.lastDay) - Date.parse(form.date)) / 86400000);
+    setDraft({ base: draft?.base ?? task, form: next });
     setSaved(false);
     setConflict(false);
   }
@@ -79,7 +82,7 @@ function TaskEditor({
             </select>
           </label>
           <label>
-            Duration (minutes)
+            Estimated effort (minutes)
             <input
               type="number"
               min="1"
@@ -89,10 +92,17 @@ function TaskEditor({
             />
           </label>
         </div>
-        <PlannerDatePicker label="Due date" value={form.dueDay} placeholderDay={day} disabled={busy} onChange={value => edit("dueDay", value)} />
+        {taskKind === "task" && <label>Deadline event
+          <select value={form.deadlineEventId} onChange={e => edit("deadlineEventId", e.target.value)}>
+            <option value="">Own due date</option>
+            {plan.tasks.filter(t => t.kind === "event" && (t.due || t.id === form.deadlineEventId)).map(t =>
+              <option key={t.id} value={t.id}>{t.title}</option>)}
+          </select>
+        </label>}
+        {!form.deadlineEventId && <><PlannerDatePicker label="Due by" value={form.dueDay} placeholderDay={day} disabled={busy} onChange={value => edit("dueDay", value)} />
         <label>Due time (optional)
           <input type="time" disabled={!form.dueDay} value={form.dueTime} onChange={e=>edit("dueTime",e.target.value)}/>
-        </label>
+        </label></>}
         <label>
           Schedule
           <select value={type} onChange={(e) => edit("type", e.target.value as typeof type)}>
@@ -103,7 +113,10 @@ function TaskEditor({
           </select>
         </label>
         {type === "day" && (
-          <PlannerDatePicker label="Day" required disabled={busy} value={date} onChange={value => edit("date", value)} />
+          <div className="field-pair">
+            <PlannerDatePicker label="First day" required disabled={busy} value={date} onChange={value => edit("date", value)} />
+            <PlannerDatePicker label="Last day (optional)" min={date} disabled={busy} value={form.lastDay} onChange={value => edit("lastDay", value)} />
+          </div>
         )}
         {(type === "fixed" || type === "window") && (
           <div className="field-pair">
@@ -239,7 +252,7 @@ export function TaskInspector({
     >
       <header className="inspector-head">
         <PanelRight size={16} aria-hidden="true" />
-        <strong>Task inspector</strong>
+        <strong>{task.kind === "event" ? "Event" : "Task"} inspector</strong>
         <button
           type="button"
           className="plain"
@@ -258,7 +271,7 @@ export function TaskInspector({
         <dl className="inspector-metadata">
           <div>
             <dt>Status</dt>
-            <dd>{task.completed ? "Done" : "Open"}</dd>
+            <dd>{task.kind === "event" ? "Event" : task.completed ? "Done" : "Open"}</dd>
           </div>
           {task.schedule && (
             <div>
@@ -292,8 +305,9 @@ export function TaskInspector({
           <InspectorSection title="Original input" icon={FileText}>
             <OriginalInput id={task.id} />
           </InspectorSection>
-          <TaskGoalLinks taskId={task.id}/>
-          <InspectorSection title="Edit task" icon={PencilLine}>
+          {task.kind === "task" && <TaskGoalLinks taskId={task.id}/>}
+          {task.deadlineEventId && <button onClick={() => select(task.deadlineEventId!)}>Deadline · {taskTitles.get(task.deadlineEventId)}</button>}
+          <InspectorSection title={task.kind === "event" ? "Edit event" : "Edit task"} icon={PencilLine}>
             <TaskEditor task={task} plan={plan} day={day} mutate={mutate} busy={busy} />
           </InspectorSection>
           {task.schedule?.type === "fixed" && <ProposeTime task={task} />}
@@ -389,7 +403,7 @@ export function TaskInspector({
           </InspectorSection>
           <SkippedHints taskId={task.id} prompts={prompts} />
           <div className="inspector-actions">
-            <button
+            {task.kind === "task" && <button
               type="button"
               disabled={busy}
               onClick={() =>
@@ -401,7 +415,7 @@ export function TaskInspector({
             >
               <Check size={13} aria-hidden="true" />
               {task.completed ? "Reopen" : "Complete"}
-            </button>
+            </button>}
             <button
               className="danger"
               disabled={busy}

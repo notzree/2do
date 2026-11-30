@@ -13,7 +13,7 @@ import { maxRawInputLength, type NewTask } from "@2do/api/notebook";
 import { dayKey } from "./calendar.ts";
 
 type Range = { from: number; to: number };
-type Draft = Range & { name: string; typeId?: string; alias?:string };
+type Draft = Range & { name: string; supportsGoalId?: string; typeId?: string; alias?:string };
 type SlashState = { draft?: Draft; dismissed?: number; index: number };
 export const slashKey = new PluginKey<SlashState>("inlineSlash");
 type Input = (Range & { kind: "prefix"; query: string }) | (Draft & { kind: "body"; body: string });
@@ -150,10 +150,10 @@ export function slashOptions(
 export function slashHint(input: Input): string | undefined {
 	if (input.kind !== "body") return;
 	if (input.name === "goal") return !input.body.trim() ? "Type a goal" : input.body.trim().length > 240 ? "Use up to 240 characters." : undefined;
-	if (input.name === "task" || input.typeId) {
+	if (input.name === "task" || input.name === "event" || input.typeId) {
 		if (input.body.length > maxRawInputLength)
 			return `Task captures can have up to ${maxRawInputLength} characters.`;
-		return input.body.trim() ? undefined : "Type a task";
+		return input.body.trim() ? undefined : input.name === "event" ? "Type an event" : "Type a task";
 	}
 	if (input.name === "side" || input.name === "agent") {
 		const message = input.body.trim();
@@ -233,7 +233,7 @@ export function chooseSlash(view: EditorView, actions: SlashActions, index: numb
 		if (slashHint(input)) return true;
 		const goal={id:crypto.randomUUID(),title:input.body.trim()};
 		view.dispatch(insertReference(state,input,"goalRef",goal.id).setMeta("newGoal",goal));
-	} else if (input.name === "task" || input.typeId) {
+	} else if (input.name === "task" || input.name === "event" || input.typeId) {
 		if (slashHint(input)) return true;
 		const text = input.body.trim();
 		const task: NewTask = {
@@ -246,6 +246,8 @@ export function chooseSlash(view: EditorView, actions: SlashActions, index: numb
 							.replace(/\p{Surrogate}$/u, "")
 							.trimEnd() + "…",
 			rawInput: input.body,
+			...(input.name === "event" && {kind: "event"}),
+			...(input.supportsGoalId && {supportsGoalId: input.supportsGoalId}),
 			...(input.typeId && { typeId: input.typeId }),
 			...(input.alias && {alias:input.alias}),
 			captureDate: dayKey(new Date()),

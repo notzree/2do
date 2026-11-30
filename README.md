@@ -82,7 +82,7 @@ Set the reporting time zone and create a target in **Settings → Goals**. Open 
 
 ### Goals and task plugins
 
-Capture `/goal Feel ready for interviews` in the notebook or choose **Goals → New goal**. Add a target date or next check-in when useful. A goal can link to several tasks and a task can support several goals. **Contributes** records work toward the goal. **Completes goal** makes the goal satisfied while that task is complete. You can also mark a goal achieved manually. Opening a notebook goal or the Goals panel shows links and dated check-in notes.
+Capture `/goal Feel ready for interviews` in the notebook or choose **Goals → New goal**. Add a target date or next check-in when useful. A goal can link to several tasks and a task can support several goals. **Contributes** records work toward the goal. **Completes goal** makes the goal satisfied while that task is complete. You can also mark a goal achieved manually. Choose **Measured target** to track a threshold, unit, and number of qualifying results. From the goal, add supporting tasks and record results against them. Recording another score against the same task corrects its result. During notebook task capture, **Supports goal** links the new task on save. Copilot can help turn an aspiration into a measurable goal.
 
 Enable the plugins you want under **Settings → Plugins**.
 
@@ -90,10 +90,10 @@ Enable the plugins you want under **Settings → Plugins**.
 | --- | --- | --- |
 | Fitness | `/activity`, `/workout`, `/cardio`, `/sport` | Record actual activity, minutes and optional distance. Track sessions per Monday–Sunday week or a distance and time reached on one run. |
 | Budgeting | `/expense` | Confirm the amount, currency and payment date. Set a monthly spending-limit goal in CAD, USD, EUR, GBP or JPY. Corrections replace the original payment. |
-| Productivity | `/work`, `/deadline` | Record focus minutes and weekly sessions. Deliverables use the task completion checkbox and a separate optional due date or instant. |
+| Productivity | `/work`, `/deadline` | Record focus minutes and weekly sessions. Deadlines are cutoff events. Deliverable tasks can share one deadline. |
 | Nutrition | `/meal` | Confirm meal intake and track existing daily metric targets. |
 
-For example, `Draft proposal Thursday 2–3pm, due Friday 5pm` can have a scheduled work block and a distinct due marker. `/deadline Submit Lab 3 Friday` creates a date-only deadline. Use the task inspector to edit the due date or optional local time. Confirmed session and payment logs support corrections and removal, independently of planned duration or price.
+Capture `/event ABC final Friday 9am–noon` for a calendar commitment. For example, `Draft proposal Thursday 2–3pm, due Friday 5pm` can have a scheduled work block and a distinct due marker. `/deadline Submit Lab 3 Friday` creates a date-only deadline. Choose **Edit event → Due by** to move the cutoff. In **Edit task**, choose its deadline event or enter an independent due date. Estimated effort and the first and last scheduled days can be set independently. Confirmed session and payment logs support corrections and removal, independently of planned duration or price.
 
 Core goals are available at `/api/planner-goals`. The existing `/api/goals` daily metric API retains its target history and maps each target to the same core goal ID. Use `npm run eval:plugins -w @2do/api` to run the labeled synthetic Clef evaluation with the Cloudflare CLI.
 
@@ -130,7 +130,7 @@ Run `npm run mcp:build` from the repo root to generate and compile the stdio ser
 
 The loopback API accepts requests without an Access cookie when `LOCAL_PLANNER=enabled`. The client setting above lets the generated server make those requests. Call `listTasks` to read the same plan as the local UI.
 
-Planner reads, reviewed planner changes, reminders, inbox interactions and selected Google operations are enabled. To add a JSON planner operation to the agent, set `"x-mcp": true` on its Hono route definition in [routes](./apps/api/src/routes) and register the effects of a mutation in the agent approval policy. Run `npm run openapi` to refresh the API document, browser types, and Worker tool catalog. CI checks all three for drift. The agent uses Flue’s MCP discovery inside the Worker and calls the planner selected by the authenticated conversation. It uses `searchTasks` for bounded lookups and receives the local date and IANA time zone with each message sent by the web client. Flue tracing excludes content, and Copilot requests disable AI Gateway log collection and caching. Account-level Logpush exports have separate controls.
+Planner reads, reviewed changes, reminders, inbox interactions and selected Google operations can opt into MCP. Set `"x-mcp": true` on the Hono route and register the effects of mutations in the agent approval policy. Run `npm run openapi` to refresh the API document, browser types, and Worker tool catalog. CI checks all three for drift. Interactive Copilot mounts a smaller [default planner catalog](apps/api/src/mcp/copilot-catalog.ts). Add a generated tool to that list when it belongs in the default chat workflow. The private `readDayPlanningContext` tool returns a page of local-day commitments, open work, and unfinished prerequisites. Flue uses the authenticated conversation to select the planner. Flue tracing excludes content, and Copilot requests disable AI Gateway log collection and caching. Account-level Logpush exports have separate controls.
 
 For external stdio clients, run `npm run mcp:build` and restart the client connection. This regenerates both catalogs and replaces the build in `.generated/mcp`.
 
@@ -138,13 +138,15 @@ For external stdio clients, run `npm run mcp:build` and restart the client conne
 
 Ordinary todos captured in chat go on the local day of the request. Ask for a different day or the backlog to override the default. When scheduling a timed event, Copilot asks for a missing start time.
 
-Open **Agents** for Main chat, Needs attention, All activity, side chats and archived objectives. Every fresh chat can search active workspace proposals and link an existing decision by ID. Open a queue row to review its saved diff or answer its question. The record survives its originating chat. Use **Continue in side chat** to branch from a Main exchange, **@** to reference other conversations for a turn, and **Report back to Main** in conversation settings to publish a milestone. Use **Settings → Agent** for approval rules, reminder schedules and device notifications.
+Open **Agents** for Main chat, Needs attention, All activity, side chats and archived objectives. Every fresh chat can search active workspace proposals and link an existing decision by ID. Open a queue row to review its saved diff or answer its question. The record survives its originating chat. Use **Continue in side chat** to branch from a Main exchange, **@** to reference other conversations for a turn, and **Report back to Main** in conversation settings to publish a milestone. Use **Settings → Agents** for approval rules, reminder schedules and device notifications.
+
+Tell Copilot “Remember that I prefer deep work before noon” to save a preference for Main and side chats. Use **Settings → Agents → Memory** to inspect, edit, or forget saved preferences. Enable automatic memory there to save clear standing preferences from new chat messages. Conversation history is managed separately.
 
 The planner alarm handles time-based reminders even with no open browser. Web Push requires `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY` and `WEB_PUSH_SUBJECT` on the API Worker, plus a browser subscription. The application can still deliver in-app notices with push disabled. Calendar and Gmail setup is documented in the [connector guide](docs/google-connectors.md). The [implementation plan](docs/agent-overhaul.md) records file ownership, integration order and release scenarios.
 
 ### Copilot evaluations
 
-Run `npm run eval:copilot -w @2do/api` with Wrangler authenticated to a Workers AI account. The command starts the built Worker with temporary SQLite and R2 storage and uses live model calls for three cases: planning ideas without writes, clarification for duplicate titles, and a rename that gets a real 409 because another editor changed the schedule between the agent’s read and write. The tests check tool calls, a fresh read before the retry, and stored planner state. Append `-- --case conflict` to run only the concurrent edit. Use `npm run eval:copilot -w @2do/api -- --smoke` to check the built Worker, planner fixtures and conversation routing locally.
+Run `npm run eval:copilot -w @2do/api` with Wrangler authenticated to a Workers AI account. The command uses synthetic data and temporary SQLite and R2 storage. It checks tool calls and persisted results. Use `-- --case memory` for cross-chat memory or `-- --case planning --catalog core` and `-- --case planning --catalog full` to compare tool selection and reported token usage. Use `-- --smoke` to check the built Worker and its fixtures locally.
 
 ### Code layout
 

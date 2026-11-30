@@ -76,9 +76,7 @@ export class WorkoutTracking {
         return [];
       const activity =
         r.logDay === day && r.logActivity ? r.logActivity : JSON.parse(r.data ?? "{}")?.activity;
-      return description.matches(
-        typeof activity === "string" ? activity + " " + task.title : task.title,
-      )
+      return description.matches(task.title, typeof activity === "string" ? activity : undefined)
         ? [{ task, manual: !!r.manual }]
         : [];
     });
@@ -190,13 +188,14 @@ export class WorkoutTracking {
         options[label] = { id: task.id, revision: task.revision, source };
       }
     }
+    const activity = sub.describe(row).title;
     const snapshot = JSON.stringify({
       epoch,
       options,
       day,
       minutes: row.minutes,
       km: row.km,
-      activity: row.activity,
+      activity,
     });
     if (link?.choices === snapshot) return false;
     if (link?.question)
@@ -213,7 +212,7 @@ export class WorkoutTracking {
     );
     this.inbox().publish("question", {
       id: question,
-      title: "Match recorded " + row.activity,
+      title: "Match recorded " + activity,
       body:
         day +
         " · " +

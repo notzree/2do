@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { plannerGoalsQuery } from "./planner-goal-query.ts";
 import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom";
 import { useLayoutEffect, useRef } from "react";
 import type { Editor } from "@tiptap/react";
@@ -25,7 +27,7 @@ import {
 } from "./slash-editor.ts";
 
 const commandIcons = {
-	carryover: CalendarDays, task: SquareCheck, goal:Target,
+	carryover: CalendarDays, event: CalendarDays, task: SquareCheck, goal:Target,
 	note: NotebookPen,
 	text: NotebookPen,
 	heading: Heading,
@@ -62,7 +64,11 @@ export function SlashSuggestions({
 			(input.name === "graph" || input.name === "link task")
 				? "No matching tasks"
 				: undefined));
-	const visible = !!input && (!!options.length || !!hint);
+	const canLink = input?.kind === "body" && (input.name === "task" ||
+		!!input.typeId && actions.commands.some(c => c.kind === "typed" && c.typeId === input.typeId && c.appliesTo !== "event"));
+	const goals = useQuery({...plannerGoalsQuery, enabled: canLink});
+	const showGoals = canLink && !!goals.data?.length;
+	const visible = !!input && (!!options.length || !!hint || showGoals);
 	const anchor = input?.kind === "prefix" ? input.from : editor.state.selection.from;
 	useLayoutEffect(() => {
 		const el = menu.current;
@@ -142,6 +148,18 @@ export function SlashSuggestions({
 					</div>
 				</>
 			)}
+			{showGoals && input.kind === "body" && <label>Supports goal
+				<select aria-label="Supports goal" value={input.supportsGoalId ?? ""} onChange={e => {
+					const {from, to, name, alias, typeId} = input;
+					editor.view.dispatch(editor.state.tr.setMeta(slashKey, {
+						draft: {from, to, name, alias, typeId, supportsGoalId: e.target.value || undefined}, index: 0,
+					}));
+					editor.view.focus();
+				}}>
+					<option value="">Choose a goal…</option>
+					{goals.data?.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}
+				</select>
+			</label>}
 			{hint && <small role="status">{hint}</small>}
 		</div>
 	);

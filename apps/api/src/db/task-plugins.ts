@@ -5,6 +5,7 @@ import type { PlannerStore } from "./planner.ts";
 import { connectedWorkouts, workoutLinks } from "./report-schema.ts";
 import { WorkflowDatabase } from "./plugin-workflows.ts";
 import { SqlitePluginReportDatabase } from "./plugin-reports.ts";
+import type { FitnessCatalog } from "../core/fitness-catalog.ts";
 import {
 	classificationResults,
 	extractionJobs,
@@ -55,15 +56,19 @@ export class SqliteTaskPluginDatabase {
       taskId: link.taskId, activity: w.activity, start: w.start, minutes: w.minutes,
       elapsedMinutes: w.elapsedMinutes, km: w.km, state: link.state, metricSource: link.metricSource,
     }).from(link).innerJoin(w, eq(w.id, link.workoutId)).where(inArray(link.taskId, ids)).all();
-    return new Map(rows.map(({ taskId, state, metricSource, ...workout }) => [taskId, {
+    return new Map(rows.map(({ taskId, state, metricSource, ...workout }) => {
+      const mapped = this.fitnessCatalog?.resolve("google-health", workout.activity);
+      return [taskId, {
       ...workout,
+      ...(mapped && { exercise: { id: mapped.id, label: mapped.label, kind: mapped.kind } }),
       origin: state === "created" ? "created" as const : "matched" as const,
       metricSource: metricSource === "manual" ? "manual" as const : "wearable" as const,
-    }]));
+      }];
+    }));
   }
 	readonly workflows: WorkflowDatabase;
 	readonly reports: SqlitePluginReportDatabase;
-	constructor(private readonly db: PlannerStore) {
+	constructor(private readonly db: PlannerStore, private readonly fitnessCatalog?: FitnessCatalog) {
 		this.workflows = new WorkflowDatabase(db);
 		this.reports = new SqlitePluginReportDatabase(db);
 	}

@@ -1756,6 +1756,17 @@
                   "minLength": 1,
                   "maxLength": 240
                 },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "task",
+                    "event"
+                  ]
+                },
+                "supportsGoalId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
                 "rawInput": {
                   "type": "string",
                   "maxLength": 4000,
@@ -1987,6 +1998,14 @@
                     }
                   ]
                 },
+                "deadlineEventId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "Link a task to a deadline event. Its due date follows the event."
+                },
                 "parentId": {
                   "type": [
                     "string",
@@ -2003,8 +2022,7 @@
                   "type": "string",
                   "enum": [
                     "task",
-                    "event",
-                    "milestone"
+                    "event"
                   ]
                 },
                 "completed": {
@@ -2274,6 +2292,14 @@
                     }
                   ]
                 },
+                "deadlineEventId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "Link a task to a deadline event. Its due date follows the event."
+                },
                 "parentId": {
                   "type": [
                     "string",
@@ -2290,8 +2316,7 @@
                   "type": "string",
                   "enum": [
                     "task",
-                    "event",
-                    "milestone"
+                    "event"
                   ]
                 },
                 "completed": {
@@ -2519,6 +2544,14 @@
               }
             ]
           },
+          "deadlineEventId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Link a task to a deadline event. Its due date follows the event."
+          },
           "parentId": {
             "type": [
               "string",
@@ -2535,8 +2568,7 @@
             "type": "string",
             "enum": [
               "task",
-              "event",
-              "milestone"
+              "event"
             ]
           },
           "completed": {
@@ -2700,6 +2732,14 @@
               }
             ]
           },
+          "deadlineEventId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Link a task to a deadline event. Its due date follows the event."
+          },
           "parentId": {
             "type": [
               "string",
@@ -2717,8 +2757,7 @@
             "type": "string",
             "enum": [
               "task",
-              "event",
-              "milestone"
+              "event"
             ],
             "default": "task"
           },
@@ -2815,6 +2854,11 @@
             ],
             "exclusiveMinimum": 0,
             "maximum": 525600
+          },
+          "supportsGoalId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Create a contribution link to this goal in the same transaction."
           },
           "id": {
             "type": "string",
@@ -2923,6 +2967,14 @@
               }
             ]
           },
+          "deadlineEventId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Link a task to a deadline event. Its due date follows the event."
+          },
           "parentId": {
             "type": [
               "string",
@@ -2939,8 +2991,7 @@
             "type": "string",
             "enum": [
               "task",
-              "event",
-              "milestone"
+              "event"
             ]
           },
           "completed": {
@@ -3056,6 +3107,33 @@
             "properties": {
               "activity": {
                 "type": "string"
+              },
+              "exercise": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "strength",
+                      "cardio",
+                      "sport",
+                      "mobility",
+                      "mixed",
+                      "other"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "label",
+                  "kind"
+                ]
               },
               "start": {
                 "type": "string"
@@ -3183,6 +3261,14 @@
                   }
                 ]
               },
+              "deadlineEventId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid",
+                "description": "Link a task to a deadline event. Its due date follows the event."
+              },
               "parentId": {
                 "type": [
                   "string",
@@ -3199,8 +3285,7 @@
                 "type": "string",
                 "enum": [
                   "task",
-                  "event",
-                  "milestone"
+                  "event"
                 ]
               },
               "completed": {
@@ -4034,6 +4119,13 @@
                       "pattern": "^[a-z][a-z0-9-]{0,63}$"
                     }
                   },
+                  "appliesTo": {
+                    "type": "string",
+                    "enum": [
+                      "event",
+                      "task"
+                    ]
+                  },
                   "captureTiming": {
                     "type": "string",
                     "enum": [
@@ -4774,6 +4866,13 @@
                     "type": "string",
                     "pattern": "^[a-z][a-z0-9-]{0,63}$"
                   }
+                },
+                "appliesTo": {
+                  "type": "string",
+                  "enum": [
+                    "event",
+                    "task"
+                  ]
                 },
                 "captureTiming": {
                   "type": "string",
@@ -7783,6 +7882,502 @@
           },
           "415": {
             "description": "Unsupported media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agents/memory": {
+      "get": {
+        "operationId": "listAgentMemory",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "automatic": {
+                      "type": "boolean"
+                    },
+                    "preferences": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "topic": {
+                            "type": "string",
+                            "enum": [
+                              "schedule",
+                              "work",
+                              "communication",
+                              "general"
+                            ]
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 240
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "source": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "chat": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "me"
+                                    ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  }
+                                ]
+                              },
+                              "submission": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "mode": {
+                                "type": "string",
+                                "enum": [
+                                  "explicit",
+                                  "automatic"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "chat",
+                              "submission",
+                              "mode"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "topic",
+                          "text",
+                          "id",
+                          "updatedAt",
+                          "source"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "automatic",
+                    "preferences"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cloudflare Access authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agents/memory/settings": {
+      "put": {
+        "operationId": "setAgentMemory",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "automatic": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "automatic"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "automatic": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "automatic"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cloudflare Access authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agents/memory/{id}": {
+      "patch": {
+        "operationId": "editAgentPreference",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "topic": {
+                    "type": "string",
+                    "enum": [
+                      "schedule",
+                      "work",
+                      "communication",
+                      "general"
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  }
+                },
+                "required": [
+                  "topic",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "topic": {
+                      "type": "string",
+                      "enum": [
+                        "schedule",
+                        "work",
+                        "communication",
+                        "general"
+                      ]
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 240
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "source": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "chat": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "me"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          ]
+                        },
+                        "submission": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "explicit",
+                            "automatic"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "chat",
+                        "submission",
+                        "mode"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "topic",
+                    "text",
+                    "id",
+                    "updatedAt",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cloudflare Access authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision, graph or ID conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "forgetAgentPreference",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Preference removed"
+          },
+          "401": {
+            "description": "Cloudflare Access authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
             "content": {
               "application/json": {
                 "schema": {
@@ -13056,6 +13651,523 @@
         }
       }
     },
+    "/api/fitness/catalog": {
+      "get": {
+        "operationId": "readFitnessCatalog",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "activities": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "strength",
+                              "cardio",
+                              "sport",
+                              "mobility",
+                              "mixed",
+                              "other"
+                            ]
+                          },
+                          "family": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "custom": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "kind",
+                          "id",
+                          "custom"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "types": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "provider": {
+                            "type": "string",
+                            "enum": [
+                              "google-health",
+                              "apple-health"
+                            ]
+                          },
+                          "sourceType": {
+                            "type": "string"
+                          },
+                          "activityId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "overridden": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "provider",
+                          "sourceType",
+                          "activityId",
+                          "overridden"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "activities",
+                    "types"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cloudflare Access authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision, graph or ID conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fitness/catalog/activities": {
+      "post": {
+        "operationId": "createFitnessActivity",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "strength",
+                      "cardio",
+                      "sport",
+                      "mobility",
+                      "mixed",
+                      "other"
+                    ]
+                  },
+                  "family": {
+                    "type": "string",
+                    "enum": [
+                      "run"
+                    ]
+                  }
+                },
+                "required": [
+                  "label",
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "strength",
+                        "cardio",
+                        "sport",
+                        "mobility",
+                        "mixed",
+                        "other"
+                      ]
+                    },
+                    "family": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "custom": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "kind",
+                    "id",
+                    "custom"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cloudflare Access authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision, graph or ID conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fitness/catalog/mapping": {
+      "put": {
+        "operationId": "changeFitnessMapping",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "google-health",
+                      "apple-health"
+                    ]
+                  },
+                  "sourceType": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[a-z0-9_ -]+$/i"
+                  },
+                  "activityId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "provider",
+                  "sourceType",
+                  "activityId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "activities": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "strength",
+                              "cardio",
+                              "sport",
+                              "mobility",
+                              "mixed",
+                              "other"
+                            ]
+                          },
+                          "family": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "custom": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "kind",
+                          "id",
+                          "custom"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "types": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "provider": {
+                            "type": "string",
+                            "enum": [
+                              "google-health",
+                              "apple-health"
+                            ]
+                          },
+                          "sourceType": {
+                            "type": "string"
+                          },
+                          "activityId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "overridden": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "provider",
+                          "sourceType",
+                          "activityId",
+                          "overridden"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "activities",
+                    "types"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cloudflare Access authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision, graph or ID conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/days/{date}/carryover": {
       "post": {
         "operationId": "carryOverTasks",
@@ -13339,7 +14451,7 @@
       "get": {
         "operationId": "listPlannerGoals",
         "x-mcp": true,
-        "summary": "Read planner goals, linked tasks, check-ins and plugin progress",
+        "summary": "Read planner goals, linked tasks, measured results and check-ins",
         "responses": {
           "200": {
             "description": "Success",
@@ -13368,6 +14480,43 @@
                           "null"
                         ],
                         "format": "date"
+                      },
+                      "measurement": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "unit": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60
+                          },
+                          "comparison": {
+                            "type": "string",
+                            "enum": [
+                              "atLeast",
+                              "atMost"
+                            ],
+                            "description": "Compare each observation with the target. atLeast means value >= target. atMost means value <= target, such as '25 minutes or less'. The samples field separately counts qualifying observations."
+                          },
+                          "target": {
+                            "type": "number"
+                          },
+                          "samples": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 10000,
+                            "description": "Number of distinct qualifying observations needed."
+                          }
+                        },
+                        "required": [
+                          "unit",
+                          "comparison",
+                          "target",
+                          "samples"
+                        ],
+                        "additionalProperties": false
                       },
                       "manualAchievement": {
                         "type": "boolean"
@@ -13438,6 +14587,13 @@
                           },
                           "satisfied": {
                             "type": "boolean"
+                          },
+                          "period": {
+                            "type": "string",
+                            "enum": [
+                              "day",
+                              "week"
+                            ]
                           }
                         },
                         "required": [
@@ -13476,6 +14632,40 @@
                             "title",
                             "completed",
                             "role"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "results": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "For a linked task use its ID to correct the same result on retry."
+                            },
+                            "day": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "value": {
+                              "type": "number"
+                            },
+                            "taskId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "uuid"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "day",
+                            "value",
+                            "taskId"
                           ],
                           "additionalProperties": false
                         }
@@ -13557,7 +14747,7 @@
       "post": {
         "operationId": "createPlannerGoal",
         "x-mcp": true,
-        "summary": "Create a personal goal with optional dates and plugin criteria",
+        "summary": "Create a personal goal with an optional measured target or plugin rule",
         "requestBody": {
           "required": true,
           "content": {
@@ -13619,6 +14809,44 @@
                       "data"
                     ],
                     "additionalProperties": false
+                  },
+                  "measurement": {
+                    "type": "object",
+                    "properties": {
+                      "unit": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "comparison": {
+                        "type": "string",
+                        "enum": [
+                          "atLeast",
+                          "atMost"
+                        ],
+                        "description": "Compare each observation with the target. atLeast means value >= target. atMost means value <= target, such as '25 minutes or less'. The samples field separately counts qualifying observations."
+                      },
+                      "target": {
+                        "type": "number"
+                      },
+                      "samples": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000,
+                        "description": "Number of distinct qualifying observations needed."
+                      }
+                    },
+                    "required": [
+                      "unit",
+                      "comparison",
+                      "target",
+                      "samples"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "supportsTaskId": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 },
                 "required": [
@@ -13656,6 +14884,43 @@
                         "null"
                       ],
                       "format": "date"
+                    },
+                    "measurement": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "unit": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "comparison": {
+                          "type": "string",
+                          "enum": [
+                            "atLeast",
+                            "atMost"
+                          ],
+                          "description": "Compare each observation with the target. atLeast means value >= target. atMost means value <= target, such as '25 minutes or less'. The samples field separately counts qualifying observations."
+                        },
+                        "target": {
+                          "type": "number"
+                        },
+                        "samples": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 10000,
+                          "description": "Number of distinct qualifying observations needed."
+                        }
+                      },
+                      "required": [
+                        "unit",
+                        "comparison",
+                        "target",
+                        "samples"
+                      ],
+                      "additionalProperties": false
                     },
                     "manualAchievement": {
                       "type": "boolean"
@@ -13726,6 +14991,13 @@
                         },
                         "satisfied": {
                           "type": "boolean"
+                        },
+                        "period": {
+                          "type": "string",
+                          "enum": [
+                            "day",
+                            "week"
+                          ]
                         }
                       },
                       "required": [
@@ -13764,6 +15036,40 @@
                           "title",
                           "completed",
                           "role"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "For a linked task use its ID to correct the same result on retry."
+                          },
+                          "day": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "value": {
+                            "type": "number"
+                          },
+                          "taskId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "day",
+                          "value",
+                          "taskId"
                         ],
                         "additionalProperties": false
                       }
@@ -13923,6 +15229,13 @@
                     },
                     "satisfied": {
                       "type": "boolean"
+                    },
+                    "period": {
+                      "type": "string",
+                      "enum": [
+                        "day",
+                        "week"
+                      ]
                     }
                   },
                   "required": [
@@ -13981,7 +15294,7 @@
       "patch": {
         "operationId": "editPlannerGoal",
         "x-mcp": true,
-        "summary": "Edit a goal, record a check-in, or change a task contribution or completion link",
+        "summary": "Edit a goal, record or correct a measured result, add a check-in, or link a task",
         "parameters": [
           {
             "schema": {
@@ -14068,6 +15381,43 @@
                               "data"
                             ],
                             "additionalProperties": false
+                          },
+                          "measurement": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "unit": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              },
+                              "comparison": {
+                                "type": "string",
+                                "enum": [
+                                  "atLeast",
+                                  "atMost"
+                                ],
+                                "description": "Compare each observation with the target. atLeast means value >= target. atMost means value <= target, such as '25 minutes or less'. The samples field separately counts qualifying observations."
+                              },
+                              "target": {
+                                "type": "number"
+                              },
+                              "samples": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 10000,
+                                "description": "Number of distinct qualifying observations needed."
+                              }
+                            },
+                            "required": [
+                              "unit",
+                              "comparison",
+                              "target",
+                              "samples"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -14075,6 +15425,73 @@
                           "title",
                           "targetDate",
                           "nextCheckIn"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string",
+                            "enum": [
+                              "record"
+                            ]
+                          },
+                          "entry": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "description": "For a linked task use its ID to correct the same result on retry."
+                              },
+                              "day": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "value": {
+                                "type": "number"
+                              },
+                              "taskId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "uuid"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "day",
+                              "value",
+                              "taskId"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "entry"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string",
+                            "enum": [
+                              "remove-result"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "id"
                         ],
                         "additionalProperties": false
                       },
@@ -14248,6 +15665,43 @@
                       ],
                       "format": "date"
                     },
+                    "measurement": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "unit": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "comparison": {
+                          "type": "string",
+                          "enum": [
+                            "atLeast",
+                            "atMost"
+                          ],
+                          "description": "Compare each observation with the target. atLeast means value >= target. atMost means value <= target, such as '25 minutes or less'. The samples field separately counts qualifying observations."
+                        },
+                        "target": {
+                          "type": "number"
+                        },
+                        "samples": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 10000,
+                          "description": "Number of distinct qualifying observations needed."
+                        }
+                      },
+                      "required": [
+                        "unit",
+                        "comparison",
+                        "target",
+                        "samples"
+                      ],
+                      "additionalProperties": false
+                    },
                     "manualAchievement": {
                       "type": "boolean"
                     },
@@ -14317,6 +15771,13 @@
                         },
                         "satisfied": {
                           "type": "boolean"
+                        },
+                        "period": {
+                          "type": "string",
+                          "enum": [
+                            "day",
+                            "week"
+                          ]
                         }
                       },
                       "required": [
@@ -14355,6 +15816,40 @@
                           "title",
                           "completed",
                           "role"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "For a linked task use its ID to correct the same result on retry."
+                          },
+                          "day": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "value": {
+                            "type": "number"
+                          },
+                          "taskId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "day",
+                          "value",
+                          "taskId"
                         ],
                         "additionalProperties": false
                       }
@@ -17977,7 +19472,7 @@
       "post": {
         "operationId": "guideGoogleConnection",
         "x-mcp": true,
-        "summary": "Help connect Gmail, Google Calendar or Google Health (Fitbit); collect missing choices and consent through the user's inbox.",
+        "summary": "Guide consent for platform connections or Gmail search in Main. Use gmail-agent for Gmail search.",
         "requestBody": {
           "required": true,
           "content": {
@@ -17990,7 +19485,8 @@
                     "enum": [
                       "gmail",
                       "google-calendar",
-                      "google-health"
+                      "google-health",
+                      "gmail-agent"
                     ]
                   }
                 },
@@ -18370,9 +19866,6 @@
                     "mailSuggestions": {
                       "type": "boolean"
                     },
-                    "gmailHistory": {
-                      "type": "boolean"
-                    },
                     "health": {
                       "type": "object",
                       "properties": {
@@ -18719,6 +20212,260 @@
         }
       }
     },
+    "/api/connections/gmail/agent": {
+      "get": {
+        "operationId": "readGmailAgentConnection",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "account": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reconnectRequired": {
+                      "type": "boolean"
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "configured",
+                    "account",
+                    "reconnectRequired",
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cloudflare Access authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "disconnectGmailAgent",
+        "responses": {
+          "204": {
+            "description": "Disconnected"
+          },
+          "401": {
+            "description": "Cloudflare Access authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/connections/gmail/agent/authorize": {
+      "post": {
+        "operationId": "authorizeGmailAgent",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cloudflare Access authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision, graph or ID conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or Gmail agent OAuth unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/connections/gmail/agent/callback": {
+      "get": {
+        "operationId": "completeGmailAgent",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "code",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "error",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Return to Agents settings"
+          },
+          "400": {
+            "description": "Invalid or declined consent"
+          },
+          "401": {
+            "description": "Cloudflare Access authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/connections/google-health/options": {
       "put": {
         "operationId": "setHealthOptions",
@@ -19028,6 +20775,9 @@
                     "type": "object",
                     "properties": {
                       "activity": {
+                        "type": "string"
+                      },
+                      "exerciseLabel": {
                         "type": "string"
                       },
                       "start": {

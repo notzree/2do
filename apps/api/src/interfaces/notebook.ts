@@ -62,6 +62,8 @@ export const newTask = z
 	.strictObject({
 		id: taskId,
 		title: z.string().trim().min(1).max(240),
+		kind: z.enum(["task", "event"]).optional(),
+		supportsGoalId: taskId.optional(),
 		rawInput: rawInput.optional(),
 		alias: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/).optional(),
 		typeId: subtypeId.optional().describe("Explicitly attach an enabled subtype with a capture command."),

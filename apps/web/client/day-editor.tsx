@@ -455,7 +455,7 @@ function WritingSurface({
 					) {
 						const task = opts.actions.plan.tasks.find((item) => item.id === node.attrs.id);
 						if (task) {
-							if (key === "x" && isCarryoverShadow(task, buffer.date)) return true;
+							if (key === "x" && (task.kind === "event" || isCarryoverShadow(task, buffer.date))) return true;
 							if (key === "x")
 								void opts.actions.mutate.updateTask(task.id, {
 									revision: task.revision,

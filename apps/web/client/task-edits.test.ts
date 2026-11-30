@@ -39,3 +39,15 @@ it("recognizes an already applied edit after the response was lost", () => {
 		status: "unchanged",
 	});
 });
+
+it("sets and clears the inclusive final day independently of effort and deadline", () => {
+  const item = {...base, schedule: {type: "day" as const, date: "2026-11-28"}};
+  expect(prepareTaskEdit(item, {...taskForm(item, day), lastDay: "2026-11-30"}, item)).toMatchObject({
+    patch: {schedule: {type: "day", date: "2026-11-28", endDateExclusive: "2026-12-01"}},
+  });
+  const span = {...item, schedule: {...item.schedule, endDateExclusive: "2026-12-01"}};
+  expect(taskForm(span, day).lastDay).toBe("2026-11-30");
+  expect(prepareTaskEdit(span, {...taskForm(span, day), lastDay: ""}, span)).toEqual({
+    status: "ready", patch: {schedule: item.schedule, revision: span.revision},
+  });
+});

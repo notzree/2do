@@ -19,7 +19,7 @@ it("negotiates, presents form and URL, and resumes on fresh SDK clients after ex
   expect(first.view).toMatchObject({
     mode: "form",
     provider: "2do Google Connections",
-    fields: [{ name: "service", options: ["gmail", "google-calendar", "google-health"] }],
+    fields: [{ name: "service", options: ["gmail", "google-calendar", "google-health", "gmail-agent"] }],
   });
   expect(() =>
     validateElicitationReply(first.view, { action: "accept", values: { service: "other" } }),

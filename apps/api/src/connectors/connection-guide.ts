@@ -1,6 +1,6 @@
 import { Server, createMcpHandler, inputRequired } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { connectorKind as service, connectorLabels, type ConnectorKind } from "../interfaces/connectors.ts";
+import { connectionGuideKind as service, connectorLabels, type ConnectionGuideKind } from "../interfaces/connectors.ts";
 import type { ElicitingProvider } from "../mcp/elicitation-client.ts";
 
 // This server only reads connection status. OAuth itself stays in the normal
@@ -9,7 +9,7 @@ export const guideTool = "guideGoogleConnection";
 const argsSchema = z.strictObject({ kind: service.optional() });
 export function connectionGuide(
   origin: string | undefined,
-  status: (kind: ConnectorKind) => Promise<{ account: string | null; configured: boolean; reconnectRequired?: boolean }>,
+  status: (kind: ConnectionGuideKind) => Promise<{ account: string | null; configured: boolean; reconnectRequired?: boolean }>,
 ): ElicitingProvider {
   const endpoint = new URL("https://google-connection-guide.internal/mcp");
   const provider = createMcpHandler(() => {
@@ -78,21 +78,23 @@ export function connectionGuide(
           },
         });
       const actual = await status(kind);
-      const label = connectorLabels[kind];
-      if (actual.account && !actual.reconnectRequired) return done(label + " is connected to " + actual.account + ".");
+      const isAgent = kind === "gmail-agent";
+      const label = kind === "gmail-agent" ? "Gmail search" : connectorLabels[kind];
+      const section = isAgent ? "Agents" : "Connections";
+      if (actual.configured && actual.account && !actual.reconnectRequired) return done(label + " is connected to " + actual.account + ".");
       if (!actual.configured || !origin)
         return done(label + " is unavailable until Google OAuth is configured for this planner.");
       if (state?.startsWith("visit:"))
         return done(
-          label + (actual.reconnectRequired ? " needs fresh consent." : " is still disconnected.") + " Finish Google consent in Connections and check again.",
+          label + (actual.reconnectRequired ? " needs fresh consent." : " is still disconnected.") + " Finish Google consent in " + section + " settings and check again.",
         );
       return inputRequired({
         requestState: "visit:" + kind,
         inputRequests: {
           consent: inputRequired.elicitUrl({
             message:
-              "Open 2do Connections to authorize " + label + " with Google, then return here.",
-            url: new URL("/app/settings?section=connections", origin).href,
+              "Open 2do " + section + " settings to authorize " + label + " with Google, then return here.",
+            url: new URL(isAgent ? "/app/settings?section=agent#connection-gmail-agent" : "/app/settings?section=connections", origin).href,
           }),
         },
       });

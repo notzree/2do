@@ -295,6 +295,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agents/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAgentMemory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents/memory/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setAgentMemory"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents/memory/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["forgetAgentPreference"];
+        options?: never;
+        head?: never;
+        patch: operations["editAgentPreference"];
+        trace?: never;
+    };
     "/api/days/{date}/paragraphs": {
         parameters: {
             query?: never;
@@ -688,6 +736,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fitness/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readFitnessCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fitness/catalog/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createFitnessActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fitness/catalog/mapping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["changeFitnessMapping"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/days/{date}/carryover": {
         parameters: {
             query?: never;
@@ -730,10 +826,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read planner goals, linked tasks, check-ins and plugin progress */
+        /** Read planner goals, linked tasks, measured results and check-ins */
         get: operations["listPlannerGoals"];
         put?: never;
-        /** Create a personal goal with optional dates and plugin criteria */
+        /** Create a personal goal with an optional measured target or plugin rule */
         post: operations["createPlannerGoal"];
         delete?: never;
         options?: never;
@@ -771,7 +867,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Edit a goal, record a check-in, or change a task contribution or completion link */
+        /** Edit a goal, record or correct a measured result, add a check-in, or link a task */
         patch: operations["editPlannerGoal"];
         trace?: never;
     };
@@ -1215,7 +1311,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Help connect Gmail, Google Calendar or Google Health (Fitbit); collect missing choices and consent through the user's inbox. */
+        /** Guide consent for platform connections or Gmail search in Main. Use gmail-agent for Gmail search. */
         post: operations["guideGoogleConnection"];
         delete?: never;
         options?: never;
@@ -1263,6 +1359,54 @@ export interface paths {
             cookie?: never;
         };
         get: operations["completeConnection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/gmail/agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readGmailAgentConnection"];
+        put?: never;
+        post?: never;
+        delete: operations["disconnectGmailAgent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/gmail/agent/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["authorizeGmailAgent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/gmail/agent/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["completeGmailAgent"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1798,6 +1942,10 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 title: string;
+                /** @enum {string} */
+                kind?: "task" | "event";
+                /** Format: uuid */
+                supportsGoalId?: string;
                 /** @description Verbatim task body after the slash command. */
                 rawInput?: string;
                 alias?: string;
@@ -1869,11 +2017,16 @@ export interface components {
                     at: string;
                     timeZone: string;
                 } | null;
+                /**
+                 * Format: uuid
+                 * @description Link a task to a deadline event. Its due date follows the event.
+                 */
+                deadlineEventId?: string | null;
                 /** Format: uuid */
                 parentId: string | null;
                 title: string;
                 /** @enum {string} */
-                kind: "task" | "event" | "milestone";
+                kind: "task" | "event";
                 completed: boolean;
                 /** @description An all-day date or a half-open interval with end later than start. */
                 schedule: {
@@ -1957,11 +2110,16 @@ export interface components {
                     at: string;
                     timeZone: string;
                 } | null;
+                /**
+                 * Format: uuid
+                 * @description Link a task to a deadline event. Its due date follows the event.
+                 */
+                deadlineEventId?: string | null;
                 /** Format: uuid */
                 parentId: string | null;
                 title: string;
                 /** @enum {string} */
-                kind: "task" | "event" | "milestone";
+                kind: "task" | "event";
                 completed: boolean;
                 /** @description An all-day date or a half-open interval with end later than start. */
                 schedule: {
@@ -2024,11 +2182,16 @@ export interface components {
                 at: string;
                 timeZone: string;
             } | null;
+            /**
+             * Format: uuid
+             * @description Link a task to a deadline event. Its due date follows the event.
+             */
+            deadlineEventId?: string | null;
             /** Format: uuid */
             parentId: string | null;
             title: string;
             /** @enum {string} */
-            kind: "task" | "event" | "milestone";
+            kind: "task" | "event";
             completed: boolean;
             /** @description An all-day date or a half-open interval with end later than start. */
             schedule: {
@@ -2070,6 +2233,11 @@ export interface components {
             } | null;
             /**
              * Format: uuid
+             * @description Link a task to a deadline event. Its due date follows the event.
+             */
+            deadlineEventId?: string | null;
+            /**
+             * Format: uuid
              * @default null
              */
             parentId?: string | null;
@@ -2078,7 +2246,7 @@ export interface components {
              * @default task
              * @enum {string}
              */
-            kind?: "task" | "event" | "milestone";
+            kind?: "task" | "event";
             /** @default false */
             completed?: boolean;
             /** @description An all-day date or a half-open interval with end later than start. */
@@ -2105,6 +2273,11 @@ export interface components {
                 end: string;
             } | null;
             durationMinutes?: number | null;
+            /**
+             * Format: uuid
+             * @description Create a contribution link to this goal in the same transaction.
+             */
+            supportsGoalId?: string;
             /**
              * Format: uuid
              * @description Client-assigned ID. Reusing an existing ID returns 409.
@@ -2138,11 +2311,16 @@ export interface components {
                 at: string;
                 timeZone: string;
             } | null;
+            /**
+             * Format: uuid
+             * @description Link a task to a deadline event. Its due date follows the event.
+             */
+            deadlineEventId?: string | null;
             /** Format: uuid */
             parentId?: string | null;
             title?: string;
             /** @enum {string} */
-            kind?: "task" | "event" | "milestone";
+            kind?: "task" | "event";
             completed?: boolean;
             /** @description An all-day date or a half-open interval with end later than start. */
             schedule?: {
@@ -2174,6 +2352,12 @@ export interface components {
         TaskDetails: {
             wearable?: {
                 activity: string;
+                exercise?: {
+                    id: string;
+                    label: string;
+                    /** @enum {string} */
+                    kind: "strength" | "cardio" | "sport" | "mobility" | "mixed" | "other";
+                };
                 start: string;
                 minutes: number;
                 elapsedMinutes: number;
@@ -2212,11 +2396,16 @@ export interface components {
                     at: string;
                     timeZone: string;
                 } | null;
+                /**
+                 * Format: uuid
+                 * @description Link a task to a deadline event. Its due date follows the event.
+                 */
+                deadlineEventId?: string | null;
                 /** Format: uuid */
                 parentId: string | null;
                 title: string;
                 /** @enum {string} */
-                kind: "task" | "event" | "milestone";
+                kind: "task" | "event";
                 completed: boolean;
                 /** @description An all-day date or a half-open interval with end later than start. */
                 schedule: {
@@ -2400,6 +2589,8 @@ export interface components {
                 captureCommand?: string;
                 captureAliases?: string[];
                 /** @enum {string} */
+                appliesTo?: "event" | "task";
+                /** @enum {string} */
                 captureTiming?: "deadline";
                 schemaVersion: number;
                 classification?: {
@@ -2551,6 +2742,8 @@ export interface components {
                 icon?: "tag" | "utensils" | "book" | "calendar" | "card" | "activity";
                 captureCommand?: string;
                 captureAliases?: string[];
+                /** @enum {string} */
+                appliesTo?: "event" | "task";
                 /** @enum {string} */
                 captureTiming?: "deadline";
                 schemaVersion: number;
@@ -4205,6 +4398,317 @@ export interface operations {
                         excerpt: string;
                         at: string;
                     }[];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Cloudflare Access authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAgentMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        automatic: boolean;
+                        preferences: {
+                            /** @enum {string} */
+                            topic: "schedule" | "work" | "communication" | "general";
+                            text: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            source: {
+                                chat: "me" | string;
+                                /** Format: uuid */
+                                submission: string;
+                                /** @enum {string} */
+                                mode: "explicit" | "automatic";
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Cloudflare Access authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setAgentMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    automatic: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        automatic: boolean;
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Cloudflare Access authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    forgetAgentPreference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preference removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Cloudflare Access authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editAgentPreference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    topic: "schedule" | "work" | "communication" | "general";
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        topic: "schedule" | "work" | "communication" | "general";
+                        text: string;
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        source: {
+                            chat: "me" | string;
+                            /** Format: uuid */
+                            submission: string;
+                            /** @enum {string} */
+                            mode: "explicit" | "automatic";
+                        } | null;
+                    };
                 };
             };
             /** @description Invalid input */
@@ -7186,6 +7690,286 @@ export interface operations {
             };
         };
     };
+    readFitnessCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        activities: {
+                            label: string;
+                            /** @enum {string} */
+                            kind: "strength" | "cardio" | "sport" | "mobility" | "mixed" | "other";
+                            family?: string;
+                            id: string;
+                            custom: boolean;
+                        }[];
+                        types: {
+                            /** @enum {string} */
+                            provider: "google-health" | "apple-health";
+                            sourceType: string;
+                            activityId: string | null;
+                            overridden: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Cloudflare Access authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createFitnessActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    label: string;
+                    /** @enum {string} */
+                    kind: "strength" | "cardio" | "sport" | "mobility" | "mixed" | "other";
+                    /** @enum {string} */
+                    family?: "run";
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        label: string;
+                        /** @enum {string} */
+                        kind: "strength" | "cardio" | "sport" | "mobility" | "mixed" | "other";
+                        family?: string;
+                        id: string;
+                        custom: boolean;
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Cloudflare Access authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changeFitnessMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "google-health" | "apple-health";
+                    sourceType: string;
+                    activityId: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        activities: {
+                            label: string;
+                            /** @enum {string} */
+                            kind: "strength" | "cardio" | "sport" | "mobility" | "mixed" | "other";
+                            family?: string;
+                            id: string;
+                            custom: boolean;
+                        }[];
+                        types: {
+                            /** @enum {string} */
+                            provider: "google-health" | "apple-health";
+                            sourceType: string;
+                            activityId: string | null;
+                            overridden: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Cloudflare Access authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     carryOverTasks: {
         parameters: {
             query?: {
@@ -7407,6 +8191,17 @@ export interface operations {
                         targetDate: string | null;
                         /** Format: date */
                         nextCheckIn: string | null;
+                        measurement?: {
+                            unit: string;
+                            /**
+                             * @description Compare each observation with the target. atLeast means value >= target. atMost means value <= target, such as '25 minutes or less'. The samples field separately counts qualifying observations.
+                             * @enum {string}
+                             */
+                            comparison: "atLeast" | "atMost";
+                            target: number;
+                            /** @description Number of distinct qualifying observations needed. */
+                            samples: number;
+                        } | null;
                         manualAchievement: boolean;
                         subtype: {
                             typeId: string;
@@ -7425,6 +8220,8 @@ export interface operations {
                         progress: {
                             label: string;
                             satisfied: boolean;
+                            /** @enum {string} */
+                            period?: "day" | "week";
                         } | null;
                         links: {
                             /** Format: uuid */
@@ -7433,6 +8230,18 @@ export interface operations {
                             completed: boolean;
                             /** @enum {string} */
                             role: "contributes" | "satisfies";
+                        }[];
+                        results?: {
+                            /**
+                             * Format: uuid
+                             * @description For a linked task use its ID to correct the same result on retry.
+                             */
+                            id: string;
+                            /** Format: date */
+                            day: string;
+                            value: number;
+                            /** Format: uuid */
+                            taskId: string | null;
                         }[];
                         checkIns: {
                             /** Format: date-time */
@@ -7495,6 +8304,19 @@ export interface operations {
                             [key: string]: string | number;
                         };
                     };
+                    measurement?: {
+                        unit: string;
+                        /**
+                         * @description Compare each observation with the target. atLeast means value >= target. atMost means value <= target, such as '25 minutes or less'. The samples field separately counts qualifying observations.
+                         * @enum {string}
+                         */
+                        comparison: "atLeast" | "atMost";
+                        target: number;
+                        /** @description Number of distinct qualifying observations needed. */
+                        samples: number;
+                    };
+                    /** Format: uuid */
+                    supportsTaskId?: string;
                 };
             };
         };
@@ -7511,6 +8333,17 @@ export interface operations {
                         targetDate: string | null;
                         /** Format: date */
                         nextCheckIn: string | null;
+                        measurement?: {
+                            unit: string;
+                            /**
+                             * @description Compare each observation with the target. atLeast means value >= target. atMost means value <= target, such as '25 minutes or less'. The samples field separately counts qualifying observations.
+                             * @enum {string}
+                             */
+                            comparison: "atLeast" | "atMost";
+                            target: number;
+                            /** @description Number of distinct qualifying observations needed. */
+                            samples: number;
+                        } | null;
                         manualAchievement: boolean;
                         subtype: {
                             typeId: string;
@@ -7529,6 +8362,8 @@ export interface operations {
                         progress: {
                             label: string;
                             satisfied: boolean;
+                            /** @enum {string} */
+                            period?: "day" | "week";
                         } | null;
                         links: {
                             /** Format: uuid */
@@ -7537,6 +8372,18 @@ export interface operations {
                             completed: boolean;
                             /** @enum {string} */
                             role: "contributes" | "satisfies";
+                        }[];
+                        results?: {
+                            /**
+                             * Format: uuid
+                             * @description For a linked task use its ID to correct the same result on retry.
+                             */
+                            id: string;
+                            /** Format: date */
+                            day: string;
+                            value: number;
+                            /** Format: uuid */
+                            taskId: string | null;
                         }[];
                         checkIns: {
                             /** Format: date-time */
@@ -7633,6 +8480,8 @@ export interface operations {
                     "application/json": {
                         label: string;
                         satisfied: boolean;
+                        /** @enum {string} */
+                        period?: "day" | "week";
                     } | null;
                 };
             };
@@ -7703,6 +8552,37 @@ export interface operations {
                                 [key: string]: string | number;
                             };
                         } | null;
+                        measurement?: {
+                            unit: string;
+                            /**
+                             * @description Compare each observation with the target. atLeast means value >= target. atMost means value <= target, such as '25 minutes or less'. The samples field separately counts qualifying observations.
+                             * @enum {string}
+                             */
+                            comparison: "atLeast" | "atMost";
+                            target: number;
+                            /** @description Number of distinct qualifying observations needed. */
+                            samples: number;
+                        } | null;
+                    } | {
+                        /** @enum {string} */
+                        action: "record";
+                        entry: {
+                            /**
+                             * Format: uuid
+                             * @description For a linked task use its ID to correct the same result on retry.
+                             */
+                            id: string;
+                            /** Format: date */
+                            day: string;
+                            value: number;
+                            /** Format: uuid */
+                            taskId: string | null;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        action: "remove-result";
+                        /** Format: uuid */
+                        id: string;
                     } | {
                         /** @enum {string} */
                         action: "achievement";
@@ -7747,6 +8627,17 @@ export interface operations {
                         targetDate: string | null;
                         /** Format: date */
                         nextCheckIn: string | null;
+                        measurement?: {
+                            unit: string;
+                            /**
+                             * @description Compare each observation with the target. atLeast means value >= target. atMost means value <= target, such as '25 minutes or less'. The samples field separately counts qualifying observations.
+                             * @enum {string}
+                             */
+                            comparison: "atLeast" | "atMost";
+                            target: number;
+                            /** @description Number of distinct qualifying observations needed. */
+                            samples: number;
+                        } | null;
                         manualAchievement: boolean;
                         subtype: {
                             typeId: string;
@@ -7765,6 +8656,8 @@ export interface operations {
                         progress: {
                             label: string;
                             satisfied: boolean;
+                            /** @enum {string} */
+                            period?: "day" | "week";
                         } | null;
                         links: {
                             /** Format: uuid */
@@ -7773,6 +8666,18 @@ export interface operations {
                             completed: boolean;
                             /** @enum {string} */
                             role: "contributes" | "satisfies";
+                        }[];
+                        results?: {
+                            /**
+                             * Format: uuid
+                             * @description For a linked task use its ID to correct the same result on retry.
+                             */
+                            id: string;
+                            /** Format: date */
+                            day: string;
+                            value: number;
+                            /** Format: uuid */
+                            taskId: string | null;
                         }[];
                         checkIns: {
                             /** Format: date-time */
@@ -10440,7 +11345,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    kind?: "gmail" | "google-calendar" | "google-health";
+                    kind?: "gmail" | "google-calendar" | "google-health" | "gmail-agent";
                 };
             };
         };
@@ -10572,7 +11477,6 @@ export interface operations {
                             exportEvents: boolean;
                         };
                         mailSuggestions?: boolean;
-                        gmailHistory?: boolean;
                         health?: {
                             recovery: boolean;
                             chatRecovery: boolean;
@@ -10747,6 +11651,220 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Return to Connections settings */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid or declined consent */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Cloudflare Access authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readGmailAgentConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        configured: boolean;
+                        account: string | null;
+                        reconnectRequired: boolean;
+                        error: string | null;
+                    };
+                };
+            };
+            /** @description Cloudflare Access authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    disconnectGmailAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnected */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Cloudflare Access authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    authorizeGmailAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        url: string;
+                    };
+                };
+            };
+            /** @description Cloudflare Access authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication or Gmail agent OAuth unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                };
+            };
+        };
+    };
+    completeGmailAgent: {
+        parameters: {
+            query: {
+                state: string;
+                code?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Return to Agents settings */
             303: {
                 headers: {
                     [name: string]: unknown;
@@ -10992,6 +12110,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         activity: string;
+                        exerciseLabel?: string;
                         /** Format: date-time */
                         start: string;
                         minutes: number;

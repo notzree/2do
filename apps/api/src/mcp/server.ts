@@ -47,6 +47,7 @@ export function plannerMcpHandler(
     args: Record<string, unknown>,
   ) => Promise<Response>,
   include: (name: string) => boolean = () => true,
+  extra?: { definition: Tool; call(args: Record<string, unknown>): Response },
 ) {
   const enabled = catalog.filter(({ tool }) => include(tool.name));
   return createMcpHandler(() => {
@@ -54,11 +55,14 @@ export function plannerMcpHandler(
       { name: "2do-planner", version: "1.0.0" },
       { capabilities: { tools: {} } },
     );
-    server.setRequestHandler("tools/list", () => ({ tools: enabled.map(({ tool }) => tool) }));
+    server.setRequestHandler("tools/list", () => ({
+      tools: [...enabled.map(({ tool }) => tool), ...(extra ? [extra.definition] : [])],
+    }));
     server.setRequestHandler("tools/call", async ({ params }) => {
       const entry = enabled.find(({ tool }) => tool.name === params.name);
-      if (!entry) throw new ProtocolError(ProtocolErrorCode.InvalidParams, "Unknown planner tool");
       const args = params.arguments ?? {};
+      if (extra && params.name === extra.definition.name) return toolResult(extra.call(args));
+      if (!entry) throw new ProtocolError(ProtocolErrorCode.InvalidParams, "Unknown planner tool");
       const validation = entry.validate.validate(args);
       if (!validation.valid) {
         const error = validation.errors.at(-1);
@@ -69,13 +73,13 @@ export function plannerMcpHandler(
           ],
         };
       }
-      const response = await dispatch(makeRequest(entry, args), entry.tool.name, args);
-      const text = await response.text();
-      return {
-        isError: !response.ok,
-        content: [{ type: "text", text: text || `HTTP ${response.status}` }],
-      };
+      return toolResult(await dispatch(makeRequest(entry, args), entry.tool.name, args));
     });
     return server;
   });
+}
+
+async function toolResult(response: Response) {
+  const text = await response.text();
+  return { isError: !response.ok, content: [{ type: "text" as const, text: text || `HTTP ${response.status}` }] };
 }

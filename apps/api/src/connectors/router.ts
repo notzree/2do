@@ -2,7 +2,7 @@ import { HTTPException } from "hono/http-exception";
 import { errors } from "jose";
 import { z } from "zod";
 import { identify } from "../access.ts";
-import { connectorOrigin, verifiedGoogleIdentity } from "./auth.ts";
+import { connectorOrigin, gmailAgentConnectionName, verifiedGoogleIdentity } from "./auth.ts";
 import type { ConnectorEnv } from "./connection.ts";
 import { plannerApi } from "../routes/planner-api.ts";
 import { connectionOperations as ops, connectionGuideResult } from "../routes/connections.ts";
@@ -87,6 +87,9 @@ connectors.use("/api/events/:id/calendar-link", guard);
 function connection(c: import("hono").Context<Context>, kind: ConnectorKind) {
   return c.env.GOOGLE_CONNECTION.getByName(kind + "/" + c.get("owner"));
 }
+function gmailAgent(c: import("hono").Context<Context>) {
+  return c.env.GOOGLE_CONNECTION.getByName(gmailAgentConnectionName(c.get("owner")));
+}
 function planner(c: import("hono").Context<Context>) {
   return c.env.USER_PLANNER.get(c.env.USER_PLANNER.idFromString(c.get("owner")));
 }
@@ -118,6 +121,25 @@ connectors.openapi(ops.callback, async (c) => {
     new URL("/app/settings?section=connections", connectorOrigin(c.env)).href,
     303,
   );
+});
+connectors.openapi(ops.gmailAgentStatus, async (c) =>
+  c.json(await gmailAgent(c).gmailAgentStatus(), 200),
+);
+connectors.openapi(ops.gmailAgentBegin, async (c) => {
+  const result = await gmailAgent(c).beginGmailAgent(c.get("owner"));
+  if ("error" in result) throw new HTTPException(result.status, { message: result.error });
+  return c.json({ url: result.url }, 200);
+});
+connectors.openapi(ops.gmailAgentCallback, async (c) => {
+  const { code, state } = c.req.valid("query");
+  if (!code) return c.text("Gmail search access was declined. Return to Agents settings to try again.", 400);
+  const error = await gmailAgent(c).complete(state, code, true);
+  if (error) return c.text(error, 400);
+  return c.redirect(new URL("/app/settings?section=agent#connection-gmail-agent", connectorOrigin(c.env)).href, 303);
+});
+connectors.openapi(ops.gmailAgentRemove, async (c) => {
+  await gmailAgent(c).disconnect();
+  return c.body(null, 204);
 });
 connectors.openapi(ops.healthOptions,async c=>c.json({authorized:await connection(c,"google-health").setHealthOptions(c.req.valid("json"))},200));
 connectors.openapi(ops.backfill,async c=>{

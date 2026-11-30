@@ -69,7 +69,8 @@ export const productivityPlugin: TaskPlugin = {
     },
     {
       id: "productivity.deadline",
-      label: "Deliverable deadline",
+      label: "Deadline",
+      appliesTo: "event",
       captureCommand: "deadline",
       captureTiming: "deadline",
       icon: "calendar",
@@ -79,7 +80,7 @@ export const productivityPlugin: TaskPlugin = {
       view: (task) => task,
       classification: {
         instructions:
-          "Does this describe a specific deliverable that must be submitted, sent or finished by a stated deadline? Include a named assignment or work deliverable due on a date. Exclude ordinary scheduled work sessions, appointments and open-ended aspirations.",
+          "Does this event mark a cutoff for submissions, applications or another deliverable? Exclude exams, appointments and scheduled work sessions.",
       },
     },
   ],

@@ -4,6 +4,7 @@ import { reconciledSessions, replacementIds } from "../connectors/workout-reconc
 import { reportingDay } from "../interfaces/plugin-reports.ts";
 import { activityObservations } from "../plugins/fitness.ts";
 import type { PlannerStore } from "./planner.ts";
+import type { FitnessCatalog } from "../core/fitness-catalog.ts";
 import {
   connectedWorkouts,
   connectedWorkoutMetrics,
@@ -50,8 +51,53 @@ export function reportObservations(store: PlannerStore) {
 export class FitnessImports {
   constructor(
     private readonly store: PlannerStore,
+    private readonly catalog: FitnessCatalog,
     private readonly onRemove?: (id: string) => void,
   ) {}
+
+  private normalize<T extends RecordedWorkout>(row: T) {
+    return {
+      ...row,
+      running: this.catalog.resolve("google-health", row.activity).family === "run",
+    };
+  }
+
+  private replaceMetrics(row: RecordedWorkout & { day: string }) {
+    const table = connectedWorkoutMetrics;
+    this.store.delete(table).where(eq(table.workoutId, row.id)).run();
+    const observations = activityObservations(row, row.running, row.elapsedMinutes);
+    this.store
+      .insert(table)
+      .values(observations.map(({ sourceKey, ...value }) => ({ workoutId: row.id, ...value })))
+      .run();
+  }
+
+  types() {
+    return this.store
+      .selectDistinct({ activity: connectedWorkouts.activity })
+      .from(connectedWorkouts)
+      .all()
+      .map(({ activity }) => activity);
+  }
+
+  remap(type: string, onRecord: (row: RecordedWorkout, day: string, account: string) => void) {
+    const table = connectedWorkouts;
+    // Google exercise types were historically persisted as lower-case, space-separated codes.
+    const rows = this.store
+      .select()
+      .from(table)
+      .where(sql`upper(replace(replace(trim(${table.activity}), ' ', '_'), '-', '_')) = ${type}`)
+      .all();
+    for (const row of rows) {
+      const next = this.normalize(row);
+      if (row.running !== next.running) {
+        this.store.update(table).set({ running: next.running }).where(eq(table.id, row.id)).run();
+        this.replaceMetrics(next);
+      }
+      onRecord(next, row.day, row.account);
+    }
+    return rows.length > 0;
+  }
 
   apply(
     account: string,
@@ -103,7 +149,7 @@ export class FitnessImports {
       for (const { record } of this.store.select().from(pending).where(accountPending).all())
         snapshot.set(record.id, record);
       for (const row of rows) snapshot.set(row.id, row);
-      const sessions = reconciledSessions(snapshot.values());
+      const sessions = reconciledSessions(snapshot.values()).map((row) => this.normalize(row));
       const live = new Set(sessions.map((row) => row.id));
       const withdrawn = covered.filter((row) => !live.has(row.id));
       const replacements = replacementIds(
@@ -151,15 +197,7 @@ export class FitnessImports {
           .values(values)
           .onConflictDoUpdate({ target: table.id, set: values })
           .run();
-        this.store
-          .delete(connectedWorkoutMetrics)
-          .where(eq(connectedWorkoutMetrics.workoutId, row.id))
-          .run();
-        const observations = activityObservations({ ...row, day }, row.running, row.elapsedMinutes);
-        this.store
-          .insert(connectedWorkoutMetrics)
-          .values(observations.map(({ sourceKey, ...value }) => ({ workoutId: row.id, ...value })))
-          .run();
+        this.replaceMetrics({ ...row, day });
         const predecessor = replacements.get(row.id);
         if (predecessor)
           this.store
@@ -214,6 +252,10 @@ export class FitnessImports {
       .from(w)
       .orderBy(desc(w.start), w.id)
       .limit(5)
-      .all();
+      .all()
+      .map((row) => {
+        const exercise = this.catalog.resolve("google-health", row.activity);
+        return { ...row, ...(exercise.overridden && { exerciseLabel: exercise.label }) };
+      });
   }
 }

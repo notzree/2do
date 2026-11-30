@@ -67,6 +67,11 @@ function editor(text: string, offset = text.length, catalog: readonly SlashComma
 }
 
 describe("inline slash commands", () => {
+	it("captures an event directly from the notebook", () => {
+		const e = editor("/event ABC final");
+		e.key("Enter");
+		expect(e.captures).toMatchObject([{kind: "event", title: "ABC final"}]);
+	});
 	it("executes carryover once and removes the slash command from the page", () => {
 		const e = editor("/carryover");
 		let calls = 0;

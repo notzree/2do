@@ -9,6 +9,8 @@
 		"LOCAL_PLANNER": "disabled",
 		"GOOGLE_CLIENT_ID": "test-client",
 		"GOOGLE_CLIENT_SECRET": "test-client-secret",
+		"GMAIL_AGENT_CLIENT_ID": "test-gmail-agent",
+		"GMAIL_AGENT_CLIENT_SECRET": "test-gmail-agent-secret",
 		"GOOGLE_CONNECTOR_ORIGIN": "https://twodo.example",
 		"GOOGLE_TOKEN_KEY": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 		"GMAIL_PUBSUB_TOPIC": "projects/test/topics/gmail",

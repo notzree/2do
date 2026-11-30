@@ -401,10 +401,10 @@ function PlannerView({
     if (nextSection !== "appearance") params.set("section", nextSection);
     return withSubtypeFilter("/app/settings?" + params, filter);
   }
-  function openSettings(nextSection: Section = "appearance") {
+  function openSettings(nextSection: Section = "appearance", anchor?: string) {
     closeNotebookPanel();
-    const link = settingsHref(nextSection);
-    if (location.pathname + location.search !== link) history.pushState(null, "", link);
+    const link = settingsHref(nextSection) + (anchor ? "#" + anchor : "");
+    if (location.pathname + location.search + location.hash !== link) history.pushState(null, "", link);
     setFocusTarget(null);
     setLocation({ view, date, section: nextSection, focused, filter });
   }
@@ -504,9 +504,9 @@ function PlannerView({
       case "settings": openSettings(action.section); break;
       case "inbox": openAgents(action.itemId?{page:"item",id:action.itemId,action:action.inboxAction}:{page:"attention"}); break;
       case "gmailSuggestions":
-        openSettings("connections");
+        openSettings("agent", "gmail-suggestions");
         requestAnimationFrame(() => {
-          const control = document.getElementById("gmail-suggestions") ?? document.getElementById("connection-gmail");
+          const control = document.getElementById("gmail-suggestions");
           control?.scrollIntoView({block:"center"});
           control?.focus({preventScroll:true});
         }); break;

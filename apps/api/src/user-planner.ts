@@ -1,22 +1,30 @@
 import { serveSharedPage } from "./routes/shared-session.ts";
 import { paragraphEdit } from "./interfaces/shared-day.ts";
-import { connectorOrigin } from "./connectors/auth.ts";
+import { connectorOrigin, gmailAgentConnectionName } from "./connectors/auth.ts";
 import { MailAttention, type MailArrival } from "./core/mail-attention.ts";
 import { WorkoutTracking } from "./core/workout-tracking.ts";
 import { FitnessImports } from "./db/fitness-import.ts";
+import { FitnessCatalogDatabase } from "./db/fitness-catalog.ts";
+import { FitnessCatalog } from "./core/fitness-catalog.ts";
+import { fitnessRoutes } from "./routes/fitness-catalog.ts";
+import type { ChangeFitnessMapping } from "./interfaces/fitness-catalog.ts";
 import type { RecordedWorkout, WorkoutSweepWindow } from "./interfaces/connectors.ts";
 import type { WorkspaceInput } from './agents/workspace-runtime.ts';
 import type { reportMilestone } from './interfaces/agents-workspace.ts';
 import type { z as workspaceZod } from 'zod';
 import {WorkspaceDelivery} from './core/workspace-delivery.ts';
 import { AgentsWorkspace } from './core/agents-workspace.ts';
+import { AgentMemory } from "./core/agent-memory.ts";
+import { agentMemoryRoutes } from "./routes/agent-memory.ts";
+import type { MemorySource, MemoryTopic, PreferenceInput } from "./interfaces/agent-memory.ts";
+import { dayPlanningContext } from "./mcp/planning-context.ts";
 import { agentsWorkspaceRoutes } from './routes/agents-workspace.ts';
 import { Temporal } from "@js-temporal/polyfill";
 import { chatCalendar } from "./agents/chat-calendar.ts";
 import {plannerOwner} from "./agents/chat-identity.ts";
 import { connectionGuide, guideTool } from "./connectors/connection-guide.ts";
 import { runElicitingTool, UnsupportedElicitation } from "./mcp/elicitation-client.ts";
-import type { ConnectorKind } from "./interfaces/connectors.ts";
+import type { ConnectionGuideKind } from "./interfaces/connectors.ts";
 import { stableInboxKey, digestUuid as taskUuid } from "./core/agent-keys.ts";
 import { defaultChatModel } from "./interfaces/chats.ts";
 import type { ConnectorEnv } from "./connectors/connection.ts";
@@ -62,7 +70,7 @@ import { TaskSummaries } from "./core/task-summaries.ts";
 import { Review } from "./core/review.ts";
 import { SqlitePlannerDatabase } from "./db/planner.ts";
 import { PlannerImages } from "./db/planner-images.ts";
-import { inboxRows, sideChats, taskCaptures } from "./db/schema.ts";
+import { goalLinks, inboxRows, sideChats, taskCaptures } from "./db/schema.ts";
 import { SqliteTaskPluginDatabase } from "./db/task-plugins.ts";
 import type { CommitTaskWrite } from "./interfaces/database.ts";
 import type { TaskClassifier } from "./interfaces/task-classifier.ts";
@@ -102,17 +110,19 @@ export class UserPlanner extends DurableObject<Env> {
     });
   }
   private readonly workspace = new AgentsWorkspace(this.ctx.storage.sql);
+  private readonly memory = new AgentMemory(this.ctx.storage.kv);
   private readonly db = new SqlitePlannerDatabase(this.store);
   private readonly images = new PlannerImages(
     this.store,
     this.env.NOTEBOOK_IMAGES,
     this.ctx.id.toString(),
   );
-  private readonly pluginDb = new SqliteTaskPluginDatabase(this.store);
+  private readonly fitnessCatalog = new FitnessCatalog(new FitnessCatalogDatabase(this.ctx.storage.kv));
+  private readonly pluginDb = new SqliteTaskPluginDatabase(this.store, this.fitnessCatalog);
   private readonly plugins = new TaskPlugins(
     this.db,
     this.pluginDb,
-    [nutritionPlugin, fitnessPlugin, budgetingPlugin, productivityPlugin],
+    [nutritionPlugin, fitnessPlugin(this.fitnessCatalog), budgetingPlugin, productivityPlugin],
     undefined,
     this.createEffects(),
     (task, definition, subtype, text) => this.extraction?.enqueue(task, definition, subtype, text),
@@ -129,12 +139,17 @@ export class UserPlanner extends DurableObject<Env> {
     this.db,
     (task, previous, rawInput, classify) => {
       if (previous) this.guardCalendarDeletion(task.id);
+      if (previous && task.kind !== previous.kind) {
+        if (task.kind === "event" && this.store.select({id: goalLinks.goalId}).from(goalLinks).where(eq(goalLinks.taskId, task.id)).get())
+          throw new PlannerError(409, "Unlink the supporting goals before converting this task to an event.");
+        this.plugins.changeKind(previous, task.kind);
+      }
       if(previous && previous.completed!==task.completed) this.ctx.storage.sql.exec("UPDATE workout_task_link SET completedHere=0 WHERE taskId=? AND completedHere=1",task.id);
       this.reminders.taskChanged(task);
       this.calendars.guard(task, previous);
       this.plugins.workflows.taskChanged(task, previous);
       if (this.calendars.processingImport) return;
-      if (task.title === previous?.title) return;
+      if (task.title === previous?.title && task.kind === previous?.kind) return;
       if (previous) this.extraction?.queue.cancelTask(task.id);
       if (previous)
         this.store
@@ -155,6 +170,7 @@ export class UserPlanner extends DurableObject<Env> {
       return (capture && capture.document.timeZone) || this.pluginDb.reports.timeZone();
     },
     (id) => this.guardCalendarDeletion(id),
+    (goalId, taskId) => this.goals.support(goalId, taskId),
   );
   private readonly tracking = new WorkoutTracking(
     this.ctx.storage.sql,
@@ -163,9 +179,22 @@ export class UserPlanner extends DurableObject<Env> {
     this.plugins,
     () => this.inbox,
   );
-  private readonly fitnessImports = new FitnessImports(this.store, (id) =>
+  private readonly fitnessImports = new FitnessImports(this.store, this.fitnessCatalog, (id) =>
     this.tracking.remove(id),
   );
+  private mapFitnessType(mapping: ChangeFitnessMapping) {
+    const type = this.fitnessCatalog.map(mapping);
+    if (mapping.provider !== "google-health") return;
+    const grant = this.ctx.storage.kv.get<{ account: string; since: number | null }>("workout-tracking");
+    const epoch = this.fitnessImportEpoch();
+    const subscriptions = grant?.since != null && epoch
+      ? this.plugins.connectorSubscriptions("google-health.workout", 1, new Map([["fitness", epoch]]))
+      : [];
+    if (this.fitnessImports.remap(type, (row, day, account) => {
+      if (grant?.account === account && epoch && this.tracking.hasLink(row.id))
+        for (const sub of subscriptions) this.tracking.project(row, day, sub, epoch);
+    })) this.db.advanceRevision();
+  }
   setWorkoutTracking(account: string, since: number | null) {
     this.ctx.storage.kv.put("workout-tracking", { account, since });
     if (since === null) {
@@ -560,6 +589,7 @@ export class UserPlanner extends DurableObject<Env> {
     return plannerApi<InboxCaller>()
       .route("/", agentInboxRoutes(this.inbox))
       .route("/", agentsWorkspaceRoutes(this.workspace,this.store,this.inbox,commit,(id,owner)=>this.workspaceDelivery.requireMainMessage(id,owner)))
+      .route("/", agentMemoryRoutes(this.memory))
       .route("/", reminderRoutes(this.reminders, commit))
       .route("/", carryoverRoutes(this.carryover, commit))
       .route("/", goalRoutes(this.goals, commit))
@@ -579,6 +609,13 @@ export class UserPlanner extends DurableObject<Env> {
         "/",
         pluginReportRoutes(new PluginReports(this.plugins.workflows.reports, this.plugins)),
       )
+      .route("/", fitnessRoutes(
+        this.fitnessCatalog,
+        () => this.fitnessImportEpoch() !== null,
+        () => this.fitnessImports.types(),
+        (mapping) => this.mapFitnessType(mapping),
+        commit,
+      ))
       .route("/", taskSummaryRoutes(new TaskSummaries(this.plugins,
         this.classification && commit === this.commitTaskWrite ? () => commit(() => {}) : undefined,
       )))
@@ -805,13 +842,14 @@ export class UserPlanner extends DurableObject<Env> {
 
   private googleGuide() {
     const env = this.env as unknown as ConnectorEnv;
-    return connectionGuide(connectorOrigin(env), (kind) =>
-      env.GOOGLE_CONNECTION.getByName(kind + "/" + this.ctx.id.toString()).status(kind),
-    );
+    const owner = this.ctx.id.toString();
+    return connectionGuide(connectorOrigin(env), (kind) => kind === "gmail-agent"
+      ? env.GOOGLE_CONNECTION.getByName(gmailAgentConnectionName(owner)).gmailAgentStatus()
+      : env.GOOGLE_CONNECTION.getByName(kind + "/" + owner).status(kind));
   }
   async startConnectionGuide(
     workflow: string,
-    args: { kind?: ConnectorKind },
+    args: { kind?: ConnectionGuideKind },
     conversation?: string,
   ) {
     const id = await stableInboxKey([workflow, conversation, args]);
@@ -838,13 +876,23 @@ export class UserPlanner extends DurableObject<Env> {
     () => this.workspaceDelivery.owner(),
     this.commitTaskWrite,
   );
-  setMailConsent(since: number | null, historyGeneration?: string | null) {
-    return this.commitTaskWrite(() => {
-      this.mailAttention.consent(since);
-      if (historyGeneration === null) this.ctx.storage.kv.delete("gmail-history-generation");
-      else if (historyGeneration)
-        this.ctx.storage.kv.put("gmail-history-generation", historyGeneration);
-    });
+  setMailConsent(since: number | null) {
+    return this.commitTaskWrite(() => this.mailAttention.consent(since));
+  }
+  setGmailAgentGrant(generation: string | null) {
+    if (generation) this.ctx.storage.kv.put("gmail-agent-history-generation", generation);
+    else this.ctx.storage.kv.delete("gmail-agent-history-generation");
+  }
+  recallAgentPreferences(topic?: MemoryTopic, query?: string) {
+    return this.memory.recall(topic, query);
+  }
+  saveAgentPreference(input: PreferenceInput, source: MemorySource) {
+    this.workspace.requireChat(source.chat, true);
+    return this.memory.add(input, source);
+  }
+  forgetAgentPreferences(ids: string[]) {
+    const removed = ids.filter((id) => this.memory.remove(id).removed).length;
+    return { status: "forgotten" as const, removed };
   }
   mailContext(thread: string) {
     return this.mailAttention.context(thread);
@@ -970,6 +1018,9 @@ export class UserPlanner extends DurableObject<Env> {
         }
       },
       (name) => !connectorAgentToolNames.has(name),
+      context.conversation && !context.conversation.startsWith("routine:") && context.origin !== "scheduled"
+        ? dayPlanningContext(this.db, this.memory)
+        : undefined,
     );
     return mcp.fetch(request);
   }
@@ -1044,7 +1095,7 @@ export class UserPlanner extends DurableObject<Env> {
         const previous=this.ctx.storage.sql.exec("SELECT 1 FROM agent_turn_scope WHERE chat=? AND turn=?",chat,marker).toArray().length;
         const model = this.workspace.grant(chat, marker, scope);
         const grantKey="gmail-turn/"+marker;
-        const generation=chat==="me" ? this.ctx.storage.kv.get<string>(previous ? grantKey : "gmail-history-generation") : undefined;
+        const generation=chat==="me" ? this.ctx.storage.kv.get<string>(previous ? grantKey : "gmail-agent-history-generation") : undefined;
         if(!previous && generation) this.ctx.storage.kv.put(grantKey,generation);
         // Keep the original wire format for legacy turns and freeze the choice across retries.
         const header = generation ? `${marker} ${model} gmail=${generation}` : model === defaultChatModel ? marker : `${marker} ${model}`;

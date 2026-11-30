@@ -21,7 +21,7 @@ export class UserPlanner extends ProductionPlanner {
 	async fetch(request) {
 		const url=new URL(request.url);
     if(url.pathname==="/api/tasks" && url.searchParams.has("syntheticGmailConnection")) {
-      await this.setMailConsent(100,testMailGeneration);
+      this.setGmailAgentGrant(testMailGeneration);
       return Response.json({connected:true});
     }
     if(url.pathname==="/api/tasks" && url.searchParams.has("syntheticArrival")) {

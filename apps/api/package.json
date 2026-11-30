@@ -53,6 +53,7 @@
 	},
 	"exports": {
 		"./connectors": "./src/interfaces/connectors.ts",
+    "./fitness-catalog": "./src/interfaces/fitness-catalog.ts",
 		"./goals": "./src/interfaces/goals.ts",
 		"./shared-day": "./src/interfaces/shared-day.ts",
 		"./notebook": "./src/interfaces/notebook.ts",

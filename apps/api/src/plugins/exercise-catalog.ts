@@ -1,10 +1,11 @@
+import type { FitnessKind, WorkoutProvider } from "../interfaces/fitness-catalog.ts";
+
 // Fitness owns these IDs, labels and categories. Provider names and planner vocabulary
 // can change independently without changing the exercise saved on an activity.
-type Kind = "cardio" | "strength" | "sport" | "mobility" | "mixed" | "other";
-type Exercise = { label: string; kind: Kind; aliases: string[]; family?: string };
+type Exercise = { label: string; kind: FitnessKind; aliases: string[]; family?: string };
 const exercise = (
   label: string,
-  kind: Kind,
+  kind: FitnessKind,
   aliases: string[] = [],
   family?: string,
 ): Exercise => ({ label, kind, aliases, family });
@@ -32,6 +33,14 @@ export const exercises = {
     "strength",
   ),
   strength: exercise("Strength training", "strength", ["strength training"]),
+  "bench-press": exercise("Bench press", "strength"),
+  squat: exercise("Squat", "strength", ["squats"]),
+  deadlift: exercise("Deadlift", "strength", ["deadlifts"]),
+  "push-up": exercise("Push-up", "strength", ["pushups", "push ups", "push-ups"]),
+  "pull-up": exercise("Pull-up", "strength", ["pullups", "pull ups", "pull-ups"]),
+  lunge: exercise("Lunge", "strength", ["lunges"]),
+  plank: exercise("Plank", "strength", ["planks"]),
+  "kettlebell-swing": exercise("Kettlebell swing", "strength", ["kettlebell swings"]),
   yoga: exercise("Yoga", "mobility"),
   stretch: exercise("Stretching", "mobility", ["stretch"]),
   pilates: exercise("Pilates", "mobility"),
@@ -150,6 +159,41 @@ const googleTypes: Record<string, ExerciseId> = {
   WORKOUT: "workout",
 };
 
+const appleTypes: Record<string, ExerciseId> = {
+  WALKING: "walk",
+  RUNNING: "run",
+  CYCLING: "cycling",
+  SWIMMING: "swim",
+  HIKING: "hike",
+  ROWING: "row",
+  TRADITIONAL_STRENGTH_TRAINING: "weights",
+  FUNCTIONAL_STRENGTH_TRAINING: "strength",
+  YOGA: "yoga",
+  FLEXIBILITY: "stretch",
+  PILATES: "pilates",
+  ELLIPTICAL: "elliptical",
+  HIGH_INTENSITY_INTERVAL_TRAINING: "hiit",
+  PICKLEBALL: "pickleball",
+  SOCCER: "soccer",
+  BASKETBALL: "basketball",
+  TENNIS: "tennis",
+  BADMINTON: "badminton",
+  VOLLEYBALL: "volleyball",
+  OTHER: "other",
+};
+export const providerTypes = { "google-health": googleTypes, "apple-health": appleTypes };
+
+export function normalizeWorkoutType(provider: WorkoutProvider, value: string) {
+  const type = value.trim();
+  return (
+    provider === "apple-health"
+      ? type.replace(/^HKWorkoutActivityType/i, "").replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+      : type
+  )
+    .replace(/[\s-]+/g, "_")
+    .toUpperCase();
+}
+
 const names = new Map<string, ExerciseId>();
 for (const id of Object.keys(exercises) as ExerciseId[]) {
   const entry = exercises[id];
@@ -159,22 +203,31 @@ export function namedExercise(activity: string) {
   return names.get(activity.toLowerCase().trim());
 }
 
+export function exerciseAliases(id: string) {
+  return Object.hasOwn(exercises, id) ? exercises[id as ExerciseId].aliases : [];
+}
+
 export function googleExercise(activity: string) {
-  const type = activity.toUpperCase().replaceAll(" ", "_");
-  const id = Object.hasOwn(googleTypes, type)
-    ? googleTypes[type]
-    : (namedExercise(activity.replaceAll("_", " ")) ?? "other");
+  return builtInWorkout("google-health", activity);
+}
+
+export function builtInWorkout(provider: WorkoutProvider, activity: string) {
+  const type = normalizeWorkoutType(provider, activity);
+  const types = providerTypes[provider];
+  const fallback =
+    provider === "google-health" ? namedExercise(activity.replaceAll("_", " ")) : undefined;
+  const id = Object.hasOwn(types, type) ? types[type] : (fallback ?? "other");
   const entry = exercises[id];
   const label =
-    id === "other" && !["OTHER", "EXERCISE_TYPE_UNSPECIFIED"].includes(type)
-      ? activity[0].toUpperCase() + activity.slice(1).replaceAll("_", " ").toLowerCase()
+    id === "other" && type && !["OTHER", "EXERCISE_TYPE_UNSPECIFIED"].includes(type)
+      ? type[0] + type.slice(1, 100).replaceAll("_", " ").toLowerCase()
       : entry.label;
-  const family = entry.family as ExerciseId | undefined;
+  const family = entry.family;
   const aliases = [
     label.toLowerCase(),
     activity.toLowerCase(),
     ...entry.aliases,
-    ...(family ? exercises[family].aliases : []),
+    ...(family ? exerciseAliases(family) : []),
   ];
   return { id, label, kind: entry.kind, family: family ?? id, aliases };
 }

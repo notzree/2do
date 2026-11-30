@@ -33,7 +33,14 @@ export class PlannerGoals {
     if (!row) throw new PlannerError(404, "Goal not found.");
     return this.ruleProgress(id, row.document, day);
   }
-  private ruleProgress(id: string, document: GoalRecord, day: string) {
+  private ruleProgress(id: string, document: GoalRecord, day: string, results = document.measurement ? this.db.results(id) : []): PlannerGoal["progress"] {
+    if (document.measurement) {
+      const {comparison, samples, target, unit} = document.measurement;
+      const entries = results.filter(r => r.day <= day);
+      const count = entries.filter(r => comparison === "atLeast" ? r.value >= target : r.value <= target).length;
+      const threshold = comparison === "atLeast" ? "≥" : "≤";
+      return {label: `${count}/${samples} results ${threshold} ${target} ${unit}`, satisfied: count >= samples};
+    }
     const sub = document.subtype;
     const def = sub && this.plugins.enabledGoalType(sub.typeId);
     let progress: PlannerGoal["progress"] = null;
@@ -56,7 +63,8 @@ export class PlannerGoals {
               ? t.min + "–" + t.max
               : (t.comparator === "atLeast" ? "≥ " : "≤ ") + t.value;
           progress = {
-            satisfied: false,
+            satisfied: today.outcome === "met",
+            period: "day",
             label:
               (today.value === null
                 ? "No data logged"
@@ -85,19 +93,28 @@ export class PlannerGoals {
   private view(row: NonNullable<ReturnType<GoalDatabase["row"]>>): PlannerGoal {
     const { id, revision, document } = row;
     const links = this.db.links(id);
-    const progress = this.ruleProgress(id, document, reportingDay(document.timeZone));
+    const results = document.measurement ? this.db.results(id) : [];
+    const progress = this.ruleProgress(id, document, reportingDay(document.timeZone), results);
     return {
       ...document,
       id,
       revision,
       links,
+      ...(document.measurement && {results}),
       progress,
       checkIns: this.db.checkIns(id),
       achieved:
         document.manualAchievement ||
         links.some((l) => l.role === "satisfies" && l.completed) ||
-        !!progress?.satisfied,
+        (!!progress?.satisfied && !progress.period),
     };
+  }
+  support(goalId: string, taskId: string) {
+    const goal = this.db.row(goalId);
+    if (!goal) throw new PlannerError(404, "Goal not found.");
+    if (this.tasks.task(taskId)?.kind !== "task") throw new PlannerError(409, "Choose a task to support this goal.");
+    this.db.link(goalId, taskId, "contributes");
+    this.db.update(goalId, goal.document);
   }
   list() {
     return this.db.rows().map((row) => this.view(row));
@@ -111,6 +128,7 @@ export class PlannerGoals {
           throw new PlannerError(409, "This goal ID is already in use.");
         return this.view(existing);
       }
+      if (input.measurement && input.subtype) throw new PlannerError(409, "Choose one progress rule.");
       this.validate(input.subtype ?? null);
       this.db.insert(input.id, creation, {
         title: input.title,
@@ -120,7 +138,9 @@ export class PlannerGoals {
         subtype: input.subtype ?? null,
         manualAchievement: false,
         dailyMetric: null,
+        ...(input.measurement && {measurement: input.measurement}),
       });
+      if (input.supportsTaskId) this.support(input.id, input.supportsTaskId);
       return this.view(this.db.row(input.id)!);
     });
   }
@@ -139,12 +159,28 @@ export class PlannerGoals {
             this.validate(change.subtype);
             doc.subtype = change.subtype;
           }
+          if (change.measurement !== undefined) {
+            if (doc.measurement?.unit !== change.measurement?.unit && this.db.results(id).length)
+              throw new PlannerError(409, "Remove recorded results before changing their unit.");
+            doc.measurement = change.measurement;
+          }
           doc.title = change.title;
           doc.targetDate = change.targetDate;
           doc.nextCheckIn = change.nextCheckIn;
           break;
         case "achievement":
           doc.manualAchievement = change.achieved;
+          break;
+        case "record": {
+          if (!doc.measurement) throw new PlannerError(409, "Choose a measured target before recording results.");
+          const {entry} = change;
+          if (entry.taskId && (entry.id !== entry.taskId || !this.db.links(id).some(l => l.taskId === entry.taskId)))
+            throw new PlannerError(409, "Use a linked task and its ID for this result.");
+          this.db.record(id, entry);
+          break;
+        }
+        case "remove-result":
+          this.db.removeResult(id, change.id);
           break;
         case "check-in":
           this.db.checkIn(id, change.note);
@@ -154,11 +190,15 @@ export class PlannerGoals {
           this.validate(change.subtype);
           doc.subtype = change.subtype;
           break;
-        case "link":
-          if (!this.tasks.task(change.taskId)) throw new PlannerError(404, "Task not found.");
-          this.db.link(id, change.taskId, change.role);
+        case "link": {
+          const task = this.tasks.task(change.taskId);
+          if (!task) throw new PlannerError(404, "Task not found.");
+          if (change.role && task.kind !== "task") throw new PlannerError(409, "Choose a task to link.");
+          this.db.link(id, task.id, change.role);
           break;
+        }
       }
+      if (doc.measurement && (doc.dailyMetric || doc.subtype)) throw new PlannerError(409, "Choose one progress rule.");
       this.db.update(id, doc);
       return this.view(this.db.row(id)!);
     });

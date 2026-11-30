@@ -211,7 +211,7 @@ export class DayBuffer {
 				this.dirty = this.state.page.doc !== body.doc;
 				for (const t of body.newTasks) this.pending.delete(t.id);
 				for (const goal of body.newGoals ?? []) this.pendingGoals.delete(goal.id);
-				if(body.newGoals?.length) void queryClient.invalidateQueries({queryKey:["planner","reports","planner-goals"]});
+				if(body.newGoals?.length || body.newTasks.some(task => task.supportsGoalId)) void queryClient.invalidateQueries({queryKey:["planner","reports","planner-goals"]});
 				const key = pageQuery(this.date).queryKey;
 				const cached = queryClient.getQueryData<DayPage & { plannerScope?: string }>(key);
 				let latest = saved;

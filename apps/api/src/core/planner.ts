@@ -24,6 +24,7 @@ export class Planner implements PlanReader {
 		private readonly onTaskChanged?: (task: Task, previous?: Task, rawInput?: string, classify?: boolean) => void,
 		readonly titleZone: (id?: string) => string = () => "UTC",
 		private readonly beforeTaskRemoved?: (id: string) => void,
+		private readonly linkGoal?: (goalId: string, taskId: string) => void,
 	) {}
 
 	revision() { return this.db.revision(); }
@@ -110,7 +111,7 @@ export class Planner implements PlanReader {
 	}
 	create(input: CreateTask, rawInput?: string, timing: TaskTiming = {}, { siblingOrder, capturedOn, classify }: { siblingOrder?: number; capturedOn?: string; classify?: boolean } = {}): Task {
 		return this.db.transaction(() => {
-			const { placement, titleContext: context, id = crypto.randomUUID(), ...fields } = input;
+			const { placement, supportsGoalId, titleContext: context, id = crypto.randomUUID(), ...fields } = input;
 			if (this.db.task(id)) throw new PlannerError(409, "Task ID already exists");
 			const zone = context?.timeZone ?? this.titleZone();
 			const due = fields.due === undefined ? timing.due : fields.due;
@@ -127,9 +128,14 @@ export class Planner implements PlanReader {
 				durationMinutes: fields.durationMinutes === undefined ? timing.durationMinutes ?? null : fields.durationMinutes,
 				revision: this.db.revision() + 1,
 			};
-			task.currentDay = scheduleDay(task.schedule, zone) ?? context?.defaultDate ?? null;
+			task.currentDay = scheduleDay(task.schedule, zone) ?? (task.kind === "event" && (task.due || fields.schedule === null) ? null : context?.defaultDate ?? null);
+			this.validateItem(task, fields.due);
 			this.checkParent(id, task.parentId);
 			this.db.insert(task);
+			if (supportsGoalId) {
+				if (!this.linkGoal) throw new PlannerError(409, "Goal linking is unavailable.");
+				this.linkGoal(supportsGoalId, id);
+			}
 			if (placement) {
 				const { anchor, side } = placement;
 				if (anchor === id) throw new PlannerError(409, "A task cannot depend on itself");
@@ -145,6 +151,19 @@ export class Planner implements PlanReader {
 			this.onTaskChanged?.(task, undefined, rawInput, classify);
 			return task;
 		});
+	}
+	private validateItem(item: Task, explicitDue?: Task["due"], previous?: Task) {
+		if (item.kind === "event" && item.completed && !(previous?.kind === "event" && previous.completed))
+			throw new PlannerError(409, "Events have no completion checkbox.");
+		if (!item.deadlineEventId) return;
+		if (item.kind !== "task" || item.id === item.deadlineEventId)
+			throw new PlannerError(409, "Only a task can link to a deadline event.");
+		if (explicitDue !== undefined)
+			throw new PlannerError(409, "Edit the linked event to change the deadline.");
+		const event = this.get(item.deadlineEventId);
+		if (event.kind !== "event" || (!event.due && previous?.deadlineEventId !== event.id))
+			throw new PlannerError(409, "Choose an event with a deadline.");
+		item.due = event.due;
 	}
 	update(id: string, patch: PatchTask, timing: TaskTiming = {}, { classify }: { classify?: boolean } = {}) {
 		return this.db.transaction(() => {
@@ -170,7 +189,17 @@ export class Planner implements PlanReader {
 			if (updated.schedule !== previous.schedule)
 				updated.currentDay = scheduleDay(updated.schedule, this.titleZone(id)) ?? null;
 			if (patch.parentId !== undefined) this.checkParent(id, updated.parentId);
+			this.validateItem(updated, patch.due, previous);
 			this.db.update(updated);
+			if (previous.kind === "event" && (updated.kind !== "event" || JSON.stringify(previous.due) !== JSON.stringify(updated.due))) {
+				for (const linked of this.db.deadlineDependents(id)) {
+					if (updated.kind !== "event" || !updated.due)
+						throw new PlannerError(409, "Unlink the tasks before removing this deadline.");
+					const next = { ...linked, due: updated.due, revision: updated.revision };
+					this.db.update(next);
+					this.onTaskChanged?.(next, linked);
+				}
+			}
 			this.db.advanceRevision();
 			this.onTaskChanged?.(updated, previous, undefined, classify);
 			return updated;
@@ -189,6 +218,8 @@ export class Planner implements PlanReader {
 			const parent = this.db.task(id);
 			if (parent) {
 				this.beforeTaskRemoved?.(id);
+				if (parent.kind === "event" && this.db.deadlineDependents(id).length)
+					throw new PlannerError(409, "Unlink the tasks before deleting this deadline.");
 				if (expectedRevision !== undefined && expectedRevision !== parent.revision)
 					throw new PlannerError(
 						409,

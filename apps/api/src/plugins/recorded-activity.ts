@@ -8,7 +8,7 @@ export function usesRecording(recording: Recording | undefined, manualStatus?: s
 }
 
 export function recordedActivity(recording: Recording) {
-  const exercise = googleExercise(recording.activity);
+  const exercise = recording.exercise ?? googleExercise(recording.activity);
   const minutes = Number(recording.minutes.toFixed(1));
   const elapsed = Number(recording.elapsedMinutes.toFixed(1));
   const distance = recording.km === null ? null : Number(recording.km.toFixed(2)) + " km";

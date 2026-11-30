@@ -100,7 +100,8 @@ export function weeklySessions(id: string, label: string, metricId: string): Goa
       ).size;
       return {
         label: total + " of " + data.count + " sessions this week (Mon–Sun)",
-        satisfied: false,
+        satisfied: total >= Number(data.count),
+        period: "week",
       };
     },
   };

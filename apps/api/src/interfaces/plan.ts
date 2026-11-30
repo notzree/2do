@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 export const taskId = z.uuid();
-export const kind = z.enum(["task", "event", "milestone"]);
+export const kind = z.enum(["task", "event"]);
 const interval = {
 	start: z.iso.datetime({ offset: true }),
 	end: z.iso.datetime({ offset: true }),
@@ -29,6 +29,7 @@ export const dueDate = z.discriminatedUnion("type", [
 ]);
 const fields = {
 	due: dueDate.nullable().optional(),
+	deadlineEventId: taskId.nullable().optional().describe("Link a task to a deadline event. Its due date follows the event."),
 	parentId: taskId.nullable(),
 	title: z.string().trim().min(1).max(240),
 	kind,
@@ -69,6 +70,7 @@ export const titleContext = z.strictObject({
 export const createTask = z.strictObject({
 	...fields,
 	parentId: fields.parentId.default(null),
+	supportsGoalId: taskId.optional().describe("Create a contribution link to this goal in the same transaction."),
 	id: taskId.optional().describe("Client-assigned ID. Reusing an existing ID returns 409."),
 	kind: kind.default("task"),
 	completed: fields.completed.default(false),

@@ -77,7 +77,7 @@ export function TaskList({
                 ) : (
                   <span className="fold-space" />
                 )}
-                <input
+                {task.kind === "task" && <input
                   type="checkbox"
                   checked={task.completed}
                   disabled={busy}
@@ -88,7 +88,7 @@ export function TaskList({
                       completed: !task.completed,
                     })
                   }
-                />
+                />}
                 <div className="task-copy">
                   <TaskHints
                     task={task}

@@ -15,6 +15,7 @@ import {
 	type PluginData,
 } from "./plugin-workflows.ts";
 import { metricDefinition, type MetricDefinition } from "./plugin-reports.ts";
+import { fitnessKind } from "./fitness-catalog.ts";
 
 export const pluginId = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
 export const subtypeId = z.string().regex(/^[a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9-]{0,63}$/);
@@ -31,7 +32,7 @@ export const taskSubtype = z.strictObject({
 });
 
 export const taskDetails = z.strictObject({
-  wearable:z.object({activity:z.string(), start:z.string(), minutes:z.number(), elapsedMinutes:z.number(), km:z.number().nullable(), origin:z.enum(["created","matched"]).optional(), metricSource:z.enum(["wearable","manual"]).optional()}).optional(),
+  wearable:z.object({activity:z.string(), exercise: z.object({id:z.string(), label:z.string(), kind:fitnessKind}).optional(), start:z.string(), minutes:z.number(), elapsedMinutes:z.number(), km:z.number().nullable(), origin:z.enum(["created","matched"]).optional(), metricSource:z.enum(["wearable","manual"]).optional()}).optional(),
 	task,
 	subtypes: z.array(taskSubtype),
 	workflows: z.array(workflowDetails).optional(),
@@ -120,6 +121,7 @@ export const pluginInstallation = z.strictObject({
 			icon: taskTypeIcon.optional(),
 			captureCommand: pluginId.optional(),
 			captureAliases: z.array(pluginId).optional(),
+			appliesTo: z.enum(["event", "task"]).optional(),
 			captureTiming: z.literal("deadline").optional(),
 			schemaVersion: z.int().positive(),
 			classification: z
@@ -176,6 +178,7 @@ export interface TaskSubtypeDefinition<Data extends NonNullable<TaskSubtype["dat
 	readonly schemaVersion: number;
 	readonly schema: z.ZodType<Data>;
 	readonly initialData: Data;
+	readonly appliesTo?: "event" | "task";
 	readonly captureTiming?: "deadline";
 	readonly fromTitle?: (text: string) => Partial<Data>;
 	readonly extraction?: Readonly<Record<string, string>>;
@@ -200,7 +203,7 @@ export type ConnectorSubscription = {
       classify?: boolean;
       title: string;
       data: PluginData;
-      matches: (label: string) => boolean;
+      matches: (label: string, plannedActivity?: string) => boolean;
       matchesPlainTask?: (title: string) => boolean;
     };
   };

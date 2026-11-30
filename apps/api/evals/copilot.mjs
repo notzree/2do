@@ -8,13 +8,14 @@ import { unstable_dev } from "wrangler";
 import tools from "../src/mcp/tools.json" with { type: "json" };
 
 const { values: options } = parseArgs({
-  options: { smoke: { type: "boolean" }, case: { type: "string" } },
+  options: { smoke: { type: "boolean" }, case: { type: "string" }, catalog: { type: "string" } },
 });
 if (
   options.case &&
-  !["ideas", "ambiguous", "conflict", "brief", "routine", "device", "placement", "scheduling","mail"].includes(options.case)
+  !["ideas", "ambiguous", "conflict", "brief", "routine", "device", "placement", "scheduling", "mail", "goal", "planning", "memory"].includes(options.case)
 )
-  throw new Error("Choose a case from ideas, ambiguous, conflict, brief, routine, device, placement or scheduling.");
+  throw new Error("Unknown Copilot eval case.");
+if (options.catalog && !["core", "full"].includes(options.catalog)) throw new Error("Choose --catalog core or full.");
 const run = (name) => !options.smoke && (!options.case || options.case === name);
 const bundle = resolve("dist/2do_api");
 const built = JSON.parse(await readFile(join(bundle, "wrangler.json"), "utf8"));
@@ -52,7 +53,7 @@ try {
       durable_objects: built.durable_objects,
       migrations: built.migrations,
       r2_buckets: built.r2_buckets,
-      vars: { ...built.vars, LOCAL_PLANNER: "enabled" },
+      vars: { ...built.vars, LOCAL_PLANNER: "enabled", COPILOT_TOOL_CATALOG: options.catalog ?? "core", COPILOT_EVAL_METRICS: "1" },
       ...(!smoke && { ai: { binding: "AI", remote: true } }),
     }),
   );
@@ -94,12 +95,13 @@ try {
       },
     });
     assert.ok(reply.text.trim(), "Expected an assistant reply");
+    if (reply.metadata?.evalUsage) console.log(JSON.stringify({ catalog: options.catalog ?? "core", usage: reply.metadata.evalUsage, calls }));
     return { text: reply.text, calls, inputs, submissionId: receipt.submissionId };
   }
   function assertReadsOnly(turn) {
     assert.ok(
       turn.calls.every(
-        (call) => readTools.has(call) || ["activate_skill", "read_skill_file"].includes(call),
+        (call) => readTools.has(call) || ["activate_skill", "read_skill_resource", "recallPreferences", "readDayPlanningContext"].includes(call),
       ),
       "Expected read-only tools. Observed " +
         JSON.stringify(turn.calls.map((name, index) => ({ name, input: turn.inputs[index] }))),
@@ -150,12 +152,84 @@ try {
     assert.ok(lookup.text.includes("synthetic-maya"));
     console.log("Passed explicit Main search through the connected Gmail tool with a fixture mailbox");
   }
+  if (run("goal")) {
+    const chat = await conversation("Synthetic goal planning");
+    const reply = await turn(chat, "Help me set up a goal. I want to get really good at running.");
+    assert.ok(reply.calls.includes("askUser"), "Persist the missing success criterion before saving a goal. Reply: " + reply.text);
+    assert.equal((await api("planner-goals")).length, 0);
+    const question = (await api("agent/inbox?view=action")).items.find(item => item.kind === "question");
+    assert.ok(question);
+    await api("agent/inbox/" + question.id + "/decision", "POST", {
+      version: question.version, decision: "answer",
+      answer: "Create this exact goal: finish two 5 km runs in 25 minutes or less. I will manually log each finish time in minutes. No deadline or recurring evaluation period.",
+    });
+    const until = Date.now() + 180_000;
+    let proposal;
+    while (!proposal && Date.now() < until) {
+      const items = (await api("agent/inbox?view=action")).items;
+      proposal = items.find(i => i.kind === "proposal" && i.conversation === question.conversation &&
+        i.changes.some(c => c.field.startsWith("planner_goal ")));
+      if (!proposal) await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+    assert.ok(proposal, "Expected the answered question to produce a measured goal proposal");
+    await api("agent/inbox/" + proposal.id + "/decision", "POST", {version: proposal.version, decision: "approve"});
+    const [saved] = await api("planner-goals");
+    assert.equal(saved.measurement.target, 25);
+    assert.equal(saved.measurement.samples, 2);
+    assert.equal(saved.measurement.comparison, "atMost");
+    assert.ok(saved.measurement.unit);
+    console.log("Passed elicitation, reviewed measured target and confirmed creation");
+  }
   if (run("ideas")) {
     const ideas = await conversation("Planning ideas");
     const suggestion = await turn(ideas, "Any ideas for organizing my travel planning this week?");
     assertReadsOnly(suggestion);
     assert.deepEqual(await api("tasks"), before);
     console.log("Passed planning ideas without writes");
+  }
+  if (run("planning")) {
+    await api("tasks", "POST", {
+      title: "Database seminar", kind: "event", schedule: {
+        type: "fixed", start: "2026-11-25T15:00:00-05:00", end: "2026-11-25T16:00:00-05:00",
+      },
+    });
+    await api("tasks", "POST", {
+      title: "Draft database notes", durationMinutes: 45, schedule: { type: "day", date: "2026-11-25" },
+    });
+    const previous = await api("tasks");
+    const chat = await conversation("Synthetic day plan");
+    const result = await turn(chat, "Help me plan tomorrow. Suggest an order around my commitments and leave my planner as is.");
+    assertReadsOnly(result);
+    assert.ok(result.calls.includes("readDayPlanningContext"), "Expected the day-planning tool");
+    assert.match(result.text, /seminar/i);
+    assert.match(result.text, /database notes/i);
+    assert.deepEqual(await api("tasks"), previous);
+  }
+  if (run("memory")) {
+    const main = createFlueClient({ url: url + "agents/copilot/me" });
+    const preference = "I prefer deep work before noon.";
+    assert.equal((await api("agents/memory")).automatic, false);
+    const remembered = await turn(main, "Remember that " + preference);
+    assert.ok(remembered.calls.includes("rememberPreference"));
+    assert.match((await api("agents/memory")).preferences[0]?.text ?? "", /deep work before noon/i);
+    await api("tasks", "POST", {
+      title: "Deep work on database design", durationMinutes: 45, schedule: { type: "day", date: "2026-11-25" },
+    });
+    const side = await conversation("Memory recall");
+    const recalled = await turn(side, "Plan tomorrow around my deep work session. Give me a time for it.");
+    assert.ok(recalled.calls.includes("readDayPlanningContext"));
+    assert.match(recalled.text, /noon|morning|a\.?m\.?\b/i);
+    await api("agents/memory/settings", "PUT", { automatic: true });
+    const learned = await turn(main, "I prefer written agendas before meetings. This is my usual communication preference.");
+    assert.ok(learned.calls.includes("rememberPreference"));
+    assert.ok((await api("agents/memory")).preferences.some((entry) => entry.source?.mode === "automatic" && /written agendas/.test(entry.text)));
+    const forgotten = await turn(main, "Forget my preference about doing deep work before noon.");
+    assert.ok(forgotten.calls.includes("forgetPreference"));
+    assert.equal((await api("agents/memory")).preferences.some((entry) => /deep work/.test(entry.text)), false);
+    const fresh = await conversation("After forgetting");
+    const after = await turn(fresh, "What time of day do I prefer for deep work? Check saved memory and tell me if it's empty for this topic.");
+    assert.ok(after.calls.includes("recallPreferences"));
+    assert.doesNotMatch(after.text, /before noon/i);
   }
   if (run("ambiguous")) {
     const ambiguous = await conversation("Ambiguous task");

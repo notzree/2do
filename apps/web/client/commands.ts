@@ -9,11 +9,11 @@ import { nextPeriods, previousPeriods } from "./calendar.ts";
 const periods = { ...nextPeriods, ...previousPeriods };
 export type Period = keyof typeof periods;
 export type SlashCommand = { description: string } & (
-	| { kind: "draft"; name: "task" | "goal" | "link task" | "graph" | "agent" | "side" }
+	| { kind: "draft"; name: "task" | "event" | "goal" | "link task" | "graph" | "agent" | "side" }
 	| { kind: "action"; name: "carryover" }
 	| { kind: "block"; name: "note" | "text" | "heading" | "image" }
 	| { kind: "date"; name: string; period: Period }
-	| { kind: "typed"; name: string; typeId: string; alias?:string; icon?: TaskTypeIconName }
+	| { kind: "typed"; name: string; typeId: string; appliesTo?: "task" | "event"; alias?:string; icon?: TaskTypeIconName }
 );
 const captureCommands: SlashCommand[] = [
 	{ kind: "draft", name: "task", description: "Capture a task" },
@@ -21,6 +21,7 @@ const captureCommands: SlashCommand[] = [
 ];
 const otherCommands: SlashCommand[] = [
 	{ kind: "action", name: "carryover", description: "Move yesterday’s unfinished tasks to this day" },
+	{kind:"draft",name:"event",description:"Capture a calendar event"},
 	{kind:"draft",name:"goal",description:"Capture a goal"},
 	{ kind: "draft", name: "link task", description: "Reference a task" },
 	{ kind: "draft", name: "graph", description: "Insert a task graph" },
@@ -46,7 +47,7 @@ export function notebookCommands(plugins: readonly TaskPluginInstallation[] = []
 	const typed = shortcuts.map(({type,name})=>{
 		const alias=name!==type.captureCommand;
 		return {kind:"typed" as const, name:counts.get(name)===1?name:alias?type.id+"."+name:type.id,
-			typeId:type.id,...(alias && {alias:name}),icon:type.icon,description:"Create "+type.label.toLowerCase()+" task"};
+			typeId:type.id,...(type.appliesTo && {appliesTo:type.appliesTo}),...(alias && {alias:name}),icon:type.icon,description:"Create "+type.label.toLowerCase()+" "+(type.appliesTo ?? "task")};
 	});
 	return [...captureCommands, ...typed, ...otherCommands];
 }

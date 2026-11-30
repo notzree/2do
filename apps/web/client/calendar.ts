@@ -20,7 +20,7 @@ export function carryoverShadowDetails(task: Task, date: string) {
 }
 export function onDay(task: Task, day: Date) {
 	const date = dayKey(day);
-	if (dueDay(task) === date || (!task.schedule && task.currentDay === date)) return true;
+	if ((!task.deadlineEventId && dueDay(task) === date) || (!task.schedule && task.currentDay === date)) return true;
 	return !isCarryoverShadow(task, date) && scheduledOnDay(task, day);
 }
 export function scheduledOnDay(task:Task,day:Date) {
@@ -116,6 +116,6 @@ export function dueLabel(task:Task) {
 	const due=task.due;
 	if (!due) return "";
 	const timed=due.type==="time";
-	const overdue=!task.completed && (timed ? Date.parse(due.at)<Date.now() : due.date<dayKey(new Date()));
-	return (overdue?"Overdue · ":"Due ")+(timed?new Date(due.at).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):due.date);
+	const overdue=task.kind === "task" && !task.completed && (timed ? Date.parse(due.at)<Date.now() : due.date<dayKey(new Date()));
+	return (task.kind === "event" ? "Deadline " : overdue?"Overdue · ":"Due ")+(timed?new Date(due.at).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):due.date);
 }

@@ -16,9 +16,9 @@ export function refreshPlannerChange(client: QueryClient, change: PlannerChange,
 
   const ids = new Set<string>();
   if (change.id) ids.add(change.id);
-  if (change.kind === "delete") {
+  if (change.kind === "delete" || change.kind === "update") {
     for (const task of client.getQueryData<Plan>(planKey)?.tasks ?? []) {
-      if (task.parentId === change.id) ids.add(task.id);
+      if ((change.kind === "delete" && task.parentId === change.id) || task.deadlineEventId === change.id) ids.add(task.id);
     }
   }
   return client.invalidateQueries({

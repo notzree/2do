@@ -1,8 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import type { TaskPluginInstallation } from "@2do/api/task-plugins";
 import { notebookCommands } from "./commands.ts";
 import { setTaskPluginEnabled, useTaskPlugins } from "./task-plugin-api.ts";
 import { TaskTypeIcon } from "./task-type-icon.tsx";
+import { FitnessCatalogSettings } from "./fitness-catalog-settings.tsx";
 
 type Subtype = TaskPluginInstallation["subtypes"][number];
 
@@ -91,10 +93,12 @@ function PluginSetting({
   catalog,
   update,
   openGoals,
+  children,
 }: {
   plugin: TaskPluginInstallation;
   catalog: TaskPluginInstallation[];
   openGoals?: () => void;
+  children?: ReactNode;
   update: (value: TaskPluginInstallation) => void;
 }) {
   const toggle = useMutation({
@@ -133,6 +137,7 @@ function PluginSetting({
           {toggle.error.message}
         </p>
       )}
+      {children}
       {plugin.subtypes.map((subtype) => (
         <SubtypeCapabilities
           key={subtype.id}
@@ -235,7 +240,9 @@ export function PluginSettings({ openGoals }: { openGoals?: () => void }) {
           catalog={plugins}
           update={update}
           openGoals={openGoals}
-        />
+        >
+          {plugin.id === "fitness" && plugin.enabled && <FitnessCatalogSettings />}
+        </PluginSetting>
       ))}
     </>
   );

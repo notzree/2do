@@ -48,6 +48,22 @@ export function configurationIssue(env: GoogleSecrets, kind: ConnectorKind) {
   return null;
 }
 
+export const gmailAgentCallback = "/api/connections/gmail/agent/callback";
+export const gmailAgentConnectionName = (planner: string) => "gmail-agent/" + planner;
+
+export function gmailAgentConfigurationIssue(env: GoogleSecrets) {
+  if (!connectorOrigin(env)) return "Configure the 2do OAuth origin.";
+  if (!env.GMAIL_AGENT_CLIENT_ID?.trim() || !env.GMAIL_AGENT_CLIENT_SECRET?.trim())
+    return "Gmail search needs an agent OAuth client configured on the API Worker.";
+  if (env.GMAIL_AGENT_CLIENT_ID === env.GOOGLE_CLIENT_ID)
+    return "Configure a separate OAuth client for Gmail search.";
+  const key = env.GOOGLE_TOKEN_KEY ?? "";
+  const bytes = Buffer.from(key, "base64");
+  return bytes.length === 32 && bytes.toString("base64") === key
+    ? null
+    : "Configure the Worker token encryption key.";
+}
+
 export function invalidGoogleGrant(error: unknown) {
   return (
     (error as { response?: { data?: { error?: string } } } | null)?.response?.data?.error ===
@@ -65,14 +81,17 @@ const featureScopes: Record<ConnectorKind, (options: Directions) => string[]> = 
 export function scopes(kind: ConnectorKind, options: Directions) {
   return featureScopes[kind](options).map((scope) => "https://www.googleapis.com/auth/" + scope);
 }
-export function oauth(env: GoogleSecrets, kind: ConnectorKind, agentClient?: string) {
+export function oauth(env: GoogleSecrets, kind: ConnectorKind, agentClient?: string, agentSearch = false) {
   if(agentClient && (agentClient!==env.GMAIL_AGENT_CLIENT_ID || !env.GMAIL_AGENT_CLIENT_SECRET))
     throw new Error("Reconnect Gmail with its configured agent client.");
   return new OAuth2Client({
     transporterOptions: { timeout: 15_000, fetchImplementation: (url, init) => fetch(url, init) },
     clientId: agentClient ?? env.GOOGLE_CLIENT_ID,
     clientSecret: agentClient ? env.GMAIL_AGENT_CLIENT_SECRET : env.GOOGLE_CLIENT_SECRET,
-    redirectUri: new URL("/api/connections/" + kind + "/callback", connectorOrigin(env)).href,
+    redirectUri: new URL(
+      agentSearch ? gmailAgentCallback : "/api/connections/" + kind + "/callback",
+      connectorOrigin(env),
+    ).href,
   });
 }
 export async function consent(client: OAuth2Client, requested: string[]) {

@@ -113,7 +113,7 @@ export function MonthCalendar({ date, weekStart, tasks, update, open, select, op
                   <ul className="calendar-tasks">
                     {items.map((task) => (
                       <li key={task.id}>
-                        {dueDay(task)===key && <small>Due </small>}<TaskTitle task={task} update={update}
+                        {!task.deadlineEventId && dueDay(task)===key && <small>{task.kind === "event" ? "Deadline " : "Due "}</small>}<TaskTitle task={task} update={update}
                           data-completed={task.completed}
                           title={task.title}
                           onClick={() => open(task)}

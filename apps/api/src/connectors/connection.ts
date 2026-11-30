@@ -21,6 +21,7 @@ import type {
 import {
   configurationIssue,
   connectorOrigin,
+  gmailAgentConfigurationIssue,
   invalidGoogleGrant,
   consent,
   oauth,
@@ -65,6 +66,7 @@ interface Pending {
   options: Directions;
   health?: HealthOptions;
   agentClient?: string;
+  agentSearch?: true;
 }
 interface Grant {
   kind: ConnectorKind;
@@ -80,6 +82,7 @@ interface Grant {
   health?: HealthOptions;
   trackSince?: number;
   agentClient?: string;
+  agentSearch?: true;
   destination?: string;
   lastSync?: number;
   error?: string;
@@ -140,22 +143,30 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
       reconnectRequired: grant?.reconnectRequired ?? false,
       account: grant?.email ?? null,
       directions: grant?.options ?? disabled,
-      ...(kind === "gmail" && { mailSuggestions: grant?.mailSuggestionsSince !== undefined, gmailHistory: !!grant?.agentClient && !grant.reconnectRequired }),
+      ...(kind === "gmail" && { mailSuggestions: grant?.mailSuggestionsSince !== undefined }),
       ...(kind === "google-health" && {health:grant?.health ?? defaultHealthOptions}),
       lastSync: grant?.lastSync ?? null,
       error: issue ?? grant?.error ?? null,
     };
   }
-  begin(planner: string, kind: ConnectorKind, options: Directions, healthOptions?: HealthOptions) {
+  gmailAgentStatus() {
+    const grant = this.grant();
+    const issue = gmailAgentConfigurationIssue(this.env);
+    const reconnectRequired = !!grant &&
+      (grant.reconnectRequired === true || grant.agentClient !== this.env.GMAIL_AGENT_CLIENT_ID);
+    return { configured: issue === null, account: grant?.email ?? null, reconnectRequired,
+      error: issue ?? grant?.error ?? (reconnectRequired ? "Reconnect Gmail search." : null) };
+  }
+  beginGmailAgent(planner: string) {
+    return this.begin(planner, "gmail", disabled, undefined, true);
+  }
+  begin(planner: string, kind: ConnectorKind, options: Directions, healthOptions?: HealthOptions, agentSearch = false) {
     return this.run(async () => {
       if (this.kv.get("closing"))
         return { error: "Disconnect is still completing.", status: 409 } as const;
-      const issue = configurationIssue(this.env, kind);
+      const issue = agentSearch ? gmailAgentConfigurationIssue(this.env) : configurationIssue(this.env, kind);
       if (issue) return { error: issue, status: 503 } as const;
-      const agentClient =
-        kind === "gmail" && this.env.GMAIL_AGENT_CLIENT_SECRET
-          ? this.env.GMAIL_AGENT_CLIENT_ID
-          : undefined;
+      const agentClient = agentSearch ? this.env.GMAIL_AGENT_CLIENT_ID : undefined;
       const health =
         kind === "google-health"
           ? (healthOptions ?? this.grant()?.health ?? defaultHealthOptions)
@@ -163,7 +174,7 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
       const requested = scopes(kind, options);
       if (health?.recovery) requested.push(sleepScope, vitalsScope);
       const { state, codeVerifier, url } = await consent(
-        oauth(this.env, kind, agentClient),
+        oauth(this.env, kind, agentClient, agentSearch),
         requested,
       );
       this.kv.put("pending", {
@@ -175,17 +186,18 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
         options,
         health,
         agentClient,
+        ...(agentSearch && { agentSearch: true as const }),
       } satisfies Pending);
       return { url } as const;
     });
   }
-  complete(state: string, code: string) {
+  complete(state: string, code: string, agentSearch = false) {
     return this.run(async () => {
       const p = this.kv.get<Pending>("pending");
-      if (!p || p.state !== state || p.expires < Date.now())
+      if (!p || p.state !== state || p.expires < Date.now() || !!p.agentSearch !== agentSearch)
         return "Invalid or expired consent. Start again in Settings.";
       this.kv.delete("pending");
-      const client = oauth(this.env, p.kind,p.agentClient);
+      const client = oauth(this.env, p.kind, p.agentClient, agentSearch);
       const { tokens } = await client.getToken({ code, codeVerifier: p.codeVerifier });
       const identity = await verifiedGoogleIdentity(
         tokens.id_token ?? "",
@@ -217,14 +229,25 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
         token,
         permissions,
         agentClient:p.agentClient, health,
+        ...(agentSearch && { agentSearch: true as const }),
         trackSince:health?.trackWorkouts ? previous?.trackSince ?? Date.now() : undefined,
-        mailSuggestionsSince:p.kind==='gmail' && (!previous || (previous.reconnectRequired && previous.mailSuggestionsSince!==undefined)) ? Date.now() : previous?.mailSuggestionsSince,
+        mailSuggestionsSince: previous?.reconnectRequired && previous.mailSuggestionsSince !== undefined
+          ? Date.now()
+          : previous?.mailSuggestionsSince,
         options: p.kind === "google-calendar" ? p.options : disabled,
         error: undefined,
         failures: 0,
         reconnectRequired: false,
         retryAt: undefined,
       };
+      if (agentSearch) {
+        await this.ctx.storage.transaction(async (tx) => {
+          this.kv.put("grant", grant);
+          await tx.setAlarm(Date.now());
+        });
+        await this.syncGmailAgentGrant(grant);
+        return null;
+      }
       if (previous?.options.exportEvents && !grant.options.exportEvents)
         await this.cancelDeletions(grant);
       // Persist setup intent before the cross-object mailbox claim. On a crash the alarm retries it.
@@ -246,7 +269,7 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
         resetWorkoutScan(this.kv);
         await tx.setAlarm(Date.now());
       });
-      if(grant.kind==="gmail") await this.plannerFor(grant).setMailConsent(grant.mailSuggestionsSince ?? null,grant.agentClient ? grant.generation : null);
+      if(grant.kind==="gmail") await this.plannerFor(grant).setMailConsent(grant.mailSuggestionsSince ?? null);
       if (grant.kind === "google-health") await this.syncWorkoutTracking(grant);
       await this.reportExportPermission(grant, grant.options.exportEvents);
       return null;
@@ -255,7 +278,7 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
   private cachedAuth?: { token: string; client: ReturnType<typeof oauth> };
   private async auth(g: Grant) {
     if (this.cachedAuth?.token === g.token) return this.cachedAuth.client;
-    const client = oauth(this.env, g.kind,g.agentClient);
+    const client = oauth(this.env, g.kind, g.agentClient, g.agentSearch);
     client.setCredentials({
       refresh_token: await unseal(g.token, this.env.GOOGLE_TOKEN_KEY!, this.id),
     });
@@ -371,6 +394,9 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
   }
   private async finishDisconnect() {
     const g = this.grant();
+    if (g?.agentSearch) {
+      await this.plannerFor(g).setGmailAgentGrant(null);
+    }
     if (g?.kind === "google-calendar") {
       await this.reportExportPermission(g, false);
       await this.cancelDeletions(g);
@@ -382,8 +408,8 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
         /* An unusable or revoked credential must still be removable. */
       }
     }
-    if (g?.kind === "gmail") {
-      await this.plannerFor(g).setMailConsent(null,null);
+    if (g?.kind === "gmail" && !g.agentSearch) {
+      await this.plannerFor(g).setMailConsent(null);
       const directory = this.env.GMAIL_DIRECTORY.getByName(g.email);
       if ((await directory.owner()) === this.id) {
         try {
@@ -438,8 +464,9 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
     const g = this.grant();
     if (
       g?.kind !== "gmail" ||
+      !g.agentSearch ||
       g.generation !== expectedGeneration ||
-      !g.agentClient ||
+      !g.agentClient || gmailAgentConfigurationIssue(this.env) ||
       !this.env.AI ||
       !request.trim() ||
       this.kv.get("closing") ||
@@ -470,12 +497,21 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
       session?.scope ?? (await requestedMail(this.env.AI, request.slice(0, 12000), calendar));
     if (!scope || !active())
       throw new Error("Gmail history requires an explicit search request in this Main turn.");
-    const result = await searchGoogleMail(
-      await this.auth(g),
-      scope,
-      active,
-      page ? session?.pages[page - 1] : undefined,
-    );
+    const result = await searchGoogleMail(await this.auth(g), scope, active,
+      page ? session?.pages[page - 1] : undefined).catch(async (error: unknown) => {
+      if (!invalidGoogleGrant(error)) throw error;
+      await this.run(async () => {
+        if (!active()) return;
+        this.cachedAuth = undefined;
+        const revoked = { ...g, reconnectRequired: true, error: "Google access expired or was revoked. Reconnect Gmail search." };
+        await this.ctx.storage.transaction(async (tx) => {
+          this.kv.put("grant", revoked);
+          await tx.setAlarm(Date.now());
+        });
+        await this.syncGmailAgentGrant(revoked);
+      });
+      throw new Error("Reconnect Gmail search in Settings → Agents.");
+    });
     if (!active()) throw new Error("Gmail access ended.");
     const pages = session?.pages ?? [];
     if (result.cursor) pages[page] = result.cursor;
@@ -503,6 +539,10 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
   }
   private plannerFor(g: Grant) {
     return this.env.USER_PLANNER.get(this.env.USER_PLANNER.idFromString(g.planner));
+  }
+  private async syncGmailAgentGrant(g: Grant) {
+    await this.plannerFor(g).setGmailAgentGrant(g.reconnectRequired ? null : g.generation ?? null);
+    await this.ctx.storage.deleteAlarm();
   }
   private analysisVersion = 0;
   setMailSuggestions(enabled: boolean) {
@@ -536,7 +576,7 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
   private async mail(g: Grant, email: Email) {
     const version=this.analysisVersion;
     if(this.kv.get("mail-planner-generation")!==g.generation && g.generation) {
-      await this.plannerFor(g).setMailConsent(g.mailSuggestionsSince ?? null,g.agentClient ? g.generation : null);
+      await this.plannerFor(g).setMailConsent(g.mailSuggestionsSince ?? null);
       this.kv.put("mail-planner-generation",g.generation);
     }
     const now = Date.now();
@@ -702,6 +742,12 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
         return;
       }
       const g = this.grant();
+      if (g?.agentSearch) {
+        // Retry publishing the capability without starting a mailbox watch.
+        await this.ctx.storage.setAlarm(Date.now() + minute);
+        await this.syncGmailAgentGrant(g);
+        return;
+      }
       if (!g || g.reconnectRequired) return;
       const wake = this.kv.get<string>("wake");
       // Recover after interruption even if the platform exhausts its short retry window.
@@ -764,7 +810,7 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
         if (invalidGoogleGrant(err)) {
           this.cachedAuth = undefined;
           if (g.kind === "gmail") {
-            await this.plannerFor(g).setMailConsent(null,null);
+            await this.plannerFor(g).setMailConsent(null);
             await this.env.GMAIL_DIRECTORY.getByName(g.email).release(this.id);
             await this.releaseOldMailboxes();
           }

@@ -28,10 +28,25 @@ export type GoalType = z.infer<typeof goalType>;
 export const goalConfig = z.record(z.string(), z.union([z.string(), z.number()]));
 export type GoalConfig = z.infer<typeof goalConfig>;
 const attachment = z.strictObject({ typeId, version: z.int().positive(), data: goalConfig });
+export const measurementRule = z.strictObject({
+  unit: z.string().trim().min(1).max(60),
+  comparison: z.enum(["atLeast", "atMost"]).describe(
+    "Compare each observation with the target. atLeast means value >= target. atMost means value <= target, such as '25 minutes or less'. The samples field separately counts qualifying observations.",
+  ),
+  target: z.number(),
+  samples: z.int().min(1).max(10000).describe("Number of distinct qualifying observations needed."),
+});
+export const measurementEntry = z.strictObject({
+  id: z.uuid().describe("For a linked task use its ID to correct the same result on retry."),
+  day: z.iso.date(),
+  value: z.number(),
+  taskId: z.uuid().nullable(),
+});
 const dates = { targetDate: z.iso.date().nullable(), nextCheckIn: z.iso.date().nullable() };
 export const goalRecord = z.strictObject({
   title: name,
   ...dates,
+  measurement: measurementRule.nullable().optional(),
   manualAchievement: z.boolean(),
   subtype: attachment.nullable(),
   timeZone: z.string(),
@@ -43,6 +58,8 @@ export const newPlannerGoal = z.strictObject({
   targetDate: dates.targetDate.optional(),
   nextCheckIn: dates.nextCheckIn.optional(),
   subtype: attachment.optional(),
+  measurement: measurementRule.optional(),
+  supportsTaskId: z.uuid().optional(),
 });
 export const linkRole = z.enum(["contributes", "satisfies"]);
 export const goalChange = z.discriminatedUnion("action", [
@@ -51,7 +68,10 @@ export const goalChange = z.discriminatedUnion("action", [
     title: name,
     ...dates,
     subtype: attachment.nullable().optional(),
+    measurement: measurementRule.nullable().optional(),
   }),
+  z.strictObject({ action: z.literal("record"), entry: measurementEntry }),
+  z.strictObject({ action: z.literal("remove-result"), id: z.uuid() }),
   z.strictObject({ action: z.literal("achievement"), achieved: z.boolean() }),
   z.strictObject({ action: z.literal("link"), taskId: z.uuid(), role: linkRole.nullable() }),
   z.strictObject({
@@ -62,7 +82,7 @@ export const goalChange = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("subtype"), subtype: attachment.nullable() }),
 ]);
 export const editPlannerGoal = z.strictObject({ revision: z.uuid(), change: goalChange });
-export const goalProgress = z.strictObject({ label: z.string(), satisfied: z.boolean() });
+export const goalProgress = z.strictObject({ label: z.string(), satisfied: z.boolean(), period: z.enum(["day", "week"]).optional() });
 export const plannerGoal = goalRecord.extend({
   id: z.uuid(),
   revision: z.uuid(),
@@ -71,6 +91,7 @@ export const plannerGoal = goalRecord.extend({
   links: z.array(
     z.strictObject({ taskId: z.uuid(), title: name, completed: z.boolean(), role: linkRole }),
   ),
+  results: z.array(measurementEntry).optional(),
   checkIns: z.array(z.strictObject({ at: z.iso.datetime(), note: z.string() })),
 });
 export type PlannerGoal = z.infer<typeof plannerGoal>;

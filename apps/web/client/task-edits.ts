@@ -9,10 +9,15 @@ export function localTime(value: string) {
 		[date.getHours(), date.getMinutes()].map((x) => String(x).padStart(2, "0")).join(":")
 	);
 }
+export function shiftDate(date: string, days: number) {
+	return new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);
+}
 export function taskForm(task: Task, day: string) {
 	const schedule = task.schedule;
 	return {
 		title: task.title,
+		deadlineEventId: task.deadlineEventId ?? "",
+		lastDay: schedule?.type === "day" && schedule.endDateExclusive ? shiftDate(schedule.endDateExclusive, -1) : "",
 		dueDay: task.due?.type === "day" ? task.due.date : task.due?.type === "time" ? localTime(task.due.at).slice(0,10) : "",
 		dueTime: task.due?.type === "time" ? localTime(task.due.at).slice(11) : "",
 		type: schedule?.type ?? ("none" as const),
@@ -29,7 +34,8 @@ export type TaskForm = ReturnType<typeof taskForm>;
 function editedFields(base: Task, form: TaskForm): Omit<PatchTask, "revision"> {
 	const patch: Omit<PatchTask, "revision"> = {};
 	const prior = taskForm(base,form.date);
-	if (form.dueDay!==prior.dueDay || form.dueTime!==prior.dueTime) {
+	if (form.deadlineEventId !== prior.deadlineEventId) patch.deadlineEventId = form.deadlineEventId || null;
+	if (!form.deadlineEventId && (form.dueDay!==prior.dueDay || form.dueTime!==prior.dueTime)) {
 		patch.due = !form.dueDay ? null : form.dueTime ?
 			{type:"time",at:new Date(form.dueDay+"T"+form.dueTime).toISOString(),timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone}
 			: {type:"day",date:form.dueDay};
@@ -45,10 +51,7 @@ function editedFields(base: Task, form: TaskForm): Omit<PatchTask, "revision"> {
 	let schedule: Task["schedule"] = null;
 	if (form.type === "day") {
 		schedule = { type: "day", date: form.date };
-		if (original?.type === "day" && original.endDateExclusive) {
-			const duration = Date.parse(original.endDateExclusive) - Date.parse(original.date);
-			schedule.endDateExclusive = new Date(Date.parse(form.date) + duration).toISOString().slice(0, 10);
-		}
+		if (form.lastDay) schedule.endDateExclusive = shiftDate(form.lastDay, 1);
 	}
 	if (form.type === "fixed" || form.type === "window") {
 		const interval = original && original.type !== "day" ? original : undefined;

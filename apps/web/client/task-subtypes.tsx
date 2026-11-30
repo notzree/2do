@@ -1,7 +1,7 @@
 import { taskPollInterval } from "./task-polling.ts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, queryClient } from "./query.ts";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import type { Task } from "@2do/api/plan";
 import type {
   TaskDetails,
@@ -16,6 +16,7 @@ import { Check, RefreshCw, Sparkles } from "lucide-react";
 import { TaskTypeIcon } from "./task-type-icon.tsx";
 import { readTaskDetails, saveTaskSubtype, useTaskPlugins } from "./task-plugin-api.ts";
 import { fieldName, readFields, writeFields, type FieldValues } from "./subtype-fields.ts";
+import { useFitnessCatalog } from "./fitness-catalog-api.ts";
 
 export type Subtype = TaskPluginInstallation["subtypes"][number];
 type Write = (input: WriteTaskSubtype) => Promise<void>;
@@ -46,8 +47,22 @@ export function useTaskDetails(task: Task, active: boolean) {
   };
 }
 
+function ActivityInput(props: ComponentProps<"input">) {
+  const id = useId();
+  const { data } = useFitnessCatalog();
+  return (
+    <>
+      <input {...props} list={id} />
+      <datalist id={id}>
+        {data?.activities.map((activity) => <option key={activity.id} value={activity.label} />)}
+      </datalist>
+    </>
+  );
+}
+
 function SubtypeEditor({
   editor,
+  typeId,
   label,
   values,
   saved,
@@ -59,6 +74,7 @@ function SubtypeEditor({
   discard,
 }: {
   editor: NonNullable<Subtype["editor"]>;
+  typeId: string;
   label: string;
   values: FieldValues;
   saved: boolean;
@@ -75,6 +91,7 @@ function SubtypeEditor({
         const inputs = group.fields.map((field) => {
           const name = fieldName(group, field);
           const value = values[name] ?? "";
+          const TextInput = typeId === "fitness.activity" && name === "activity" ? ActivityInput : "input";
           return (
             <label key={name} data-field={name}>
               <span>{field.label}</span>
@@ -94,7 +111,7 @@ function SubtypeEditor({
                   <option value="">Unspecified</option>{field.options.map(v=><option key={v}>{v}</option>)}
                 </select>
               ) : field.kind === "text" ? (
-                <input disabled={busy} placeholder={compact ? "Add value…" : undefined} maxLength={field.maxLength} value={value} onChange={e=>onChange(name,e.target.value)} />
+                <TextInput disabled={busy} placeholder={compact ? "Add value…" : undefined} maxLength={field.maxLength} value={value} onChange={e=>onChange(name,e.target.value)} />
               ) : (
                 <input
                   disabled={busy}
@@ -242,6 +259,7 @@ export function SubtypeCard({
   const fieldEditor = (
     <SubtypeEditor
       editor={editor}
+      typeId={definition.id}
       compact={layout === "properties"}
       discard={layout === "properties" && draft ? () => {
         setDraft(undefined);
@@ -402,7 +420,7 @@ export function TaskSubtypes({
 }) {
   const { plugins, error: pluginError, retry } = useTaskPlugins();
   const { details, error, refresh, accept } = useTaskDetails(task, active);
-  const definitions = plugins?.filter(({ enabled }) => enabled).flatMap(({ subtypes }) => subtypes);
+  const definitions = plugins?.filter(({ enabled }) => enabled).flatMap(({ subtypes }) => subtypes).filter(type => (type.appliesTo ?? "task") === task.kind);
   const classify = useMutation({
     mutationFn: () => api.POST("/api/tasks/{id}/classify", { params: { path: { id: task.id } } }),
     onSuccess: () =>
@@ -473,7 +491,7 @@ export function TaskSubtypes({
       {details && definitions?.length === 0 && (
         <p className="type-note">No plugins enabled for this planner.</p>
       )}
-      {details && !task.due && definitions?.some(d=>d.captureTiming==="deadline" && details.subtypes.some(s=>s.typeId===d.id && s.data)) && <p className="type-note">When is this deliverable due? Set its due date under Edit task.</p>}
+      {details && !task.due && definitions?.some(d=>d.captureTiming==="deadline" && details.subtypes.some(s=>s.typeId===d.id && s.data)) && <p className="type-note">Set the cutoff under Edit event → Due by.</p>}
       {details?.wearable && !details.workflows?.some(w => w.typeId === "fitness.activity" && w.status === "Recorded") && <p className="type-note"><strong>Recorded by Fitbit</strong> · {details.wearable.activity} · {Number(details.wearable.minutes.toFixed(1))} active min
         {details.wearable.km!==null && " · "+Number(details.wearable.km.toFixed(2))+" km"} · {new Date(details.wearable.start).toLocaleString()}</p>}
       {details && definitions?.map(card)}

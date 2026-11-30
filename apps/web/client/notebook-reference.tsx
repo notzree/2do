@@ -50,7 +50,7 @@ export function NotebookReference({ node, selected }: NodeViewProps) {
         <CarryoverShadow task={task} day={buffer.date} />
       ) : (
         <>
-          <input
+          {task?.kind !== "event" && <input
             type="checkbox"
             disabled={!task || actions.busy}
             checked={task?.completed ?? false}
@@ -66,7 +66,7 @@ export function NotebookReference({ node, selected }: NodeViewProps) {
                 completed: !task.completed,
               })
             }
-          />
+          />}
           <div className="embed-copy">
             {task ? (
               <TaskHints

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, uniqueIndex, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { check, index, integer, real, uniqueIndex, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { Task } from "../interfaces/plan.ts";
 import type { TimeProposal } from "../interfaces/review.ts";
 import type { NotebookDoc, TaskCapture } from "../interfaces/notebook.ts";
@@ -23,7 +23,7 @@ export const tasks = sqliteTable(
 		document: text({ mode: "json" }).$type<Task>().notNull(),
 		parentId: text().generatedAlwaysAs(sql`json_extract(document, '$.parentId')`),
 	},
-	(t) => [index("task_parent").on(t.parentId)],
+	(t) => [index("task_parent").on(t.parentId), index("task_deadline_event").on(sql`json_extract(document, '$.deadlineEventId')`)],
 );
 const taskReference = () =>
 	text()
@@ -190,6 +190,13 @@ export const goalLinks = sqliteTable("goal_task_link", {
 	goalId: text().notNull().references(() => plannerGoals.id, { onDelete: "cascade" }),
 	taskId: taskReference(), role: text().$type<"contributes" | "satisfies">().notNull(),
 }, (t) => [primaryKey({ columns: [t.goalId, t.taskId] }), index("goals_by_task").on(t.taskId)]);
+export const goalResults = sqliteTable("goal_result", {
+	goalId: text().notNull().references(() => plannerGoals.id, { onDelete: "cascade" }),
+	id: text().notNull(),
+	day: text().notNull(),
+	value: real().notNull(),
+	taskId: text().references(() => tasks.id, { onDelete: "set null" }),
+}, t => [primaryKey({columns: [t.goalId, t.id]})]);
 export const goalCheckIns = sqliteTable("goal_check_in", {
 	id: integer().primaryKey(), goalId: text().notNull().references(() => plannerGoals.id, { onDelete: "cascade" }),
 	at: text().notNull(), note: text().notNull(),

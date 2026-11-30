@@ -1,6 +1,6 @@
 # Fitness, Budgeting, and Productivity plugin scope
 
-First-release design for 2do. See the [current capture commands and goal rules](../README.md#goals-and-task-plugins) for the implemented behavior. Ship three independently enabled plugins and four primary capture commands. Fitness answers “what training did I actually do?”, Budgeting answers “what did I spend and how much is left this month?”, and Productivity answers “when will I work on this and when must it be finished?”
+Historical first-release design for 2do. Productivity deadlines now use the Event primitive. Existing checkable deliverables retain their task IDs and link to migrated deadline events. See the [current capture commands and goal rules](../README.md#goals-and-task-plugins) for the implemented behavior. Ship three independently enabled plugins and four primary capture commands. Fitness answers “what training did I actually do?”, Budgeting answers “what did I spend and how much is left this month?”, and Productivity answers “when will I work on this and when must it be finished?”
 
 | Plugin | Subtype | Command | Example |
 | --- | --- | --- | --- |

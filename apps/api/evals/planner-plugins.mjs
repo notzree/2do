@@ -22,7 +22,8 @@ const cases = [
   ["Pickup basketball at the gym", "fitness.activity"],
   ["Dinner with a friend at noon", "nutrition.meal"],
   ["Study indexing for ECE 356 for 45 minutes", "productivity.work-session"],
-  ["Submit the design report by Friday at 5pm", "productivity.deadline"],
+  ["Design report submissions close Friday at 5pm", "productivity.deadline", all, "event"],
+  ["ABC final exam Friday morning", null, all, "event"],
   ["Pick up my keys", null],
   ["Watch a basketball game on TV", null],
   ["Plan a 30-minute run", "fitness.activity", [fitnessPlugin]],
@@ -38,9 +39,9 @@ const cases = [
   ["Run 5 km", null, [budgetingPlugin, productivityPlugin, nutritionPlugin]],
 ];
 let correct = 0;
-for (const [title, expected, plugins = all] of cases) {
+for (const [title, expected, plugins = all, kind = "task"] of cases) {
   const candidates = plugins.flatMap((p) =>
-    p.subtypes.map((s) => ({ typeId: s.id, instructions: s.classification.instructions })),
+    p.subtypes.filter(s => (s.appliesTo ?? "task") === kind).map((s) => ({ typeId: s.id, instructions: s.classification.instructions })),
   );
   const [result] = await classifier.classify([{ taskId: "example", title, candidates }]);
   let best = classificationThreshold,

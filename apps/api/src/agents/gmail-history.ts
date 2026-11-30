@@ -3,6 +3,7 @@ import { createMcpHandler, Server } from "@modelcontextprotocol/server";
 import type { ConnectorEnv } from "../connectors/connection.ts";
 import { agentTurn } from "../mcp/connection.ts";
 import { chatTurnHeader } from "../interfaces/chats.ts";
+import { gmailAgentConnectionName } from "../connectors/auth.ts";
 
 export function authoredRequest(body: string) {
   return body
@@ -13,7 +14,9 @@ export function authoredRequest(body: string) {
 }
 export function gmailHistoryConnection(bindings: Env, owner: string) {
   const env = bindings as unknown as ConnectorEnv;
-  const conn = env.GOOGLE_CONNECTION.getByName("gmail/" + env.USER_PLANNER.idFromName(owner));
+  const conn = env.GOOGLE_CONNECTION.getByName(
+    gmailAgentConnectionName(env.USER_PLANNER.idFromName(owner).toString()),
+  );
   const handler = createMcpHandler(() => {
     const server = new Server(
       { name: "twodo-gmail", version: "1" },

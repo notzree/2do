@@ -1,7 +1,8 @@
-import { exercises, googleExercise, namedExercise } from "./exercise-catalog.ts";
+import type { FitnessCatalog } from "../core/fitness-catalog.ts";
 import { z } from "zod";
 import type { TaskPlugin } from "../interfaces/task-plugins.ts";
 import { choiceField, numberField, textField } from "../interfaces/plugin-fields.ts";
+import { fitnessKind } from "../interfaces/fitness-catalog.ts";
 import {
   dateField,
   logDay,
@@ -14,7 +15,7 @@ import {
 const kind = choiceField({
   key: "activityKind",
   label: "Activity kind",
-  options: ["strength", "cardio", "sport", "mobility", "mixed", "other"],
+  options: fitnessKind.options,
   inlayLabel: "Kind",
 });
 const activity = textField({
@@ -29,18 +30,12 @@ const km = numberField({
   min: 0,
   inlayLabel: "Km",
 });
-const data = z
-  .strictObject({
-    exerciseId: z.enum(Object.keys(exercises)).optional(),
-    activity: activity.schema.optional(),
-    activityKind: kind.schema.optional(),
-    distanceKm: km.schema.optional(),
-  })
-  .transform(({ exerciseId: _derived, ...fields }) => {
-    if (!fields.activity) return fields;
-    const id = namedExercise(fields.activity) ?? "other";
-    return { ...fields, exerciseId: id, activityKind: fields.activityKind ?? exercises[id].kind };
-  });
+const activityData = z.strictObject({
+  exerciseId: z.string().max(64).optional(),
+  activity: activity.schema.optional(),
+  activityKind: kind.schema.optional(),
+  distanceKm: km.schema.optional(),
+});
 const log = z.strictObject({
   day: z.iso.date(),
   minutes: z.number().positive(),
@@ -70,40 +65,58 @@ export function activityObservations(
   }));
 }
 
-const workflow = logWorkflow({
-  schema: log,
-  action: {
-    id: "log",
-    label: "Log activity",
-    fields: [
-      dateField,
-      minutesField,
-      {
-        kind: "text",
-        key: "activity",
-        label: "Activity performed",
-        maxLength: 100,
-        required: true,
-      },
-      { kind: "number", key: "km", label: "Actual distance (km)", min: 0 },
-    ],
-  },
-  defaults({ task, data, timeZone, today }) {
-    const d: Record<string, string | number> = { day: logDay(task, timeZone, today) };
-    if (task.durationMinutes) d.minutes = task.durationMinutes;
-    if (typeof data.activity === "string") d.activity = data.activity;
-    if (typeof data.distanceKm === "number") d.km = data.distanceKm;
-    return d;
-  },
-  record(input) {
-    return log.parse(input);
-  },
-  form(e) {
-    return { ...e } as Record<string, string | number>;
-  },
-  measure: activityObservations,
-});
-export const fitnessPlugin: TaskPlugin = {
+function activityWorkflow(catalog: FitnessCatalog) {
+  return logWorkflow({
+    schema: log,
+    action: {
+      id: "log",
+      label: "Log activity",
+      fields: [
+        dateField,
+        minutesField,
+        {
+          kind: "text",
+          key: "activity",
+          label: "Activity performed",
+          maxLength: 100,
+          required: true,
+        },
+        { kind: "number", key: "km", label: "Actual distance (km)", min: 0 },
+      ],
+    },
+    defaults({ task, data, timeZone, today }) {
+      const d: Record<string, string | number> = { day: logDay(task, timeZone, today) };
+      if (task.durationMinutes) d.minutes = task.durationMinutes;
+      if (typeof data.activity === "string") d.activity = data.activity;
+      if (typeof data.distanceKm === "number") d.km = data.distanceKm;
+      return d;
+    },
+    record(input) {
+      return log.parse(input);
+    },
+    form(e) {
+      return { ...e } as Record<string, string | number>;
+    },
+    measure(entry) {
+      const exercise = catalog.named(entry.activity);
+      return activityObservations(entry, exercise && (exercise.family ?? exercise.id) === "run");
+    },
+  });
+}
+
+function activitySchema(catalog: FitnessCatalog) {
+  return activityData.transform(({ exerciseId: _derived, ...fields }) => {
+    if (!fields.activity) return fields;
+    const entry = catalog.named(fields.activity);
+    return {
+      ...fields,
+      exerciseId: entry?.id ?? "other",
+      activityKind: fields.activityKind ?? entry?.kind ?? "other",
+    };
+  });
+}
+
+export const fitnessPlugin = (catalog: FitnessCatalog): TaskPlugin => ({
   id: "fitness",
   label: "Fitness",
   description: "Plan activity, log training and track fitness goals.",
@@ -113,7 +126,7 @@ export const fitnessPlugin: TaskPlugin = {
       version: 1,
       subtypeId: "fitness.activity",
       describe(record) {
-        const { id, label, kind, aliases } = googleExercise(record.activity);
+        const { id, label, kind, aliases } = catalog.resolve("google-health", record.activity);
         return {
           classify: false,
           title: label,
@@ -124,12 +137,16 @@ export const fitnessPlugin: TaskPlugin = {
                 title.toLowerCase().trim(),
               ),
             ),
-          matches: (label) =>
-            aliases.some((word) =>
-              (" " + label.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ") + " ").includes(
-                " " + word + " ",
+          matches: (label, plannedActivity) => {
+            const planned = plannedActivity && catalog.named(plannedActivity);
+            if (planned && planned.id !== "other")
+              return planned.id === id || aliases.includes(planned.label.toLowerCase());
+            return aliases.some((word) =>
+              (" " + normalizeLabel((plannedActivity ?? "") + " " + label) + " ").includes(
+                " " + normalizeLabel(word) + " ",
               ),
-            ),
+            );
+          },
         };
       },
     },
@@ -153,7 +170,7 @@ export const fitnessPlugin: TaskPlugin = {
         sport: { activityKind: "sport" },
       },
       schemaVersion: 1,
-      schema: data,
+      schema: activitySchema(catalog),
       initialData: {},
       view: (_, v) => v,
       classification: {
@@ -179,7 +196,7 @@ export const fitnessPlugin: TaskPlugin = {
           ...(dist ? { distanceKm: Number(dist[1]) * (/^mi/i.test(dist[2]) ? 1.609344 : 1) } : {}),
         };
       },
-      workflow,
+      workflow: activityWorkflow(catalog),
     },
   ],
   goalSubtypes: [
@@ -217,4 +234,11 @@ export const fitnessPlugin: TaskPlugin = {
       },
     },
   ],
-};
+});
+
+function normalizeLabel(label: string) {
+  return label
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}

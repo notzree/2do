@@ -63,7 +63,7 @@ export class Notebook {
 				await Promise.all(draft.newTasks.slice(i, i + 8).map(async (task) => {
 					const text = task.rawInput ?? task.title;
 					const [outline, timing] = await Promise.all([
-						task.typeId ? undefined : extractSubtasks(this.extract, text),
+						task.typeId || task.kind === "event" ? undefined : extractSubtasks(this.extract, text),
 						extractTaskTime(this.extract, text, {
 							timeZone: task.timeZone ?? this.planner.titleZone(),
 							defaultDate: day,
@@ -96,10 +96,10 @@ export class Notebook {
 				}
 				for (const id of goalRefs) if (!this.db.select({id:plannerGoals.id}).from(plannerGoals).where(eq(plannerGoals.id,id)).get())
 					throw new PlannerError(404,"Goal not found");
-				for (const { id, title, rawInput, typeId, alias, captureDate, timeZone } of draft.newTasks) {
+				for (const { id, title, rawInput, typeId, alias, captureDate, timeZone, kind, supportsGoalId } of draft.newTasks) {
 					if (!refs.has(id)) throw new PlannerError(409, "New task needs a document reference");
 					this.planner.createOutline(
-						createTask.parse({ id, title, titleContext: { defaultDate: day, referenceDate: captureDate ?? day, timeZone } }),
+						createTask.parse({ id, title, kind: this.plugins.captureKind(typeId) ?? kind, supportsGoalId, ...(this.plugins.captureTiming(typeId) === "deadline" && {schedule: null}), titleContext: { defaultDate: day, referenceDate: captureDate ?? day, timeZone } }),
 						captures.get(id)?.outline,
 						rawInput,
 						captures.get(id)?.timing,

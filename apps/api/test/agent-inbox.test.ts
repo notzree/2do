@@ -412,10 +412,10 @@ it("invalidates the canonical time proposal when approval becomes stale", async(
   const original=await (await api("tasks","POST",{title:"Appointment",kind:"event",schedule:before})).json<{id:string;revision:number}>();
   const input={id:crypto.randomUUID(),taskId:original.id,revision:original.revision,after,reason:"Move"};
   await api("review","POST",input);
-  const changed=await (await api("tasks/"+original.id,"PATCH",{revision:original.revision,completed:true})).json<{revision:number}>();
+  const changed=await (await api("tasks/"+original.id,"PATCH",{revision:original.revision,schedule:{...before,end:"2026-11-29T13:30:00Z"}})).json<{revision:number}>();
   expect((await api("agent/inbox/"+input.id+"/decision","POST",{version:1,decision:"approve"})).status).toBe(409);
   expect(await (await api("review")).json()).toEqual([]);
-  const reopened=await (await api("tasks/"+original.id,"PATCH",{revision:changed.revision,completed:false})).json<{revision:number}>();
+  const reopened=await (await api("tasks/"+original.id,"PATCH",{revision:changed.revision,schedule:before})).json<{revision:number}>();
   expect((await api("review/"+input.id+"/decision","POST",{decision:"accept"})).status).toBe(409);
   const next=crypto.randomUUID();
   expect(await (await api("review","POST",{...input,id:next,revision:reopened.revision})).json()).toMatchObject({id:next,status:"pending"});

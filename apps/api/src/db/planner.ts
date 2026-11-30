@@ -30,6 +30,11 @@ export class SqlitePlannerDatabase implements PlannerDatabase {
 			.all()
 			.map((row) => task.parse(row.document));
 	}
+	deadlineDependents(id: string) {
+		return this.db.select().from(tasks)
+			.where(sql`json_extract(${tasks.document}, '$.deadlineEventId') = ${id}`)
+			.all().map(row => task.parse(row.document));
+	}
 	children(id: string) {
 		return this.db
 			.select({ document: tasks.document })
@@ -126,6 +131,16 @@ export class SqlitePlannerDatabase implements PlannerDatabase {
 			.orderBy(target)
 			.all()
 			.map((row) => row.id);
+	}
+	unfinishedPrerequisites(id: string, limit: number) {
+		return this.db
+			.select({ id: tasks.id, title: sql<string>`json_extract(${tasks.document}, '$.title')` })
+			.from(dependency)
+			.innerJoin(tasks, eq(dependency.prerequisite, tasks.id))
+			.where(and(eq(dependency.dependent, id), sql`json_extract(${tasks.document}, '$.completed') = 0`))
+			.orderBy(tasks.id)
+			.limit(limit)
+			.all();
 	}
 	reachable(id: string, direction: Direction) {
 		const [source, target] = this.columns(direction);

@@ -31,6 +31,64 @@ function plannerHarness() {
   }
   return { owner, planner, request };
 }
+
+it("maps an observed Google type to a private activity and updates existing running credit once", async () => {
+  const { planner, request } = plannerHarness();
+  await request("task-plugins/fitness", "PUT", { enabled: true });
+  const epoch = (await planner.fitnessImportEpoch())!;
+  const day = "2026-11-27";
+  const since = 1;
+  await planner.setWorkoutTracking("watch", since);
+  const row: RecordedWorkout = {
+    id: "workout",
+    activity: "sprint intervals",
+    start: day + "T12:00:00.000Z",
+    minutes: 22,
+    elapsedMinutes: 25,
+    km: 5,
+    running: false,
+  };
+  const apply = () =>
+    planner.applyWorkoutPage("watch", epoch, crypto.randomUUID(), [row], true, undefined, since);
+  const metric = async (id: string) =>
+    (await request(`plugin-metrics/fitness.${id}/series?from=${day}&to=2026-11-28`)).buckets[0].value;
+  const map = (provider: string, sourceType: string, activityId: string | null) =>
+    request("fitness/catalog/mapping", "PUT", { provider, sourceType, activityId });
+  await apply();
+  const [{ id }] = (await request("tasks")).tasks;
+  expect((await request("fitness/catalog")).types).toContainEqual({
+    provider: "google-health", sourceType: "SPRINT_INTERVALS", activityId: null, overridden: false,
+  });
+  const activity = await request("fitness/catalog/activities", "POST", {
+    label: "Track sprints", kind: "cardio", family: "run",
+  });
+  expect((await map("apple-health", "HKWorkoutActivityTypeHighIntensityIntervalTraining", activity.id)).types)
+    .toContainEqual({
+      provider: "apple-health", sourceType: "HIGH_INTENSITY_INTERVAL_TRAINING",
+      activityId: activity.id, overridden: true,
+    });
+  expect(await metric("run-distance")).toBeNull();
+
+  await map("google-health", "SPRINT_INTERVALS", activity.id);
+  await apply();
+  expect((await request("tasks")).tasks).toMatchObject([{ id, title: "Track sprints" }]);
+  expect(await request("tasks/" + id + "/details")).toMatchObject({
+    wearable: { activity: row.activity, exercise: { id: activity.id, label: "Track sprints" } },
+    subtypes: [{ data: { exerciseId: activity.id, activityKind: "cardio" } }],
+  });
+  expect(await metric("sessions")).toBe(1);
+  expect(await metric("run-distance")).toBe(5);
+  expect(await metric("run-minutes")).toBe(25);
+
+  const other = plannerHarness();
+  await other.request("task-plugins/fitness", "PUT", { enabled: true });
+  expect((await other.request("fitness/catalog")).activities).not.toContainEqual(activity);
+  await map("google-health", row.activity, null);
+  expect((await request("tasks")).tasks).toMatchObject([{ id, title: "Sprint intervals" }]);
+  expect(await metric("sessions")).toBe(1);
+  expect(await metric("run-distance")).toBeNull();
+});
+
 it("matches a date-only run, records an unplanned ride, reviews ambiguity and preserves one credit across replay and withdrawal", async () => {
   const { planner, request } = plannerHarness();
   await request("task-plugins/fitness", "PUT", { enabled: true });
