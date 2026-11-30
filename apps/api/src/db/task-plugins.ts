@@ -1,4 +1,4 @@
-import { and, eq, exists, gte, inArray, isNotNull, isNull, lte, min, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, exists, inArray, isNotNull, isNull, lte, min, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { taskSubtype, type TaskDetails, type TaskSubtype } from "../interfaces/task-plugins.ts";
 import type { PlannerStore } from "./planner.ts";
@@ -20,7 +20,7 @@ import {
 export type ClassificationJob = Pick<
 	typeof jobs.$inferSelect,
 	"taskId" | "token" | "attempts" | "rawInput"
->;
+> & { leaseUntil: number };
 function lease(job: ClassificationJob) {
 	return and(
 		eq(jobs.taskId, job.taskId),
@@ -154,7 +154,7 @@ export class SqliteTaskPluginDatabase {
 
 	summaryRows(ids: string[], enabledTypes: ReadonlySet<string>) {
 		const rows = this.db
-			.select({ task: tasks.document, jobId: jobs.taskId, due: jobs.due })
+			.select({ task: tasks.document, jobId: jobs.taskId, due: jobs.due, attempts: jobs.attempts })
 			.from(tasks)
 			.leftJoin(jobs, eq(tasks.id, jobs.taskId))
 			.where(inArray(tasks.id, ids))
@@ -199,8 +199,8 @@ export class SqliteTaskPluginDatabase {
 				skipped.set(taskId, set);
 			}
 		}
-		return rows.map(({ task, jobId, due }) => ({
-			task,
+		return rows.map(({ task, jobId, due, attempts }) => ({
+			task, due, attempts,
 			classification: classificationStatus(jobId === null ? undefined : due),
 			subtypes: matches.get(task.id) ?? [],
 			skipped: skipped.get(task.id),
@@ -318,33 +318,23 @@ export class SqliteTaskPluginDatabase {
 			.from(jobs)
 			.get()!.due;
 	}
-	claimDue(now: number, limit: number, leaseUntil: number, maxAttempts: number) {
-		this.db
-			.update(jobs)
-			.set({ due: null })
-			.where(and(lte(jobs.due, now), gte(jobs.attempts, maxAttempts)))
-			.run();
-		return this.db
-			.select({
-				taskId: jobs.taskId,
-				token: jobs.token,
-				attempts: jobs.attempts,
-				rawInput: jobs.rawInput,
-			})
-			.from(jobs)
-			.where(lte(jobs.due, now))
-			.orderBy(jobs.due, jobs.taskId)
-			.limit(limit)
-			.all()
-			.map((job) => {
-				const attempts = job.attempts + 1;
-				this.db
-					.update(jobs)
-					.set({ due: leaseUntil, attempts })
-					.where(eq(jobs.taskId, job.taskId))
-					.run();
-				return { ...job, attempts };
-			});
+	claimDue(now: number, limit: number, leaseUntil: number, maxAttempts: number, lookAhead = 0) {
+		// SQLite orders equal deadlines by rowid in the existing due index. A UUID
+		// tiebreaker would sort every row sharing a capture window before applying LIMIT.
+		const ready = this.db.select({
+			taskId: jobs.taskId, token: jobs.token, attempts: jobs.attempts, rawInput: jobs.rawInput,
+		}).from(jobs).where(lte(jobs.due, now)).orderBy(jobs.due, sql`rowid`).limit(limit + lookAhead).all();
+		const expired = ready.filter(job => job.attempts >= maxAttempts).map(job => job.taskId);
+		if (expired.length) this.db.update(jobs).set({ due: null }).where(inArray(jobs.taskId, expired)).run();
+		const eligible = ready.filter(job => job.attempts < maxAttempts);
+		const claimed = eligible.slice(0, limit);
+		if (claimed.length) this.db.update(jobs)
+			.set({ due: leaseUntil, attempts: sql`${jobs.attempts} + 1` })
+			.where(inArray(jobs.taskId, claimed.map(job => job.taskId))).run();
+		return {
+			jobs: claimed.map(job => ({ ...job, attempts: job.attempts + 1, leaseUntil })),
+			waiting: eligible.length - claimed.length,
+		};
 	}
 	finish(job: ClassificationJob) {
 		return !!this.db

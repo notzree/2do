@@ -375,6 +375,7 @@ apps/api/src/core/plugin-workflows.ts	152	PluginWorkflows.transition	current	tra
 apps/api/src/core/plugin-workflows.ts	226	PluginWorkflows.changed	this.clear	transition site	this.clear(task.id, typeId)
 apps/api/src/core/plugin-workflows.ts	428	PluginWorkflows.processDue	result	transition site	result = await handler(job.input, AbortSignal.timeout(leaseMs))
 apps/api/src/core/plugin-workflows.ts	429	PluginWorkflows.processDue	failed	transition site	failed = false
+apps/api/src/core/provider-deadline.ts	13	withProviderDeadline	setTimeout	transition site	setTimeout(() => { const error = new DOMException("Inference deadline exceeded", "TimeoutError"); timeout.reject(error); controller.abort(error); }, timeou
 apps/api/src/core/reminder-push.ts	50	sendReminderPush	headers.set	transition site	headers.set(name, String(value))
 apps/api/src/core/reminders.ts	79	nextDaily	day.add	transition site	day.add({ days: 1 })
 apps/api/src/core/reminders.ts	89	afterQuiet	local.toPlainDate().add	transition site	local.toPlainDate().add({ days: start > end && clock >= start ? 1 : 0 })
@@ -472,13 +473,15 @@ apps/api/src/core/shared-days.ts	395	SharedDays.message	page	transition site	pag
 apps/api/src/core/shared-days.ts	406	SharedDays.message	sizeBound	transition site	sizeBound += changes.reduce((size, change) => size + change.length, 0)
 apps/api/src/core/shared-days.ts	407	SharedDays.message	sizeBound	transition site	sizeBound = Y.encodeStateAsUpdate(doc).length
 apps/api/src/core/shared-days.ts	415	SharedDays.message	this.active.set	transition site	this.active.set(day, { doc: accepted.doc, sizeBound: accepted.sizeBound })
-apps/api/src/core/subtype-extraction.ts	105	SubtypeExtraction.processJob	data[key]	transition site	data[key] = { ...fieldGroupData(data, key), [nested]: values[path] }
-apps/api/src/core/subtype-extraction.ts	106	SubtypeExtraction.processJob	data[key]	transition site	data[key] = values[path]
-apps/api/src/core/subtype-extraction.ts	107	SubtypeExtraction.processJob	changed	transition site	changed = true
-apps/api/src/core/task-classification.ts	82	TaskClassification.processDue	results	transition site	results = new Map(response.map(({ taskId, scores }) => [taskId, scores]))
-apps/api/src/core/task-classification.ts	87	TaskClassification.processDue	results	transition site	results = new Map()
-apps/api/src/core/task-classification.ts	132	TaskClassification.settle	winner	transition site	winner = definition.id
-apps/api/src/core/task-classification.ts	133	TaskClassification.settle	highestScore	transition site	highestScore = score
+apps/api/src/core/subtype-extraction.ts	110	SubtypeExtraction.processJob	data[key]	transition site	data[key] = { ...fieldGroupData(data, key), [nested]: values[path] }
+apps/api/src/core/subtype-extraction.ts	111	SubtypeExtraction.processJob	data[key]	transition site	data[key] = values[path]
+apps/api/src/core/subtype-extraction.ts	112	SubtypeExtraction.processJob	changed	transition site	changed = true
+apps/api/src/core/task-classification.ts	61	TaskClassification.processDue.drain	job	transition site	job = await this.complete(commit, job, result, refill ? claimNext : undefined)
+apps/api/src/core/task-classification.ts	75	TaskClassification.evaluate	request	transition site	request = { job, title: task?.title, candidates }
+apps/api/src/core/task-classification.ts	88	TaskClassification.evaluate	scores	transition site	scores = results.find(result => result.taskId === job.taskId)?.scores ?? {}
+apps/api/src/core/task-classification.ts	117	TaskClassification.complete	projectionFailed	transition site	projectionFailed = true
+apps/api/src/core/task-classification.ts	171	TaskClassification.settle	winner	transition site	winner = definition.id
+apps/api/src/core/task-classification.ts	172	TaskClassification.settle	highestScore	transition site	highestScore = score
 apps/api/src/core/task-days.ts	22	shiftSchedule	Temporal.PlainDate.from(schedule.endDateExclusive)           .add	transition site	Temporal.PlainDate.from(schedule.endDateExclusive) .add({ days })
 apps/api/src/core/task-days.ts	27	shiftSchedule	Temporal.Instant.from(schedule.start)     .toZonedDateTimeISO(zone)     .add	transition site	Temporal.Instant.from(schedule.start) .toZonedDateTimeISO(zone) .add({ days })
 apps/api/src/core/task-days.ts	32	shiftSchedule	start.add	transition site	start.add(duration)
@@ -492,7 +495,10 @@ apps/api/src/core/task-plugins.ts	127	TaskPlugins	this.types.set	transition site
 apps/api/src/core/task-plugins.ts	140	TaskPlugins	this.features.set	transition site	this.features.set(feature.id, { consumer: plugin.id, feature })
 apps/api/src/core/task-plugins.ts	226	TaskPlugins.runFeature	byId.set	transition site	byId.set(record.id, record)
 apps/api/src/core/task-plugins.ts	235	TaskPlugins.setEnabled	this.db.setEnabled	transition site	this.db.setEnabled(id, enabled)
-apps/api/src/core/task-summaries.ts	100	TaskSummaries.setSkipped	this.plugins.db.setPromptSkipped	transition site	this.plugins.db.setPromptSkipped(taskId, promptId, skipped)
+apps/api/src/core/task-summaries.ts	39	TaskSummaries	nextAlarmCheck	0	46:this.nextAlarmCheck = now + overdueGraceMs
+apps/api/src/core/task-summaries.ts	46	TaskSummaries.read	this.nextAlarmCheck	transition site	this.nextAlarmCheck = now + overdueGraceMs
+apps/api/src/core/task-summaries.ts	65	TaskSummaries.project	oldest	transition site	oldest = { due, attempts }
+apps/api/src/core/task-summaries.ts	118	TaskSummaries.setSkipped	this.plugins.db.setPromptSkipped	transition site	this.plugins.db.setPromptSkipped(taskId, promptId, skipped)
 apps/api/src/core/workout-tracking.ts	97	WorkoutTracking.attach	this.planner.update	transition site	this.planner.update(target.id, { completed: true, revision: target.revision })
 apps/api/src/core/workout-tracking.ts	113	WorkoutTracking.attach	SQL	transition site	"UPDATE workout_task_link SET state=?,taskId=?,revision=?,subtypeRevision=?,metricSource=?,completedHere=? WHERE workoutId=?"
 apps/api/src/core/workout-tracking.ts	135	WorkoutTracking.project	this.planner.update	transition site	this.planner.update( task.id, { revision: task.revision, title: info.title, schedule: { type: "day", date: day }, }, {}, { classify: info.classify }, )
@@ -601,13 +607,13 @@ apps/api/src/db/plugin-workflows.ts	110	WorkflowDatabase.retry	this.db       .up
 apps/api/src/db/plugin-workflows.ts	110	WorkflowDatabase.retry	this.db       .update	transition site	this.db .update(workflowJobs)
 apps/api/src/db/reminders.ts	8	migrateReminders	SQL	transition site	`CREATE TABLE IF NOT EXISTS reminder_rule ( id TEXT PRIMARY KEY, taskId TEXT REFERENCES task(id) ON DELETE CASCADE, kind TEXT NOT NULL, document TEXT NOT N
 apps/api/src/db/reminders.ts	58	migrateReminders	SQL	transition site	`INSERT OR IGNORE INTO reminder_occurrence(ruleId,slot,anchor,source,expires) SELECT ruleId,coalesce(taskId,''),anchor,'',max(expires) FROM reminder_notice
-apps/api/src/db/subtype-extraction.ts	18	ExtractionQueue.enqueue	this.db       .insert	transition site	this.db .insert(jobs)
-apps/api/src/db/subtype-extraction.ts	29	ExtractionQueue.cancelTask	this.db.delete	transition site	this.db.delete(jobs)
-apps/api/src/db/subtype-extraction.ts	47	ExtractionQueue.claimDue	this.db.update(jobs).set	transition site	this.db.update(jobs).set(claimed)
-apps/api/src/db/subtype-extraction.ts	47	ExtractionQueue.claimDue	this.db.update	transition site	this.db.update(jobs)
-apps/api/src/db/subtype-extraction.ts	52	ExtractionQueue.finish	this.db.delete	transition site	this.db.delete(jobs)
-apps/api/src/db/subtype-extraction.ts	55	ExtractionQueue.retry	this.db       .update(jobs)       .set	transition site	this.db .update(jobs) .set({ due: Date.now() + 2000 * job.attempts })
-apps/api/src/db/subtype-extraction.ts	55	ExtractionQueue.retry	this.db       .update	transition site	this.db .update(jobs)
+apps/api/src/db/subtype-extraction.ts	20	ExtractionQueue.enqueue	this.db       .insert	transition site	this.db .insert(jobs)
+apps/api/src/db/subtype-extraction.ts	31	ExtractionQueue.cancelTask	this.db.delete	transition site	this.db.delete(jobs)
+apps/api/src/db/subtype-extraction.ts	51	ExtractionQueue.claimDue	this.db.update(jobs).set	transition site	this.db.update(jobs).set(claimed)
+apps/api/src/db/subtype-extraction.ts	51	ExtractionQueue.claimDue	this.db.update	transition site	this.db.update(jobs)
+apps/api/src/db/subtype-extraction.ts	56	ExtractionQueue.finish	this.db.delete	transition site	this.db.delete(jobs)
+apps/api/src/db/subtype-extraction.ts	59	ExtractionQueue.retry	this.db       .update(jobs)       .set	transition site	this.db .update(jobs) .set({ due: Date.now() + 2000 * job.attempts })
+apps/api/src/db/subtype-extraction.ts	59	ExtractionQueue.retry	this.db       .update	transition site	this.db .update(jobs)
 apps/api/src/db/task-plugins.ts	67	SqliteTaskPluginDatabase	this.workflows	transition site	this.workflows = new WorkflowDatabase(db)
 apps/api/src/db/task-plugins.ts	68	SqliteTaskPluginDatabase	this.reports	transition site	this.reports = new SqlitePluginReportDatabase(db)
 apps/api/src/db/task-plugins.ts	106	SqliteTaskPluginDatabase.setEnabled	this.db .insert	transition site	this.db .insert(installations)
@@ -627,13 +633,13 @@ apps/api/src/db/task-plugins.ts	267	SqliteTaskPluginDatabase.supersedeCaptureInp
 apps/api/src/db/task-plugins.ts	267	SqliteTaskPluginDatabase.supersedeCaptureInput	this.db .update	transition site	this.db .update(jobs)
 apps/api/src/db/task-plugins.ts	284	SqliteTaskPluginDatabase.requestClassification	this.db .insert	transition site	this.db .insert(jobs)
 apps/api/src/db/task-plugins.ts	295	SqliteTaskPluginDatabase.saveResult	this.db .insert	transition site	this.db .insert(classificationResults)
-apps/api/src/db/task-plugins.ts	322	SqliteTaskPluginDatabase.claimDue	this.db .update(jobs) .set	transition site	this.db .update(jobs) .set({ due: null })
-apps/api/src/db/task-plugins.ts	322	SqliteTaskPluginDatabase.claimDue	this.db .update	transition site	this.db .update(jobs)
-apps/api/src/db/task-plugins.ts	341	SqliteTaskPluginDatabase.claimDue	this.db .update(jobs) .set	transition site	this.db .update(jobs) .set({ due: leaseUntil, attempts })
-apps/api/src/db/task-plugins.ts	341	SqliteTaskPluginDatabase.claimDue	this.db .update	transition site	this.db .update(jobs)
-apps/api/src/db/task-plugins.ts	350	SqliteTaskPluginDatabase.finish	this.db .delete	transition site	this.db .delete(jobs)
-apps/api/src/db/task-plugins.ts	357	SqliteTaskPluginDatabase.retry	this.db .update(jobs) .set	transition site	this.db .update(jobs) .set({ due })
-apps/api/src/db/task-plugins.ts	357	SqliteTaskPluginDatabase.retry	this.db .update	transition site	this.db .update(jobs)
+apps/api/src/db/task-plugins.ts	328	SqliteTaskPluginDatabase.claimDue	this.db.update(jobs).set	transition site	this.db.update(jobs).set({ due: null })
+apps/api/src/db/task-plugins.ts	328	SqliteTaskPluginDatabase.claimDue	this.db.update	transition site	this.db.update(jobs)
+apps/api/src/db/task-plugins.ts	331	SqliteTaskPluginDatabase.claimDue	this.db.update(jobs) .set	transition site	this.db.update(jobs) .set({ due: leaseUntil, attempts: sql`${jobs.attempts} + 1` })
+apps/api/src/db/task-plugins.ts	331	SqliteTaskPluginDatabase.claimDue	this.db.update	transition site	this.db.update(jobs)
+apps/api/src/db/task-plugins.ts	340	SqliteTaskPluginDatabase.finish	this.db .delete	transition site	this.db .delete(jobs)
+apps/api/src/db/task-plugins.ts	347	SqliteTaskPluginDatabase.retry	this.db .update(jobs) .set	transition site	this.db .update(jobs) .set({ due })
+apps/api/src/db/task-plugins.ts	347	SqliteTaskPluginDatabase.retry	this.db .update	transition site	this.db .update(jobs)
 apps/api/src/extractors/clairic.ts	58	clairicExtractor	values[field.path]	transition site	values[field.path] = z.number().parse(item.value)
 apps/api/src/extractors/clairic.ts	60	clairicExtractor	values[field.path]	transition site	values[field.path] = z.string().parse(item.value)
 apps/api/src/extractors/clairic.ts	61	clairicExtractor	values[field.path]	transition site	values[field.path] = z.boolean().parse(item.value)
@@ -708,59 +714,59 @@ apps/api/src/routes/reminders.ts	115	reminderRoutes	service.set	transition site	
 apps/api/src/routes/reminders.ts	126	reminderRoutes	service.remove	transition site	service.remove(c.req.valid("param").id)
 apps/api/src/routes/reminders.ts	148	reminderRoutes	service.subscribe	transition site	service.subscribe(c.req.valid("param").id, c.req.valid("json"))
 apps/api/src/routes/reminders.ts	153	reminderRoutes	service.unsubscribe	transition site	service.unsubscribe(c.req.valid("param").id)
-apps/api/src/routes/shared-day-gateway.ts	36	module	id	transition site	id = owner === "me" ? namespace.idFromName(session.identity) : namespace.idFromString(owner)
-apps/api/src/routes/shared-day-gateway.ts	41	module	request.headers.set	transition site	request.headers.set("X-2do-Room-Viewer", viewer)
-apps/api/src/routes/shared-day-gateway.ts	42	module	request.headers.set	transition site	request.headers.set("X-2do-Room-Expires", String(session.expires ?? 0))
+apps/api/src/routes/shared-day-gateway.ts	40	module	id	transition site	id = owner === "me" ? namespace.idFromName(session.identity) : namespace.idFromString(owner)
+apps/api/src/routes/shared-day-gateway.ts	45	module	request.headers.set	transition site	request.headers.set("X-2do-Room-Viewer", viewer)
+apps/api/src/routes/shared-day-gateway.ts	46	module	request.headers.set	transition site	request.headers.set("X-2do-Room-Expires", String(session.expires ?? 0))
 apps/api/src/routes/task-summaries.ts	50	taskSummaryRoutes	summaries.setSkipped	transition site	summaries.setSkipped(id, promptId, c.req.valid("json").skipped)
 apps/api/src/routes/tasks.ts	396	plannerRoutes	planner.update	transition site	planner.update(id, patch, timing)
 apps/api/src/routes/tasks.ts	411	plannerRoutes	plugins.setEnabled	transition site	plugins.setEnabled(pluginId, enabled)
 apps/api/src/routes/tasks.ts	416	plannerRoutes	planner.remove	transition site	planner.remove( c.req.valid("param").id, expectedRevision === undefined ? undefined : Number(expectedRevision), )
 apps/api/src/routes/tasks.ts	430	plannerRoutes	planner.setDependency	transition site	planner.setDependency(c.req.valid("param"), true, expectedRevision === undefined ? undefined : Number(expectedRevision))
 apps/api/src/routes/tasks.ts	435	plannerRoutes	planner.setDependency	transition site	planner.setDependency(c.req.valid("param"), false, expectedRevision === undefined ? undefined : Number(expectedRevision))
-apps/api/src/user-planner.ts	130	UserPlanner	SQL	transition site	"UPDATE workout_task_link SET completedHere=0 WHERE taskId=? AND completedHere=1"
-apps/api/src/user-planner.ts	138	UserPlanner	this.store           .update(taskCaptures)           .set	transition site	this.store .update(taskCaptures) .set({ currentInput: false })
-apps/api/src/user-planner.ts	138	UserPlanner	this.store           .update	transition site	this.store .update(taskCaptures)
-apps/api/src/user-planner.ts	165	UserPlanner	this.tracking.remove	transition site	this.tracking.remove(id)
-apps/api/src/user-planner.ts	168	UserPlanner.setWorkoutTracking	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put("workout-tracking", { account, since })
-apps/api/src/user-planner.ts	170	UserPlanner.setWorkoutTracking	SQL	transition site	"UPDATE agent_inbox SET status='stale' WHERE status='pending' AND id IN (SELECT question FROM workout_task_link WHERE state='review')"
-apps/api/src/user-planner.ts	173	UserPlanner.setWorkoutTracking	SQL	transition site	"DELETE FROM workout_task_link WHERE state='review'"
-apps/api/src/user-planner.ts	230	UserPlanner.applyWorkoutPage	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put("workout-completed-scan", { account, epoch, scan })
-apps/api/src/user-planner.ts	261	UserPlanner.clearWearableWorkouts	this.ctx.storage.kv.delete	transition site	this.ctx.storage.kv.delete("workout-tracking")
-apps/api/src/user-planner.ts	262	UserPlanner.clearWearableWorkouts	this.ctx.storage.kv.delete	transition site	this.ctx.storage.kv.delete("workout-completed-scan")
-apps/api/src/user-planner.ts	263	UserPlanner.clearWearableWorkouts	this.fitnessImports.clear	transition site	this.fitnessImports.clear(account)
-apps/api/src/user-planner.ts	295	UserPlanner.publishCalendar	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put("agent-calendar:enabled:" + account, true)
-apps/api/src/user-planner.ts	309	UserPlanner.publishCalendar	this.ctx.storage.kv.delete	transition site	this.ctx.storage.kv.delete(calendarDeleteRequest + link.remoteId)
-apps/api/src/user-planner.ts	310	UserPlanner.publishCalendar	this.ctx.storage.kv.delete	transition site	this.ctx.storage.kv.delete(calendarDeletionLock + id)
-apps/api/src/user-planner.ts	329	UserPlanner.cancelCalendarDeletions	this.ctx.storage.kv.delete	transition site	this.ctx.storage.kv.delete(key)
-apps/api/src/user-planner.ts	341	UserPlanner.requireCalendarExport	enabled	transition site	enabled = this.ctx.storage.kv.get<boolean>(key) ?? (state?.account === account && !!state.enabled)
-apps/api/src/user-planner.ts	343	UserPlanner.requireCalendarExport	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put(key, enabled)
-apps/api/src/user-planner.ts	353	UserPlanner.setCalendarExportEnabled	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put("agent-calendar:enabled:" + account, enabled)
-apps/api/src/user-planner.ts	376	UserPlanner.requestCalendarDeletion	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put(calendarDeleteRequest + link.remoteId, revision)
-apps/api/src/user-planner.ts	389	UserPlanner.beginCalendarDeletion	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put(calendarDeletionLock + id, revision)
-apps/api/src/user-planner.ts	413	UserPlanner.finishCalendarExport	this.ctx.storage.kv.delete	transition site	this.ctx.storage.kv.delete(calendarDeletionLock + id)
-apps/api/src/user-planner.ts	423	UserPlanner.finishCalendarExport	this.ctx.storage.kv.delete	transition site	this.ctx.storage.kv.delete(calendarDeleteRequest + remoteId)
-apps/api/src/user-planner.ts	432	UserPlanner.scheduleNextAlarm	txn.deleteAlarm	transition site	txn.deleteAlarm()
-apps/api/src/user-planner.ts	433	UserPlanner.scheduleNextAlarm	txn.setAlarm	transition site	txn.setAlarm(due)
-apps/api/src/user-planner.ts	475	UserPlanner	this.store         .update(inboxRows)         .set	transition site	this.store .update(inboxRows) .set({ status: "queued", due: null })
-apps/api/src/user-planner.ts	475	UserPlanner	this.store         .update	transition site	this.store .update(inboxRows)
-apps/api/src/user-planner.ts	613	UserPlanner.runAgentChange.execute	taskTitles[id]	transition site	taskTitles[id] ??= title
-apps/api/src/user-planner.ts	614	UserPlanner.runAgentChange.execute	calendars.set	transition site	calendars.set(calendar.remoteId, calendar)
-apps/api/src/user-planner.ts	615	UserPlanner.runAgentChange.execute	required.add	transition site	required.add(effect)
-apps/api/src/user-planner.ts	616	UserPlanner.runAgentChange.execute	needsReview	transition site	needsReview = true
-apps/api/src/user-planner.ts	688	UserPlanner.runAgentStep	change.field	transition site	change.field = "day_page " + command.args.date + " · paragraph " + edit.anchor
-apps/api/src/user-planner.ts	689	UserPlanner.runAgentStep	change.before	transition site	change.before = edit.expectedText
-apps/api/src/user-planner.ts	690	UserPlanner.runAgentStep	change.after	transition site	change.after = edit.text
-apps/api/src/user-planner.ts	723	UserPlanner.runAgentStep	previous[change.field.split(" · ")[1]]	transition site	previous[change.field.split(" · ")[1]] = change.before
-apps/api/src/user-planner.ts	751	UserPlanner.prepareTaskCreate	body.id	transition site	body.id ??= taskUuid(digest)
-apps/api/src/user-planner.ts	757	UserPlanner.prepareTaskCreate	body.titleContext	transition site	body.titleContext = { timeZone: zone, referenceDate: day, ...body.titleContext }
-apps/api/src/user-planner.ts	759	UserPlanner.prepareTaskCreate	body.schedule	transition site	body.schedule = { type: "day", date: body.titleContext.defaultDate ?? day }
-apps/api/src/user-planner.ts	776	UserPlanner.groupAgentChanges	request	transition site	request = plannerToolRequest(step.operation, step.args)
-apps/api/src/user-planner.ts	813	UserPlanner.startConnectionGuide	result	transition site	result = await runElicitingTool(this.googleGuide(), { workflow: id, tool: guideTool, args })
-apps/api/src/user-planner.ts	835	UserPlanner.setMailConsent	this.ctx.storage.kv.delete	transition site	this.ctx.storage.kv.delete("gmail-history-generation")
-apps/api/src/user-planner.ts	837	UserPlanner.setMailConsent	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put("gmail-history-generation", historyGeneration)
-apps/api/src/user-planner.ts	1039	UserPlanner.admitWorkspaceTurn	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put(grantKey,generation)
-apps/api/src/user-planner.ts	1047	UserPlanner.admitWorkspaceTurn	SQL	transition site	"INSERT OR IGNORE INTO agent_device_origin(chat,submission,claim) VALUES(?,?,?)"
-apps/api/src/user-planner.ts	1132	UserPlanner.fetch	response.headers.set	transition site	response.headers.set(plannerScopeHeader, scope)
+apps/api/src/user-planner.ts	132	UserPlanner	SQL	transition site	"UPDATE workout_task_link SET completedHere=0 WHERE taskId=? AND completedHere=1"
+apps/api/src/user-planner.ts	140	UserPlanner	this.store           .update(taskCaptures)           .set	transition site	this.store .update(taskCaptures) .set({ currentInput: false })
+apps/api/src/user-planner.ts	140	UserPlanner	this.store           .update	transition site	this.store .update(taskCaptures)
+apps/api/src/user-planner.ts	167	UserPlanner	this.tracking.remove	transition site	this.tracking.remove(id)
+apps/api/src/user-planner.ts	170	UserPlanner.setWorkoutTracking	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put("workout-tracking", { account, since })
+apps/api/src/user-planner.ts	172	UserPlanner.setWorkoutTracking	SQL	transition site	"UPDATE agent_inbox SET status='stale' WHERE status='pending' AND id IN (SELECT question FROM workout_task_link WHERE state='review')"
+apps/api/src/user-planner.ts	175	UserPlanner.setWorkoutTracking	SQL	transition site	"DELETE FROM workout_task_link WHERE state='review'"
+apps/api/src/user-planner.ts	232	UserPlanner.applyWorkoutPage	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put("workout-completed-scan", { account, epoch, scan })
+apps/api/src/user-planner.ts	263	UserPlanner.clearWearableWorkouts	this.ctx.storage.kv.delete	transition site	this.ctx.storage.kv.delete("workout-tracking")
+apps/api/src/user-planner.ts	264	UserPlanner.clearWearableWorkouts	this.ctx.storage.kv.delete	transition site	this.ctx.storage.kv.delete("workout-completed-scan")
+apps/api/src/user-planner.ts	265	UserPlanner.clearWearableWorkouts	this.fitnessImports.clear	transition site	this.fitnessImports.clear(account)
+apps/api/src/user-planner.ts	297	UserPlanner.publishCalendar	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put("agent-calendar:enabled:" + account, true)
+apps/api/src/user-planner.ts	311	UserPlanner.publishCalendar	this.ctx.storage.kv.delete	transition site	this.ctx.storage.kv.delete(calendarDeleteRequest + link.remoteId)
+apps/api/src/user-planner.ts	312	UserPlanner.publishCalendar	this.ctx.storage.kv.delete	transition site	this.ctx.storage.kv.delete(calendarDeletionLock + id)
+apps/api/src/user-planner.ts	331	UserPlanner.cancelCalendarDeletions	this.ctx.storage.kv.delete	transition site	this.ctx.storage.kv.delete(key)
+apps/api/src/user-planner.ts	343	UserPlanner.requireCalendarExport	enabled	transition site	enabled = this.ctx.storage.kv.get<boolean>(key) ?? (state?.account === account && !!state.enabled)
+apps/api/src/user-planner.ts	345	UserPlanner.requireCalendarExport	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put(key, enabled)
+apps/api/src/user-planner.ts	355	UserPlanner.setCalendarExportEnabled	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put("agent-calendar:enabled:" + account, enabled)
+apps/api/src/user-planner.ts	378	UserPlanner.requestCalendarDeletion	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put(calendarDeleteRequest + link.remoteId, revision)
+apps/api/src/user-planner.ts	391	UserPlanner.beginCalendarDeletion	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put(calendarDeletionLock + id, revision)
+apps/api/src/user-planner.ts	415	UserPlanner.finishCalendarExport	this.ctx.storage.kv.delete	transition site	this.ctx.storage.kv.delete(calendarDeletionLock + id)
+apps/api/src/user-planner.ts	425	UserPlanner.finishCalendarExport	this.ctx.storage.kv.delete	transition site	this.ctx.storage.kv.delete(calendarDeleteRequest + remoteId)
+apps/api/src/user-planner.ts	439	UserPlanner.scheduleNextAlarm	txn.deleteAlarm	transition site	txn.deleteAlarm()
+apps/api/src/user-planner.ts	440	UserPlanner.scheduleNextAlarm	txn.setAlarm	transition site	txn.setAlarm(due)
+apps/api/src/user-planner.ts	482	UserPlanner	this.store         .update(inboxRows)         .set	transition site	this.store .update(inboxRows) .set({ status: "queued", due: null })
+apps/api/src/user-planner.ts	482	UserPlanner	this.store         .update	transition site	this.store .update(inboxRows)
+apps/api/src/user-planner.ts	622	UserPlanner.runAgentChange.execute	taskTitles[id]	transition site	taskTitles[id] ??= title
+apps/api/src/user-planner.ts	623	UserPlanner.runAgentChange.execute	calendars.set	transition site	calendars.set(calendar.remoteId, calendar)
+apps/api/src/user-planner.ts	624	UserPlanner.runAgentChange.execute	required.add	transition site	required.add(effect)
+apps/api/src/user-planner.ts	625	UserPlanner.runAgentChange.execute	needsReview	transition site	needsReview = true
+apps/api/src/user-planner.ts	697	UserPlanner.runAgentStep	change.field	transition site	change.field = "day_page " + command.args.date + " · paragraph " + edit.anchor
+apps/api/src/user-planner.ts	698	UserPlanner.runAgentStep	change.before	transition site	change.before = edit.expectedText
+apps/api/src/user-planner.ts	699	UserPlanner.runAgentStep	change.after	transition site	change.after = edit.text
+apps/api/src/user-planner.ts	732	UserPlanner.runAgentStep	previous[change.field.split(" · ")[1]]	transition site	previous[change.field.split(" · ")[1]] = change.before
+apps/api/src/user-planner.ts	760	UserPlanner.prepareTaskCreate	body.id	transition site	body.id ??= taskUuid(digest)
+apps/api/src/user-planner.ts	766	UserPlanner.prepareTaskCreate	body.titleContext	transition site	body.titleContext = { timeZone: zone, referenceDate: day, ...body.titleContext }
+apps/api/src/user-planner.ts	768	UserPlanner.prepareTaskCreate	body.schedule	transition site	body.schedule = { type: "day", date: body.titleContext.defaultDate ?? day }
+apps/api/src/user-planner.ts	785	UserPlanner.groupAgentChanges	request	transition site	request = plannerToolRequest(step.operation, step.args)
+apps/api/src/user-planner.ts	822	UserPlanner.startConnectionGuide	result	transition site	result = await runElicitingTool(this.googleGuide(), { workflow: id, tool: guideTool, args })
+apps/api/src/user-planner.ts	844	UserPlanner.setMailConsent	this.ctx.storage.kv.delete	transition site	this.ctx.storage.kv.delete("gmail-history-generation")
+apps/api/src/user-planner.ts	846	UserPlanner.setMailConsent	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put("gmail-history-generation", historyGeneration)
+apps/api/src/user-planner.ts	1048	UserPlanner.admitWorkspaceTurn	this.ctx.storage.kv.put	transition site	this.ctx.storage.kv.put(grantKey,generation)
+apps/api/src/user-planner.ts	1056	UserPlanner.admitWorkspaceTurn	SQL	transition site	"INSERT OR IGNORE INTO agent_device_origin(chat,submission,claim) VALUES(?,?,?)"
+apps/api/src/user-planner.ts	1141	UserPlanner.fetch	response.headers.set	transition site	response.headers.set(plannerScopeHeader, scope)
 apps/api/vite.config.ts	17	module.config	worker.compatibility_flags	transition site	worker.compatibility_flags = [ ...(worker.compatibility_flags ?? []), "legacy_module_registry", ]
 apps/web/client/agenda.tsx	24	TaskList	folded	useState<Set<string>>(new Set())	36:setFolded((prev) => { const next = new Set(prev); if (!next.delete(id)) next.add(id); return next; })
 apps/web/client/agenda.tsx	125	Agenda	title	useState("")	147:setTitle((current) => (current === title ? "" : current)) | 174:setTitle(e.target.value)
@@ -1577,29 +1583,31 @@ apps/web/client/task-hints.tsx	69	PromptPreference	mutation.mutate	transition si
 apps/web/client/task-hints.tsx	95	InspectorPrompt	setEditing	transition site	setEditing(!editing)
 apps/web/client/task-hints.tsx	229	TaskHints	setPanel	transition site	setPanel(expanded ? "closed" : "open")
 apps/web/client/task-plugin-api.ts	55	useTaskPlugins	queryClient.setQueryData	transition site	queryClient.setQueryData<TaskPluginInstallation[]>(queryKey, (current) => current?.map((plugin) => (plugin.id === updated.id ? updated : plugin)), )
-apps/web/client/task-subtypes.tsx	178	SubtypeCard	draft	useState<{ base: TaskSubtype; values: FieldValues }>()	192:setDraft(undefined) | 244:setDraft(undefined) | 256:setDraft((current) => ({ base: current?.base ?? subtype, values: { ...(current?.values ?? values), [name]: value }, })) | 334:setDraft(undefined)
-apps/web/client/task-subtypes.tsx	179	SubtypeCard	validationError	useState("")	190:setValidationError("") | 209:setValidationError(cause instanceof Error ? cause.message : "Check the subtype fields.") | 245:setValidationError("") | 335:setValidationError("")
-apps/web/client/task-subtypes.tsx	180	SubtypeCard	removeRevision	useState<string>()	193:setRemoveRevision(undefined) | 277:setRemoveRevision(subtype?.revision) | 353:setRemoveRevision(undefined)
-apps/web/client/task-subtypes.tsx	35	useTaskDetails	queryClient.setQueryData	transition site	queryClient.setQueryData<TaskDetails>( queryKey, (current) => current && { ...current, subtypes: [...current.subtypes.filter((s) => s.typeId !== subtype.ty
-apps/web/client/task-subtypes.tsx	190	SubtypeCard	setValidationError	transition site	setValidationError("")
-apps/web/client/task-subtypes.tsx	192	SubtypeCard	setDraft	transition site	setDraft(undefined)
-apps/web/client/task-subtypes.tsx	193	SubtypeCard	setRemoveRevision	transition site	setRemoveRevision(undefined)
-apps/web/client/task-subtypes.tsx	207	SubtypeCard.submit	mutation.mutate	transition site	mutation.mutate({ revision: draft.base.revision, data: updated })
-apps/web/client/task-subtypes.tsx	209	SubtypeCard.submit	setValidationError	transition site	setValidationError(cause instanceof Error ? cause.message : "Check the subtype fields.")
-apps/web/client/task-subtypes.tsx	222	SubtypeCard	mutation.mutate	transition site	mutation.mutate({ revision: subtype?.revision ?? null, data: definition.initialData ?? {}, })
-apps/web/client/task-subtypes.tsx	244	SubtypeCard	setDraft	transition site	setDraft(undefined)
-apps/web/client/task-subtypes.tsx	245	SubtypeCard	setValidationError	transition site	setValidationError("")
-apps/web/client/task-subtypes.tsx	256	SubtypeCard	setDraft	transition site	setDraft((current) => ({ base: current?.base ?? subtype, values: { ...(current?.values ?? values), [name]: value }, }))
-apps/web/client/task-subtypes.tsx	277	SubtypeCard	setRemoveRevision	transition site	setRemoveRevision(subtype?.revision)
-apps/web/client/task-subtypes.tsx	334	SubtypeCard	setDraft	transition site	setDraft(undefined)
-apps/web/client/task-subtypes.tsx	335	SubtypeCard	setValidationError	transition site	setValidationError("")
-apps/web/client/task-subtypes.tsx	353	SubtypeCard	setRemoveRevision	transition site	setRemoveRevision(undefined)
-apps/web/client/task-subtypes.tsx	354	SubtypeCard	mutation.mutate	transition site	mutation.mutate({ revision, data: null })
-apps/web/client/task-subtypes.tsx	499	TaskSubtypes	classify.mutate	transition site	classify.mutate()
-apps/web/client/task-summary-api.ts	46	summaryIds	ids.add	transition site	ids.add(task.id)
-apps/web/client/task-summary-api.ts	48	summaryIds	ids.add	transition site	ids.add(task.id)
-apps/web/client/task-summary-api.ts	50	summaryIds	ids.add	transition site	ids.add(task.id)
-apps/web/client/task-summary-api.ts	94	summaryBatches	i	transition site	i += summaryBatchSize
+apps/web/client/task-polling.ts	14	taskPollInterval	since	transition site	since = now
+apps/web/client/task-polling.ts	15	taskPollInterval	busySince.set	transition site	busySince.set(data, since)
+apps/web/client/task-subtypes.tsx	181	SubtypeCard	draft	useState<{ base: TaskSubtype; values: FieldValues }>()	195:setDraft(undefined) | 247:setDraft(undefined) | 259:setDraft((current) => ({ base: current?.base ?? subtype, values: { ...(current?.values ?? values), [name]: value }, })) | 337:setDraft(undefined)
+apps/web/client/task-subtypes.tsx	182	SubtypeCard	validationError	useState("")	193:setValidationError("") | 212:setValidationError(cause instanceof Error ? cause.message : "Check the subtype fields.") | 248:setValidationError("") | 338:setValidationError("")
+apps/web/client/task-subtypes.tsx	183	SubtypeCard	removeRevision	useState<string>()	196:setRemoveRevision(undefined) | 280:setRemoveRevision(subtype?.revision) | 356:setRemoveRevision(undefined)
+apps/web/client/task-subtypes.tsx	38	useTaskDetails	queryClient.setQueryData	transition site	queryClient.setQueryData<TaskDetails>( queryKey, (current) => current && { ...current, subtypes: [...current.subtypes.filter((s) => s.typeId !== subtype.ty
+apps/web/client/task-subtypes.tsx	193	SubtypeCard	setValidationError	transition site	setValidationError("")
+apps/web/client/task-subtypes.tsx	195	SubtypeCard	setDraft	transition site	setDraft(undefined)
+apps/web/client/task-subtypes.tsx	196	SubtypeCard	setRemoveRevision	transition site	setRemoveRevision(undefined)
+apps/web/client/task-subtypes.tsx	210	SubtypeCard.submit	mutation.mutate	transition site	mutation.mutate({ revision: draft.base.revision, data: updated })
+apps/web/client/task-subtypes.tsx	212	SubtypeCard.submit	setValidationError	transition site	setValidationError(cause instanceof Error ? cause.message : "Check the subtype fields.")
+apps/web/client/task-subtypes.tsx	225	SubtypeCard	mutation.mutate	transition site	mutation.mutate({ revision: subtype?.revision ?? null, data: definition.initialData ?? {}, })
+apps/web/client/task-subtypes.tsx	247	SubtypeCard	setDraft	transition site	setDraft(undefined)
+apps/web/client/task-subtypes.tsx	248	SubtypeCard	setValidationError	transition site	setValidationError("")
+apps/web/client/task-subtypes.tsx	259	SubtypeCard	setDraft	transition site	setDraft((current) => ({ base: current?.base ?? subtype, values: { ...(current?.values ?? values), [name]: value }, }))
+apps/web/client/task-subtypes.tsx	280	SubtypeCard	setRemoveRevision	transition site	setRemoveRevision(subtype?.revision)
+apps/web/client/task-subtypes.tsx	337	SubtypeCard	setDraft	transition site	setDraft(undefined)
+apps/web/client/task-subtypes.tsx	338	SubtypeCard	setValidationError	transition site	setValidationError("")
+apps/web/client/task-subtypes.tsx	356	SubtypeCard	setRemoveRevision	transition site	setRemoveRevision(undefined)
+apps/web/client/task-subtypes.tsx	357	SubtypeCard	mutation.mutate	transition site	mutation.mutate({ revision, data: null })
+apps/web/client/task-subtypes.tsx	502	TaskSubtypes	classify.mutate	transition site	classify.mutate()
+apps/web/client/task-summary-api.ts	47	summaryIds	ids.add	transition site	ids.add(task.id)
+apps/web/client/task-summary-api.ts	49	summaryIds	ids.add	transition site	ids.add(task.id)
+apps/web/client/task-summary-api.ts	51	summaryIds	ids.add	transition site	ids.add(task.id)
+apps/web/client/task-summary-api.ts	95	summaryBatches	i	transition site	i += summaryBatchSize
 apps/web/client/task-title.tsx	14	TaskTitle	button.current	useRef<HTMLButtonElement | null>(null)	70:button.current = node
 apps/web/client/task-title.tsx	15	TaskTitle	input.current	useRef<HTMLInputElement>(null)	via caller, initializer or ref binding
 apps/web/client/task-title.tsx	16	TaskTitle	saving.current	useRef(false)	50:saving.current = true | 53:saving.current = false

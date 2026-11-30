@@ -40,5 +40,19 @@
     "exit": 0,
     "status": "conforms",
     "observations": 5
+  },
+  {
+    "model": "ClassificationDispatch",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "conforms",
+    "observations": 4
+  },
+  {
+    "model": "ClassificationDispatch",
+    "check": "NoSiblingRollback",
+    "exit": 0,
+    "status": "conforms",
+    "observations": 4
   }
 ]

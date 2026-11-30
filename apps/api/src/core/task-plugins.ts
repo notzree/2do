@@ -256,18 +256,6 @@ export class TaskPlugins {
 		});
 	}
 
-	incompatibleTypes(taskId: string) {
-		return new Set(
-			this.db
-				.storedTypes(taskId)
-				.filter(
-					(row) =>
-						row.version !== this.types.get(row.typeId)?.definition.schemaVersion,
-				)
-				.map((row) => row.typeId),
-		);
-	}
-
 	private getTask(id: string) {
 		const task = this.planner.task(id);
 		if (!task) throw new PlannerError(404, "Task not found");

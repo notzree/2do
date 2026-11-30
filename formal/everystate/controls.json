@@ -499,6 +499,143 @@
     "trace": []
   },
   {
+    "model": "ClassificationDispatch",
+    "check": "HeldPeerProgress",
+    "configuration": "prior classification queue",
+    "exit": 13,
+    "trace": [
+      null,
+      "Claim",
+      "Prepare",
+      "Prepare",
+      "Answer"
+    ]
+  },
+  {
+    "model": "ClassificationDispatch",
+    "check": "HeldPeerProgress",
+    "configuration": "isolated classification attempts",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "ClassificationDispatch",
+    "check": "InvalidInputProgress",
+    "configuration": "prior classification queue",
+    "exit": 13,
+    "trace": [
+      null
+    ]
+  },
+  {
+    "model": "ClassificationDispatch",
+    "check": "InvalidInputProgress",
+    "configuration": "isolated classification attempts",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "ClassificationDispatch",
+    "check": "NoSiblingRollback",
+    "configuration": "prior classification queue",
+    "exit": 12,
+    "trace": [
+      null,
+      "Claim",
+      "Prepare",
+      "Answer",
+      "Prepare",
+      "Answer",
+      "Batch"
+    ]
+  },
+  {
+    "model": "ClassificationDispatch",
+    "check": "NoSiblingRollback",
+    "configuration": "isolated classification attempts",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "ClassificationDeadline",
+    "check": "LocalWaitTerminates",
+    "configuration": "prior classification queue",
+    "exit": 13,
+    "trace": [
+      null,
+      "Tick",
+      "Tick"
+    ]
+  },
+  {
+    "model": "ClassificationDeadline",
+    "check": "LocalWaitTerminates",
+    "configuration": "isolated classification attempts",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "ClassificationWake",
+    "check": "ObservedOverdueHasWake",
+    "configuration": "prior classification queue",
+    "exit": 12,
+    "trace": [
+      null,
+      "Read"
+    ]
+  },
+  {
+    "model": "ClassificationWake",
+    "check": "ObservedOverdueHasWake",
+    "configuration": "isolated classification attempts",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "ClassificationPoll",
+    "check": "SlowWhenUnchanged",
+    "configuration": "prior classification queue",
+    "exit": 12,
+    "trace": [
+      null,
+      "Changed",
+      "Same",
+      "Same"
+    ]
+  },
+  {
+    "model": "ClassificationPoll",
+    "check": "SlowWhenUnchanged",
+    "configuration": "isolated classification attempts",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "ClassificationPoll",
+    "check": "BackOffOnError",
+    "configuration": "prior classification queue",
+    "exit": 12,
+    "trace": [
+      null,
+      "Changed",
+      "ReadError"
+    ]
+  },
+  {
+    "model": "ClassificationPoll",
+    "check": "BackOffOnError",
+    "configuration": "isolated classification attempts",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "ClassificationDispatch",
+    "check": "WorkerDispatchTrace",
+    "configuration": "prior classification queue",
+    "exit": 20,
+    "trace": []
+  },
+  {
     "model": "TaskGraph",
     "check": "NoTwoCycle",
     "configuration": "original guard",

@@ -1,5 +1,7 @@
 # 2do state-machine repairs
 
+The [classification queue audit](CLASSIFICATION.md) adds eight bounded models, a workerd conformance trace, failure controls, and a before/after performance measurement. The current catalog has 76 models. The figures below describe the original audit.
+
 All 18 defects in the [original audit](AUDIT.md) are fixed in the local working tree. After the three implementation agents completed their work, EveryState 0.4.2 passed **173 of 173 checks across 68 behavioral models**. The 20 original failed checks still produce counterexamples when run on the saved pre-fix models. Two pairs originally described different effects of the same defect.
 
 ## Fixes and regression evidence

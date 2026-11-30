@@ -1555,5 +1555,329 @@
     "generated": 29,
     "distinct": 17,
     "depth": 10
+  },
+  {
+    "model": "ClassificationDispatch",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 231,
+    "distinct": 136,
+    "depth": 12
+  },
+  {
+    "model": "ClassificationDispatch",
+    "check": "ConcurrencyBound",
+    "exit": 0,
+    "status": "ok",
+    "generated": 231,
+    "distinct": 136,
+    "depth": 12
+  },
+  {
+    "model": "ClassificationDispatch",
+    "check": "NoSiblingRollback",
+    "exit": 0,
+    "status": "ok",
+    "generated": 231,
+    "distinct": 136,
+    "depth": 12
+  },
+  {
+    "model": "ClassificationDispatch",
+    "check": "HeldPeerProgress",
+    "exit": 0,
+    "status": "ok",
+    "generated": 231,
+    "distinct": 136,
+    "depth": 12
+  },
+  {
+    "model": "ClassificationDispatch",
+    "check": "InvalidInputProgress",
+    "exit": 0,
+    "status": "ok",
+    "generated": 231,
+    "distinct": 136,
+    "depth": 12
+  },
+  {
+    "model": "ClassificationDeadline",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 27,
+    "distinct": 18,
+    "depth": 6
+  },
+  {
+    "model": "ClassificationDeadline",
+    "check": "NoLateEffect",
+    "exit": 0,
+    "status": "ok",
+    "generated": 27,
+    "distinct": 18,
+    "depth": 6
+  },
+  {
+    "model": "ClassificationDeadline",
+    "check": "LocalWaitTerminates",
+    "exit": 0,
+    "status": "ok",
+    "generated": 27,
+    "distinct": 18,
+    "depth": 6
+  },
+  {
+    "model": "ClassificationProjection",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 98,
+    "distinct": 38,
+    "depth": 6
+  },
+  {
+    "model": "ClassificationProjection",
+    "check": "ManualSurvives",
+    "exit": 0,
+    "status": "ok",
+    "generated": 98,
+    "distinct": 38,
+    "depth": 6
+  },
+  {
+    "model": "ClassificationProjection",
+    "check": "FreshProjection",
+    "exit": 0,
+    "status": "ok",
+    "generated": 98,
+    "distinct": 38,
+    "depth": 6
+  },
+  {
+    "model": "ClassificationProjection",
+    "check": "ExtractionHasSubtype",
+    "exit": 0,
+    "status": "ok",
+    "generated": 98,
+    "distinct": 38,
+    "depth": 6
+  },
+  {
+    "model": "ClassificationProjection",
+    "check": "EventuallySettled",
+    "exit": 0,
+    "status": "ok",
+    "generated": 98,
+    "distinct": 38,
+    "depth": 6
+  },
+  {
+    "model": "ClassificationWake",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 202,
+    "distinct": 120,
+    "depth": 5
+  },
+  {
+    "model": "ClassificationWake",
+    "check": "ObservedOverdueHasWake",
+    "exit": 0,
+    "status": "ok",
+    "generated": 202,
+    "distinct": 120,
+    "depth": 5
+  },
+  {
+    "model": "ClassificationWake",
+    "check": "ReconciledOverdueHasWake",
+    "exit": 0,
+    "status": "ok",
+    "generated": 202,
+    "distinct": 120,
+    "depth": 5
+  },
+  {
+    "model": "ClassificationWake",
+    "check": "IdleReadIsFree",
+    "exit": 0,
+    "status": "ok",
+    "generated": 202,
+    "distinct": 120,
+    "depth": 5
+  },
+  {
+    "model": "ClassificationWake",
+    "check": "RestoresSharedWake",
+    "exit": 0,
+    "status": "ok",
+    "generated": 202,
+    "distinct": 120,
+    "depth": 5
+  },
+  {
+    "model": "ClassificationWake",
+    "check": "RetryPreserved",
+    "exit": 0,
+    "status": "ok",
+    "generated": 202,
+    "distinct": 120,
+    "depth": 5
+  },
+  {
+    "model": "ClassificationAdmission",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 488,
+    "distinct": 167,
+    "depth": 12
+  },
+  {
+    "model": "ClassificationAdmission",
+    "check": "NoSupersededCapture",
+    "exit": 0,
+    "status": "ok",
+    "generated": 488,
+    "distinct": 167,
+    "depth": 12
+  },
+  {
+    "model": "ClassificationAdmission",
+    "check": "ExhaustionIsTerminal",
+    "exit": 0,
+    "status": "ok",
+    "generated": 488,
+    "distinct": 167,
+    "depth": 12
+  },
+  {
+    "model": "ClassificationAdmission",
+    "check": "DeletedHasNoWork",
+    "exit": 0,
+    "status": "ok",
+    "generated": 488,
+    "distinct": 167,
+    "depth": 12
+  },
+  {
+    "model": "ClassificationAdmission",
+    "check": "CoalesceActiveRequest",
+    "exit": 0,
+    "status": "ok",
+    "generated": 488,
+    "distinct": 167,
+    "depth": 12
+  },
+  {
+    "model": "ExtractionProjection",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 52,
+    "distinct": 29,
+    "depth": 7
+  },
+  {
+    "model": "ExtractionProjection",
+    "check": "UserFieldsSurvive",
+    "exit": 0,
+    "status": "ok",
+    "generated": 52,
+    "distinct": 29,
+    "depth": 7
+  },
+  {
+    "model": "ExtractionProjection",
+    "check": "CommitRequiresValue",
+    "exit": 0,
+    "status": "ok",
+    "generated": 52,
+    "distinct": 29,
+    "depth": 7
+  },
+  {
+    "model": "ClassificationSelection",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 128,
+    "distinct": 128,
+    "depth": 2
+  },
+  {
+    "model": "ClassificationSelection",
+    "check": "OnlyCompleteDecisions",
+    "exit": 0,
+    "status": "ok",
+    "generated": 128,
+    "distinct": 128,
+    "depth": 2
+  },
+  {
+    "model": "ClassificationSelection",
+    "check": "WinnerIsEligible",
+    "exit": 0,
+    "status": "ok",
+    "generated": 128,
+    "distinct": 128,
+    "depth": 2
+  },
+  {
+    "model": "ClassificationSelection",
+    "check": "WinnerIsMaximal",
+    "exit": 0,
+    "status": "ok",
+    "generated": 128,
+    "distinct": 128,
+    "depth": 2
+  },
+  {
+    "model": "ClassificationSelection",
+    "check": "StableTie",
+    "exit": 0,
+    "status": "ok",
+    "generated": 128,
+    "distinct": 128,
+    "depth": 2
+  },
+  {
+    "model": "ClassificationPoll",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 37,
+    "distinct": 10,
+    "depth": 5
+  },
+  {
+    "model": "ClassificationPoll",
+    "check": "NoIdlePolling",
+    "exit": 0,
+    "status": "ok",
+    "generated": 37,
+    "distinct": 10,
+    "depth": 5
+  },
+  {
+    "model": "ClassificationPoll",
+    "check": "SlowWhenUnchanged",
+    "exit": 0,
+    "status": "ok",
+    "generated": 37,
+    "distinct": 10,
+    "depth": 5
+  },
+  {
+    "model": "ClassificationPoll",
+    "check": "BackOffOnError",
+    "exit": 0,
+    "status": "ok",
+    "generated": 37,
+    "distinct": 10,
+    "depth": 5
   }
 ]

@@ -32,10 +32,25 @@ function fieldInlays(subtype: TaskSubtype, definition: TaskPluginInstallation["s
   return inlays;
 }
 
-export class TaskSummaries {
-  constructor(private readonly plugins: TaskPlugins) {}
+// Reuse the deadlines in the normal summary read. No background sweep or idle timer.
+const overdueGraceMs = 2 * 60_000;
 
-  read(ids: string[]): TaskSummary[] {
+export class TaskSummaries {
+  private nextAlarmCheck = 0;
+  constructor(private readonly plugins: TaskPlugins, private readonly repairAlarm?: () => Promise<void>) {}
+
+  async read(ids: string[]): Promise<TaskSummary[]> {
+    const { summaries, oldest } = this.project(ids);
+    const now = Date.now();
+    if (this.repairAlarm && oldest?.due != null && now - oldest.due >= overdueGraceMs && now >= this.nextAlarmCheck) {
+      this.nextAlarmCheck = now + overdueGraceMs;
+      console.warn({ event: "task_classification_overdue", overdueMs: now - oldest.due, attempts: oldest.attempts });
+      await this.repairAlarm();
+    }
+    return summaries;
+  }
+
+  private project(ids: string[]) {
     const installations = this.plugins.installations().filter((p) => p.enabled);
     const definitions = new Map(
       installations.flatMap((p) => p.subtypes.map((t) => [t.id, t] as const)),
@@ -45,7 +60,9 @@ export class TaskSummaries {
     const wearables = definitions.has("fitness.activity")
       ? this.plugins.db.wearables(ids)
       : undefined;
-    return rows.map(({ task, classification, subtypes, skipped }) => {
+    let oldest: {due: number; attempts: number | null} | undefined;
+    const summaries: TaskSummary[] = rows.map(({ task, classification, due, attempts, subtypes, skipped }) => {
+      if (due != null && (!oldest || due < oldest.due)) oldest = { due, attempts };
       const active = subtypes.map(({ subtype }) => subtype);
       const wearable = wearables?.get(task.id);
       const statuses = new Map(
@@ -90,11 +107,12 @@ export class TaskSummaries {
         })),
       };
     });
+    return { summaries, oldest };
   }
 
   setSkipped(taskId: string, promptId: string, skipped: boolean) {
     this.plugins.db.transaction(() => {
-      const [summary] = this.read([taskId]);
+      const [summary] = this.project([taskId]).summaries;
       if (!summary || !summary.prompts.some((p) => p.id === promptId))
         throw new PlannerError(404, "Task prompt is unavailable");
       this.plugins.db.setPromptSkipped(taskId, promptId, skipped);

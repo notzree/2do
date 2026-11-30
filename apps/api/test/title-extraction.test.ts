@@ -290,3 +290,28 @@ it("processes a bounded batch of subtype field jobs and retries a failed job ind
     expect(queue.nextDue()).toBeNull();
   });
 });
+
+it("retires a malformed extraction payload without delaying the other task", async () => {
+  await runInDurableObject(env.USER_PLANNER.getByName(crypto.randomUUID()), async (_, {storage}) => {
+    const store = drizzle(storage);
+    const db = new SqlitePlannerDatabase(store);
+    const plugins = new TaskPlugins(db, new SqliteTaskPluginDatabase(store), [nutritionPlugin]);
+    plugins.setEnabled("nutrition", true);
+    const queue = new ExtractionQueue(store);
+    const planner = new Planner(db);
+    const extraction = new SubtypeExtraction(queue, db, plugins, async () => ({foods: ["soup"]}));
+    const [bad, healthy] = ["bad", "healthy"].map(title => {
+      const task = planner.create(createTask.parse({title}));
+      extraction.enqueue(task, mealType, plugins.attachAtCapture(task.id, mealType.id), title);
+      return task;
+    });
+    storage.sql.exec("UPDATE subtype_extraction SET input='{' WHERE taskId=?", bad.id);
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      storage.sql.exec("UPDATE subtype_extraction SET due=0 WHERE taskId=?", bad.id);
+      await extraction.processDue(async write => db.transaction(write));
+      expect(plugins.details(healthy.id).subtypes[0].data).toEqual({foods:["soup"]});
+      expect(plugins.db.extracting([bad.id]).has(bad.id)).toBe(attempt < 3);
+    }
+    expect(queue.nextDue()).toBeNull();
+  });
+});

@@ -1,9 +1,11 @@
-import { and, eq, lte, min, ne, or } from "drizzle-orm";
+import { and, eq, getTableColumns, lte, min, ne, or, sql } from "drizzle-orm";
 import type { PlannerStore } from "./planner.ts";
 import { extractionJobs as jobs } from "./schema.ts";
 
 export type ExtractionJob = typeof jobs.$inferSelect;
-const lease = (job: ExtractionJob) =>
+export type ExtractionClaim = Omit<ExtractionJob, "input"> & { input: string };
+type ExtractionLease = Pick<ExtractionJob, "taskId" | "typeId" | "revision" | "epoch" | "attempts">;
+const lease = (job: ExtractionLease) =>
   and(
     eq(jobs.taskId, job.taskId),
     eq(jobs.typeId, job.typeId),
@@ -36,7 +38,9 @@ export class ExtractionQueue {
   }
   claimDue(now: number, leaseMs: number, limit: number) {
     const ready = this.db
-      .select()
+      // Decode each payload after its lease commits; a malformed row must consume
+      // only its own retry budget. Selecting the raw text uses the same index/read.
+      .select({ ...getTableColumns(jobs), input: sql<string>`${jobs.input}` })
       .from(jobs)
       .where(lte(jobs.due, now))
       .orderBy(jobs.due, jobs.taskId, jobs.typeId)
@@ -48,10 +52,10 @@ export class ExtractionQueue {
       return { ...job, ...claimed };
     });
   }
-  finish(job: ExtractionJob) {
+  finish(job: ExtractionLease) {
     return this.db.delete(jobs).where(lease(job)).returning({ id: jobs.taskId }).get();
   }
-  retry(job: ExtractionJob) {
+  retry(job: ExtractionLease) {
     this.db
       .update(jobs)
       .set({ due: Date.now() + 2000 * job.attempts })

@@ -1,3 +1,4 @@
+import { taskPollInterval } from "./task-polling.ts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, queryClient } from "./query.ts";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -25,7 +26,9 @@ export function useTaskDetails(task: Task, active: boolean) {
     queryKey,
     enabled: active,
     queryFn: ({ signal }) => readTaskDetails(task.id, signal),
-    refetchInterval: (q) => (q.state.data?.extracting || q.state.data?.classification === "pending" || q.state.data?.workflows?.some(w=>w.pending) ? 1500 : false),
+    refetchInterval: ({state: { data, status }}) => taskPollInterval(
+      data, data?.extracting || data?.classification === "pending" || data?.workflows?.some(w => w.pending), status === "error",
+    ),
   });
   return {
     details: query.data,

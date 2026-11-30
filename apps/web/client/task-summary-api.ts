@@ -1,3 +1,4 @@
+import { taskPollInterval } from "./task-polling.ts";
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import type { Task } from "@2do/api/plan";
 import { summaryBatchSize, taskSummaries, type TaskSummary } from "@2do/api/task-summaries";
@@ -20,7 +21,7 @@ function summaryQuery(ids: string[]) {
         ).data,
       ),
     refetchInterval: (q) =>
-      q.state.data?.some((s) => s.extracting || s.classification === "pending") ? 1500 : false,
+      taskPollInterval(q.state.data, q.state.data?.some((s) => s.extracting || s.classification === "pending"), q.state.status === "error"),
   });
 }
 

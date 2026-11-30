@@ -98,9 +98,9 @@ ID	Source	Owner	Field	Initial shape	Observed setter argument shapes	Direct call 
 97	apps/web/client/task-dialog.tsx:216	module.TaskInspector	prereq	literal:	literal: | computed	356,362
 98	apps/web/client/task-hints.tsx:86	module.InspectorPrompt	editing	false	computed	95
 99	apps/web/client/task-hints.tsx:141	module.TaskHints	panel	literal:initial	computed	229
-100	apps/web/client/task-subtypes.tsx:178	module.SubtypeCard	draft	undefined	undefined | functional	192,244,256,334
-101	apps/web/client/task-subtypes.tsx:179	module.SubtypeCard	validationError	literal:	literal: | computed	190,209,245,335
-102	apps/web/client/task-subtypes.tsx:180	module.SubtypeCard	removeRevision	undefined	undefined | computed	193,277,353
+100	apps/web/client/task-subtypes.tsx:181	module.SubtypeCard	draft	undefined	undefined | functional	195,247,259,337
+101	apps/web/client/task-subtypes.tsx:182	module.SubtypeCard	validationError	literal:	literal: | computed	193,212,248,338
+102	apps/web/client/task-subtypes.tsx:183	module.SubtypeCard	removeRevision	undefined	undefined | computed	196,280,356
 103	apps/web/client/task-title.tsx:17	module.TaskTitle	draft	null	object | null	21,31
 104	apps/web/client/task-title.tsx:18	module.TaskTitle	error	literal:	literal: | literal:Enter a task title. | literal:The title changed elsewhere. Press Escape to load the current title. | literal:Couldn’t save the title. Press Enter to retry or Escape to cancel.	32,42,47,56,92
 105	apps/web/client/use-search-term.ts:6	module.useSearchTerm	settled	computed	computed	9

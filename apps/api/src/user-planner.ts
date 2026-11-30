@@ -579,7 +579,9 @@ export class UserPlanner extends DurableObject<Env> {
         "/",
         pluginReportRoutes(new PluginReports(this.plugins.workflows.reports, this.plugins)),
       )
-      .route("/", taskSummaryRoutes(new TaskSummaries(this.plugins)))
+      .route("/", taskSummaryRoutes(new TaskSummaries(this.plugins,
+        this.classification && commit === this.commitTaskWrite ? () => commit(() => {}) : undefined,
+      )))
       .route(
         "/",
         plannerRoutes(

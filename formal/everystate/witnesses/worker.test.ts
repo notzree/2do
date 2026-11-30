@@ -1,6 +1,7 @@
 // Regression witnesses replay the original audit interleavings against the repaired application.
 import { env, runInDurableObject, runDurableObjectAlarm } from "cloudflare:test";
 import { expect, it } from "vite-plus/test";
+import { createTask } from "../../../apps/api/src/interfaces/plan.ts";
 import { PlannerReminders } from "../../../apps/api/src/core/reminders.ts";
 import type { MailArrival } from "../../../apps/api/src/core/mail-attention.ts";
 
@@ -277,3 +278,62 @@ it("DisconnectRecovery control: each failed cleanup attempt persists an applicat
   }
   expect(kv.get("closing")).toBe(true);
 });
+
+// Identical synthetic workload on both revisions. Times include the local SQL/DO
+// commit path; provider delays are controlled. No foreground or remote model polling.
+it("classification queue benchmark", async () => {
+  for (const slowMs of [10, 250]) {
+    const samples = [];
+    for (let trial = 0; trial < 5; trial++) {
+      const {stub} = fixture();
+      const metrics = await runInDurableObject(stub, async (planner, ctx) => {
+        const ids = Array.from({length: 9}, () => crypto.randomUUID()).sort();
+        planner["plugins"].setEnabled("nutrition", true);
+        const queue = planner["pluginDb"];
+        for (const id of ids) {
+          planner["planner"].create(createTask.parse({id, title: "Read a chapter"}));
+          queue.enqueue(id, Date.now() - 1000);
+        }
+        // Trigger processDue directly, using its production scheduled transaction.
+        // Block object re-entry only in this benchmark so workerd cannot deliver an
+        // additional alarm while we measure the number of required dispatches.
+        return ctx.blockConcurrencyWhile(async () => {
+          const provider = planner["classifier"]!;
+          const classify = provider.classify;
+          const save = queue.saveResult.bind(queue);
+          const exec = ctx.storage.sql.exec.bind(ctx.storage.sql);
+          let calls = 0, active = 0, peak = 0, statements = 0, firstHealthyMs = 0, dispatches = 0;
+          const startedAt = Date.now();
+          provider.classify = inputs => Promise.all(inputs.map(async ({taskId}) => {
+            calls++;
+            peak = Math.max(peak, ++active);
+            await scheduler.wait(taskId === ids[0] ? slowMs : 10);
+            active--;
+            return {taskId, scores: {"nutrition.meal": 0}};
+          }));
+          queue.saveResult = row => {
+            save(row);
+            if (row.taskId !== ids[0] && !firstHealthyMs) firstHealthyMs = Date.now() - startedAt;
+          };
+          ctx.storage.sql.exec = (...args) => { statements++; return exec(...args); };
+          try {
+            do {
+              await planner["classification"]!.processDue(planner["commitTaskWrite"]);
+              dispatches++;
+            } while (queue.nextDue() !== null && dispatches < 3);
+            expect(queue.nextDue()).toBeNull();
+            return {firstHealthyMs, elapsedMs:Date.now()-startedAt, statements, calls, peak, dispatches};
+          } finally {
+            ctx.storage.sql.exec = exec;
+            queue.saveResult = save;
+            provider.classify = classify;
+          }
+        });
+      });
+      expect(metrics.calls).toBe(9);
+      expect(metrics.peak).toBe(8);
+      samples.push(metrics);
+    }
+    console.log("queue-benchmark", JSON.stringify({slowMs, samples}));
+  }
+}, 30000);

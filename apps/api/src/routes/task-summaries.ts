@@ -42,8 +42,8 @@ export const summaryOperations = {
 
 export function taskSummaryRoutes(summaries: TaskSummaries) {
   const app = new OpenAPIHono();
-  app.openapi(summaryOperations.readTaskSummaries, (c) =>
-    c.json(summaries.read(c.req.valid("json").ids), 200),
+  app.openapi(summaryOperations.readTaskSummaries, async (c) =>
+    c.json(await summaries.read(c.req.valid("json").ids), 200),
   );
   app.openapi(summaryOperations.setTaskPromptSkipped, (c) => {
     const { id, promptId } = c.req.valid("param");

@@ -372,3 +372,20 @@ it("passes the attempt deadline to each Clef call and skips later chunks after a
 	).rejects.toThrow();
 	expect(calls).toBe(1);
 });
+
+it("recovers a missing alarm in a warm planner on an existing summary request", async () => {
+	const f = await fixture("pass");
+	await (await f.call("tasks", "POST", { id: f.id, title: dinner })).arrayBuffer();
+	await (await f.enable(true)).arrayBuffer();
+	await f.stage(Date.now() + 600_000);
+	await runInDurableObject(f.stub, async (_, ctx) => {
+		ctx.storage.sql.exec("UPDATE task_classification SET due=? WHERE taskId=?", Date.now()-300_000, f.id);
+		await ctx.storage.deleteAlarm();
+	});
+	expect((await f.stats()).alarm).toBeNull();
+	const hints = await f.call("tasks/summaries", "POST", { ids: [f.id] });
+	expect(hints.ok).toBe(true);
+	await hints.arrayBuffer();
+	await expect.poll(async () => (await f.read()).classification).toBe("idle");
+	expect(await f.stats()).toMatchObject({calls: 1, alarm: null});
+});

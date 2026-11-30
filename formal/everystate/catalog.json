@@ -787,5 +787,119 @@
       "ClosingCanRetry"
     ],
     "properties": []
+  },
+  "ClassificationDispatch": {
+    "sources": [
+      "apps/api/src/core/task-classification.ts",
+      "apps/api/src/db/task-plugins.ts",
+      "apps/api/src/classifiers/clef.ts"
+    ],
+    "invariants": [
+      "ConcurrencyBound",
+      "NoSiblingRollback"
+    ],
+    "properties": [
+      "HeldPeerProgress",
+      "InvalidInputProgress"
+    ]
+  },
+  "ClassificationDeadline": {
+    "sources": [
+      "apps/api/src/core/task-classification.ts",
+      "apps/api/src/core/subtype-extraction.ts",
+      "apps/api/src/core/provider-deadline.ts",
+      "apps/api/src/workers-ai.ts"
+    ],
+    "invariants": [
+      "NoLateEffect"
+    ],
+    "properties": [
+      "LocalWaitTerminates"
+    ]
+  },
+  "ClassificationProjection": {
+    "sources": [
+      "apps/api/src/core/task-classification.ts",
+      "apps/api/src/core/task-plugins.ts",
+      "apps/api/src/db/subtype-extraction.ts"
+    ],
+    "invariants": [
+      "ManualSurvives",
+      "FreshProjection",
+      "ExtractionHasSubtype"
+    ],
+    "properties": [
+      "EventuallySettled"
+    ]
+  },
+  "ClassificationWake": {
+    "sources": [
+      "apps/api/src/user-planner.ts",
+      "apps/api/src/core/task-summaries.ts",
+      "apps/api/src/routes/task-summaries.ts"
+    ],
+    "invariants": [
+      "ObservedOverdueHasWake",
+      "ReconciledOverdueHasWake",
+      "IdleReadIsFree",
+      "RestoresSharedWake"
+    ],
+    "properties": [
+      "RetryPreserved"
+    ]
+  },
+  "ClassificationAdmission": {
+    "sources": [
+      "apps/api/src/core/task-classification.ts",
+      "apps/api/src/db/task-plugins.ts",
+      "apps/api/src/core/notebook.ts"
+    ],
+    "invariants": [
+      "NoSupersededCapture",
+      "ExhaustionIsTerminal",
+      "DeletedHasNoWork"
+    ],
+    "properties": [
+      "CoalesceActiveRequest"
+    ]
+  },
+  "ExtractionProjection": {
+    "sources": [
+      "apps/api/src/core/subtype-extraction.ts",
+      "apps/api/src/db/subtype-extraction.ts",
+      "apps/api/src/extractors/clairic.ts"
+    ],
+    "invariants": [
+      "UserFieldsSurvive",
+      "CommitRequiresValue"
+    ],
+    "properties": []
+  },
+  "ClassificationSelection": {
+    "sources": [
+      "apps/api/src/core/task-classification.ts",
+      "apps/api/src/classifiers/clef.ts",
+      "apps/api/src/interfaces/task-classifier.ts"
+    ],
+    "invariants": [
+      "OnlyCompleteDecisions",
+      "WinnerIsEligible",
+      "WinnerIsMaximal",
+      "StableTie"
+    ],
+    "properties": []
+  },
+  "ClassificationPoll": {
+    "sources": [
+      "apps/web/client/task-polling.ts",
+      "apps/web/client/task-summary-api.ts",
+      "apps/web/client/task-subtypes.tsx"
+    ],
+    "invariants": [
+      "NoIdlePolling",
+      "SlowWhenUnchanged",
+      "BackOffOnError"
+    ],
+    "properties": []
   }
 }

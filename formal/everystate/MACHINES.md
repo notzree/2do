@@ -73,6 +73,10 @@ The links open executable TLA+ modules. Each named action has a source-operation
 | [ReviewedCalendarWake](models/ReviewedCalendarWake.tla) — One reviewed link/delete. A healthy periodic fallback exists; the immediate notification is separate from saving planner intent. | phase, receipt, wake | AdmitPlanner / Wake / Interrupt / Replay | 2 passed |
 | [DisconnectRecovery](models/DisconnectRecovery.tla) — One disconnect, no user intervention. A recurrent remote cleanup error exhausts the documented six platform retries. | closing, appWake, failures, platform, done | Disconnect / FailCleanupAlarm / Finish | 2 passed |
 
+## Classification queue
+
+The [classification transition map](CLASSIFICATION.md#state-and-ownership) follows admission, shared alarms, dispatch slots, provider deadlines, lease recovery, selection, atomic projection, downstream extraction and client polling. The [recorded queue trace](traces/ClassificationDispatch.jsonl) links observed SQLite and provider state to the dispatch model.
+
 ## React binding-level transitions
 
 The [binding map](ui/bindings.tsv) gives the field, initial value shape, possible setter-argument shapes, and exact direct-write lines for each of the 109 statically detected `useState` bindings. [Bindings.tla](ui/Bindings.tla) enumerates their per-field shape graphs. Computed values, functional updaters and setters passed out of scope are explicitly abstract. This mechanical map ignores event guards and correlations across fields. The structural check passed over 224 reachable states and is excluded from the count of 68 behavioral models. Regenerate with `node formal/everystate/ui/map.mjs`.

@@ -7,8 +7,8 @@ checks=[('WakeEligibility',x) for x in ('WorkoutRearms','OwnerRearms','EarlyWake
 results=[]
 with tempfile.TemporaryDirectory() as tmp:
     d=Path(tmp)
-    def run(spec,check,expected,kind):
-        cfg=d/'check.cfg';cfg.write_text('SPECIFICATION Spec\nINVARIANT '+check+'\nCHECK_DEADLOCK FALSE\n')
+    def run(spec,check,expected,kind, directive="INVARIANT"):
+        cfg=d/'check.cfg';cfg.write_text('SPECIFICATION Spec\n'+directive+' '+check+'\nCHECK_DEADLOCK FALSE\n')
         r=subprocess.run([args.engine,'-json','-config',str(cfg),str(spec)],text=True,capture_output=True)
         if r.returncode!=expected:raise SystemExit(f'{spec.stem}.{check}: {r.returncode}\n{r.stdout}\n{r.stderr}')
         data=json.loads(r.stdout.strip().splitlines()[-1])
@@ -20,6 +20,31 @@ with tempfile.TemporaryDirectory() as tmp:
     for model,check in checks:
         run(root/'before-repair'/(model+'.tla'),check,12,'prior scheduler')
         run(root/'models'/(model+'.tla'),check,0,'audited scheduler')
+    for model, check, directive, failure in [
+        ("ClassificationDispatch", "HeldPeerProgress", "PROPERTY", 13),
+        ("ClassificationDispatch", "InvalidInputProgress", "PROPERTY", 13),
+        ("ClassificationDispatch", "NoSiblingRollback", "INVARIANT", 12),
+        ("ClassificationDeadline", "LocalWaitTerminates", "PROPERTY", 13),
+        ("ClassificationWake", "ObservedOverdueHasWake", "INVARIANT", 12),
+        ("ClassificationPoll", "SlowWhenUnchanged", "INVARIANT", 12),
+        ("ClassificationPoll", "BackOffOnError", "INVARIANT", 12),
+    ]:
+        path = root / "models" / (model + ".tla")
+        prior = d / path.name
+        prior.write_text(path.read_text().replace("Legacy == FALSE", "Legacy == TRUE"))
+        run(prior, check, failure, "prior classification queue", directive)
+        run(path, check, 0, "isolated classification attempts", directive)
+    model = "ClassificationDispatch"
+    legacy = d / (model + ".tla")
+    legacy.write_text((root/"models"/legacy.name).read_text().replace("Legacy == FALSE","Legacy == TRUE"))
+    cfg = d / "trace.cfg"
+    cfg.write_text("SPECIFICATION Spec\nINVARIANT TypeOK\nCHECK_DEADLOCK FALSE\n")
+    proc = subprocess.run([args.engine, "conform", "-json", "-hidden", "4", "-config", str(cfg),
+                           "-trace", str(root/"traces"/(model+".jsonl")), str(legacy)], capture_output=True, text=True)
+    if proc.returncode != 20:
+        raise SystemExit("Legacy batch unexpectedly matched the workerd trace: " + proc.stdout + proc.stderr)
+    results.append(dict(model=model, check="WorkerDispatchTrace", configuration="prior classification queue",
+                        exit=proc.returncode, trace=[]))
     for model,check,old,new in [
         ('TaskGraph','NoTwoCycle','x # y /\\ <<y,x>> \\notin edges','x # y'),
         ('LeaseSettlement','NoStaleCommit','held="sent" /\\ replyGen=gen /\\ replyAttempt=attempt','held="sent" /\\ replyAttempt>0'),

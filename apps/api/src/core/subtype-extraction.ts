@@ -1,5 +1,7 @@
-import type { ExtractionJob, ExtractionQueue } from "../db/subtype-extraction.ts";
-import type { ExtractionField, TitleExtractor } from "../extractors/clairic.ts";
+import { withProviderDeadline } from "./provider-deadline.ts";
+import { z } from "zod";
+import type { ExtractionClaim, ExtractionJob, ExtractionQueue } from "../db/subtype-extraction.ts";
+import type { TitleExtractor } from "../extractors/clairic.ts";
 import type { CommitTaskWrite, PlannerDatabase } from "../interfaces/database.ts";
 import { fieldGroupData, fieldName, readFieldValue } from "../interfaces/subtype-field-values.ts";
 import type { Task } from "../interfaces/plan.ts";
@@ -10,6 +12,7 @@ import type { TaskPlugins } from "./task-plugins.ts";
 type Definition = TaskSubtypeDefinition<PluginData, unknown>;
 const leaseMs = 60_000;
 const maxBatchSize = 4;
+const extractionInput = z.object({ text: z.string(), workflowRevision: z.string().optional() });
 
 function missingFields(definition: Definition, data: PluginData) {
   return (definition.editor ?? []).flatMap((group) =>
@@ -70,28 +73,30 @@ export class SubtypeExtraction {
   }
 
   async processDue(commit: CommitTaskWrite) {
-    const work = await commit(() =>
-      this.queue.claimDue(Date.now(), leaseMs, maxBatchSize).flatMap((job) => {
-        const current = this.current(job);
-        if (!current || job.attempts > 3) {
-          this.queue.finish(job);
-          return [];
-        }
-        return [{ job, fields: missingFields(current.definition, current.data) }];
-      }),
-    );
+    const work = await commit(() => this.queue.claimDue(Date.now(), leaseMs, maxBatchSize));
     // Keep each extraction in its own model context and wait for every claim to settle.
     const results = await Promise.allSettled(
-      work.map(({ job, fields }) => this.processJob(commit, job, fields)),
+      work.map(job => this.processJob(commit, job)),
     );
     const failure = results.find((result) => result.status === "rejected");
     if (failure) throw failure.reason;
   }
 
-  private async processJob(commit: CommitTaskWrite, job: ExtractionJob, fields: ExtractionField[]) {
+  private async processJob(commit: CommitTaskWrite, claim: ExtractionClaim) {
     try {
+      if (claim.attempts > 3) {
+        await commit(() => this.queue.finish(claim));
+        return;
+      }
+      const job: ExtractionJob = { ...claim, input: extractionInput.parse(JSON.parse(claim.input)) };
+      const current = this.current(job);
+      if (!current) {
+        await commit(() => this.queue.finish(job));
+        return;
+      }
+      const fields = missingFields(current.definition, current.data);
       const values = fields.length
-        ? await this.extract(job.input.text, fields, AbortSignal.timeout(leaseMs))
+        ? await withProviderDeadline(job.due, signal => this.extract(job.input.text, fields, signal))
         : {};
       await commit(() => {
         if (!this.queue.finish(job)) return;
@@ -117,10 +122,10 @@ export class SubtypeExtraction {
       });
     } catch {
       await commit(() => {
-        if (job.attempts < 3) this.queue.retry(job);
+        if (claim.attempts < 3) this.queue.retry(claim);
         else {
-          this.queue.finish(job);
-          console.warn(JSON.stringify({ event: "subtype_extraction_failed", typeId: job.typeId }));
+          this.queue.finish(claim);
+          console.warn(JSON.stringify({ event: "subtype_extraction_failed", typeId: claim.typeId }));
         }
       });
     }

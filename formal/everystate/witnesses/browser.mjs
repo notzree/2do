@@ -95,6 +95,40 @@ try {
   const saved=await (await a.request.get(base+"/api/days/"+day)).json();
   assert(saved.doc.content.some(p=>p.content?.some(t=>t.marks?.some(m=>m.type==="strong"))));
   console.log("RichTextRoundTrip: bold formatting was broadcast and persisted");
+  // Exercise the built week view. The local API owns the notebook; control only
+  // summary responses to hold the same busy snapshot and then deliver completion.
+  const weekContext = await browser.newContext();
+  const week = await weekContext.newPage();
+  const pollDay = "2027-05-12";
+  const pollId = crypto.randomUUID();
+  const seededWeek = await weekContext.request.put(base+"/api/days/"+pollDay,{data:{
+    version:1, revision:0, doc:{type:"doc",content:[{type:"taskRef",attrs:{id:pollId}}]},
+    newTasks:[{id:pollId,title:"Queue polling fixture"}],
+  }});
+  assert(seededWeek.ok());
+  const times = [];
+  const slowRead = Promise.withResolvers();
+  let pending = true;
+  await week.route("**/api/tasks/summaries", async route => {
+    const {ids} = route.request().postDataJSON();
+    if (!ids.includes(pollId)) return route.continue();
+    times.push(Date.now());
+    if (times.length>1 && times.at(-1)-times.at(-2)>=13000) slowRead.resolve();
+    return route.fulfill({json:ids.map(id=>({
+      id, classification:pending ? "pending" : "idle", types:[], inlays:[], prompts:[],
+    }))});
+  });
+  await week.goto(base+"/app/week?date="+pollDay);
+  await week.getByText("Classifying 1 task",{exact:true}).waitFor();
+  await Promise.race([slowRead.promise, new Promise((_, reject) =>
+    setTimeout(() => reject(Error("Unchanged task summaries did not back off")), 60000).unref())]);
+  pending = false;
+  await week.getByText("Ready",{exact:true}).waitFor();
+  const settledReads = times.length;
+  await new Promise(r=>setTimeout(r,16000));
+  assert.equal(times.length,settledReads,"settled summaries should stop scheduling reads");
+  console.log("ClassificationPoll: measured request gaps (ms)", times.slice(1).map((t,i)=>t-times[i]));
+  await weekContext.close();
   await checkCursor;
   if(root)for(const [model,observations] of traces)writeFileSync(root+"/"+model+".jsonl",observations.map(o=>JSON.stringify(o)).join("\n")+"\n");
 } finally { await browser.close(); }
