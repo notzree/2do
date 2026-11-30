@@ -1,3 +1,4 @@
+import { isRecordScope } from "../interfaces/agents-workspace.ts";
 import type { z } from "zod";
 import type {
   activityQuery,
@@ -285,7 +286,7 @@ export class AgentsWorkspace {
   }
   grant(chat: string, turn: string, scope: z.infer<typeof chatScope>, originalModel?: ChatModel): ChatModel {
     const normalized = JSON.stringify([...new Set(scope)].sort());
-    for (const source of scope) if (source !== "active-sides") this.requireChat(source);
+    for (const source of scope) if (source !== "active-sides" && !isRecordScope(source)) this.requireChat(source);
     const old = this.sql
       .exec<{ scope: string; model: ChatModel | null }>(
         "SELECT scope,model FROM agent_turn_scope WHERE chat=? AND turn=?",
@@ -328,7 +329,7 @@ export class AgentsWorkspace {
       )
       .toArray();
   }
-  searchForTurn(chat: string, turn: string | undefined, q: string, source?: string) {
+  scopeForTurn(chat: string, turn: string | undefined): string[] {
     const row =
       turn &&
       this.sql
@@ -343,7 +344,10 @@ export class AgentsWorkspace {
         403,
         "Select a conversation reference or search scope for this message.",
       );
-    const scope = JSON.parse(row.scope) as string[];
+    return JSON.parse(row.scope) as string[];
+  }
+  searchForTurn(chat: string, turn: string | undefined, q: string, source?: string) {
+    const scope = this.scopeForTurn(chat, turn).filter(key => !isRecordScope(key));
     if (source && !scope.includes(source)) {
       if (source === "me" || !scope.includes("active-sides"))
         throw new PlannerError(403, "Conversation outside the selected scope.");

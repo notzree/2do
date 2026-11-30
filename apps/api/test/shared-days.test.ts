@@ -258,7 +258,7 @@ it("derives the viewer from login and enforces origin and account preconditions 
   await request("open", "POST");
   const local = {
     ...env,
-    LOCAL_PLANNER: "enabled",
+    APP_ENV: "development",
     PLANNER_HOSTNAME: "",
     GOOGLE_CONNECTOR_ORIGIN: "http://localhost",
   };

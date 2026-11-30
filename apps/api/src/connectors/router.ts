@@ -1,7 +1,7 @@
 import { HTTPException } from "hono/http-exception";
 import { errors } from "jose";
 import { z } from "zod";
-import { identify } from "../access.ts";
+import { identify, type AccessConfig } from "../access.ts";
 import { connectorOrigin, gmailAgentConnectionName, verifiedGoogleIdentity } from "./auth.ts";
 import type { ConnectorEnv } from "./connection.ts";
 import { plannerApi } from "../routes/planner-api.ts";
@@ -10,7 +10,7 @@ import { plannerScopeHeader } from "../interfaces/notebook.ts";
 import { healthOptions, type ConnectorKind } from "../interfaces/connectors.ts";
 import { bodyLimit } from "hono/body-limit";
 
-type Bindings = ConnectorEnv & Pick<Env, "ACCESS_ISSUER" | "ACCESS_AUD" | "LOCAL_PLANNER">;
+type Bindings = ConnectorEnv & AccessConfig;
 type Context = { Bindings: Bindings; Variables: { owner: string; identity: string } };
 const notice = z.object({
   subscription: z.string(),

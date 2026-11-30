@@ -1,4 +1,5 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
+import { useRef } from "react";
 import { AtSign, Check, ChevronDown, GitBranch, Link2, Maximize2, MessageCircle, Paperclip, Plus, Sparkles, SquarePen, X } from "lucide-react";
 import { chatLocation, openAgents } from "./agents-navigation.ts";
 import { ChatModelPicker } from "./chat-model-picker.tsx";
@@ -46,13 +47,21 @@ export function QuickChatHeader({ id, options, busy, archived, close }: {
 export function QuickChatAdd({ attach, reference, link, canAttach }: {
   attach: () => void; reference: () => void; link: () => void; canAttach: boolean;
 }) {
+  const returnToComposer = useRef(false);
   return (
     <Menu.Root modal={false}>
       <Menu.Trigger className="quick-add" aria-label="Add to message" title="Add to message"><Plus size={21} /></Menu.Trigger>
       <Menu.Content className="chat-menu quick-chat-menu" aria-label="Add to message"
-        side="top" align="start" sideOffset={10} collisionPadding={12}>
+        side="top" align="start" sideOffset={10} collisionPadding={12}
+        onCloseAutoFocus={event => {
+          if (returnToComposer.current) {
+            event.preventDefault();
+            returnToComposer.current = false;
+            reference();
+          }
+        }}>
         <Menu.Item className="chat-menu-item" disabled={!canAttach} onSelect={attach}><Paperclip size={16} />Attach an image</Menu.Item>
-        <Menu.Item className="chat-menu-item" onSelect={reference}><AtSign size={16} />Reference a conversation</Menu.Item>
+        <Menu.Item className="chat-menu-item" onSelect={() => { returnToComposer.current = true; }}><AtSign size={16} />Add a reference</Menu.Item>
         <Menu.Item className="chat-menu-item" onSelect={link}><Link2 size={16} />Link a workspace proposal</Menu.Item>
       </Menu.Content>
     </Menu.Root>

@@ -1,4 +1,6 @@
 export const commentTools = [
+  "readReferencedRecord",
+  "searchConversationContext",
   "readTaskDetails",
   "getTask",
   "readAgentInboxItem",

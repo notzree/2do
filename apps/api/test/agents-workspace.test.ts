@@ -404,3 +404,36 @@ it("keeps independent task comments and one review conversation across grouped p
     expect(await w.read("tasks/"+b.id)).toMatchObject({title:"Ethics"});
   });
 });
+
+it("lets task and proposal comments read their selected records and chats for one turn", async () => {
+  const w = workspace();
+  const anchor = await w.read<{id: string; revision: number}>("tasks", "POST", { title: "Anchor" });
+  const day = "2026-12-14";
+  const event = await w.read<{id: string}>("tasks", "POST", {
+    title: "Demo deadline", kind: "event", schedule: { type: "day", date: day }, due: { type: "day", date: day },
+  });
+  const goal = await w.read<{id: string}>("planner-goals", "POST", { id: crypto.randomUUID(), title: "Finish demo" });
+  const proposal = await w.read<{id: string}>("agent/changes", "POST", {
+    id: crypto.randomUUID(), title: "Rename anchor", reason: "Test comment",
+    steps: [{ operation: "updateTask", args: { id: anchor.id, requestBody: { revision: anchor.revision, title: "Revised" } } }],
+  });
+  for (const comment of [{ kind: "task", taskId: anchor.id }, { kind: "proposal", itemId: proposal.id }]) {
+    const chat = await w.read<{id: string}>("chats/" + crypto.randomUUID(), "PUT", { title: "Comment", comment });
+    const turn = crypto.randomUUID();
+    await runInDurableObject(w.planner, (_, { storage }) => {
+      new AgentsWorkspace(storage.sql).grant(chat.id, turn, ["me", "task/" + event.id, "day/" + day, "goal/" + goal.id]);
+      storage.sql.exec("INSERT OR IGNORE INTO agent_message(chat,generation,messageId,text,at) VALUES('me','g1','demo','Demo outline','2026-12-01')");
+    });
+    await w.inChat(chat.id, async client => {
+      expect(await tool(client, "readReferencedRecord", { kind: "task", id: event.id })).toMatchObject({ task: { title: "Demo deadline" } });
+      expect(await tool(client, "readReferencedRecord", { kind: "day", id: day })).toMatchObject({ date: day, tasks: [{ id: event.id }] });
+      expect(await tool(client, "readReferencedRecord", { kind: "goal", id: goal.id })).toMatchObject({ title: "Finish demo" });
+      expect(await tool(client, "searchConversationContext", { chat: "me", q: "outline" })).toMatchObject([{ messageId: "demo" }]);
+      expect((await client.callTool({name: "readReferencedRecord", arguments: {kind: "day", id: "2027-01-01"}})).isError).toBe(true);
+      expect((await client.callTool({name: "updateTask", arguments: {id: event.id, requestBody: {revision: 1, title: "Outside anchor"}}})).isError).toBe(true);
+    }, turn);
+    await w.inChat(chat.id, async client => {
+      expect((await client.callTool({name: "readReferencedRecord", arguments: {kind: "task", id: event.id}})).isError).toBe(true);
+    });
+  }
+});

@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+export const cleanMessage = (text: string) =>
+  text
+    .replace(/^\[2do turn [^\]]+\]\n/, "")
+    .replace(/^\[Planner date [^\]]+\]\n\n/, "")
+    .split("\n\n[Planner context:")[0]
+    .replace(/\n\n\[Referenced conversations: [^\]]+\]$/, "");
+
 const intent = z.object({
   input: z.string(),
   body: z.string(),

@@ -17,7 +17,8 @@ import { AgentsWorkspace } from './core/agents-workspace.ts';
 import { AgentMemory } from "./core/agent-memory.ts";
 import { agentMemoryRoutes } from "./routes/agent-memory.ts";
 import type { MemorySource, MemoryTopic, PreferenceInput } from "./interfaces/agent-memory.ts";
-import { dayPlanningContext } from "./mcp/planning-context.ts";
+import { commentReferenceTool } from "./mcp/comment-reference.ts";
+import { dayPlanningContext, planningDayInterval } from "./mcp/planning-context.ts";
 import { acknowledgementToolError } from "./mcp/connection.ts";
 import { agentsWorkspaceRoutes } from './routes/agents-workspace.ts';
 import { Temporal } from "@js-temporal/polyfill";
@@ -1031,9 +1032,16 @@ export class UserPlanner extends DurableObject<Env> {
         }
       },
       (name) => !connectorAgentToolNames.has(name) && (!comment || commentTools.includes(name)),
-      !comment && context.conversation && !context.conversation.startsWith("routine:") && context.origin !== "scheduled"
-        ? dayPlanningContext(this.db, this.memory)
-        : undefined,
+      comment ? commentReferenceTool(() => this.workspace.scopeForTurn(chatId, context.submission), ({ kind, id, after }) => {
+        if (kind === "task") return this.plugins.details(id);
+        if (kind === "goal") return this.goals.get(id);
+        const zone = context.calendar?.timeZone ?? "UTC";
+        const notebook = new Notebook(this.store, this.planner, this.commitTaskWrite, this.plugins, this.goals);
+        return { date: id, notebook: notebook.readDay(id), ...this.db.search({
+          date: id, interval: planningDayInterval(id, zone), after, limit: 24,
+        }) };
+      }) : context.conversation && !context.conversation.startsWith("routine:") && context.origin !== "scheduled"
+        ? dayPlanningContext(this.db, this.memory) : undefined,
       comment ? {taskId:comment.kind === "task" ? comment.taskId : undefined, conversation:context.conversation, submission:context.submission} : undefined,
       request.headers.get("x-2do-agent-acknowledgement") === "1" ? () => acknowledgementToolError : undefined,
     );

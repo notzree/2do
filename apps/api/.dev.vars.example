@@ -1,6 +1,6 @@
 # Local development vars for the 2do-api Worker. Copy to .dev.vars.
-# LOCAL_PLANNER=enabled signs every loopback request in as the shared dev planner.
-LOCAL_PLANNER="enabled"
+# APP_ENV=development signs every loopback request in as the shared dev planner.
+APP_ENV="development"
 
 # Optional Google integrations. See docs/google-connectors.md.
 # GOOGLE_CONNECTOR_ORIGIN="http://localhost:5173"

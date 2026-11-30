@@ -116,6 +116,11 @@ export class PlannerGoals {
     this.db.link(goalId, taskId, "contributes");
     this.db.update(goalId, goal.document);
   }
+  get(id: string) {
+    const row = this.db.row(id);
+    if (!row) throw new PlannerError(404, "Goal not found.");
+    return this.view(row);
+  }
   list() {
     return this.db.rows().map((row) => this.view(row));
   }

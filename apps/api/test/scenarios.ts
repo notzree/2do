@@ -100,7 +100,7 @@ export async function checkAccess() {
 	const config = {
 		ACCESS_ISSUER: issuer,
 		ACCESS_AUD: "app-id",
-		LOCAL_PLANNER: "disabled",
+		APP_ENV: "production",
 	} as const;
 	const { publicKey, privateKey } = await generateKeyPair("RS256");
 	const keys = createLocalJWKSet({ keys: [await exportJWK(publicKey)] });

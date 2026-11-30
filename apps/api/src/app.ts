@@ -12,7 +12,8 @@ import type { UserPlanner } from "./user-planner.ts";
 import { sideConversation } from "./agents/chat-identity.ts";
 import { createAgentRouter } from "@flue/runtime/routing";
 import { plannerApi } from "./routes/planner-api.ts";
-import { identify, isLocalPlannerEnabled } from "./access.ts";
+import { identify } from "./access.ts";
+import { appEnvironment } from "./environment.ts";
 import { Copilot } from "./agents/copilot.ts";
 import { chatScope } from "./interfaces/agents-workspace.ts";
 import { chatId } from "./routes/chats.ts";
@@ -28,7 +29,7 @@ const stopUsageObserver = observe((event) => {
   const { input, cacheRead, cacheWrite, output } = event.response.usage;
   console.info({
     event: "agent_inference_usage",
-    environment: isLocalPlannerEnabled(env) ? "development" : "production",
+    environment: appEnvironment(env.APP_ENV),
     agent: event.agentName,
     submissionId: event.submissionId,
     model: event.request.requestedModel,

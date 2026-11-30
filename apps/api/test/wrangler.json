@@ -6,7 +6,7 @@
 	"vars": {
 		"ACCESS_ISSUER": "",
 		"ACCESS_AUD": "",
-		"LOCAL_PLANNER": "disabled",
+		"APP_ENV": "production",
 		"GOOGLE_CLIENT_ID": "test-client",
 		"GOOGLE_CLIENT_SECRET": "test-client-secret",
 		"GMAIL_AGENT_CLIENT_ID": "test-gmail-agent",

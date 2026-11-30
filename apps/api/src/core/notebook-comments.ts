@@ -74,6 +74,8 @@ export class NotebookComments {
       throw new PlannerError(403, "This operation is outside the notebook comment.");
     };
     if (!commentTools.includes(operation)) return deny();
+    // The search route enforces the admitted conversation scope for this turn.
+    if (operation === "searchConversationContext") return;
     if (operation === "readAgentInboxItem" || operation === "requestCommentRevision") {
       if (this.owner(String(args.id)) !== chat) deny();
       return;

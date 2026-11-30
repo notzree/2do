@@ -1,4 +1,5 @@
 import { notebookCommentsKey } from "./agent-inbox-api.ts";
+import { mentionContext, type Mention } from "./chat-mentions.ts";
 import { prepareAdmission } from "./chat-admission.ts";
 import {currentAgents,openAgents,chatLocation} from "./agents-navigation.ts";
 import { captureDraftSelection } from "./agent-editor.ts";
@@ -29,7 +30,7 @@ export type OutgoingMessage = {
 type Composer = {
   comment?: CommentAnchor;
   title?: string;
-	scope?: string[];
+	mentions?: Mention[];
 	replyTarget?: import("./agent-inbox-api.ts").ChatReplyTarget;
 	draft: string;
 	attachment?: ChatAttachment;
@@ -90,10 +91,9 @@ export function setChatError(id: string, error: unknown) {
 	update(id, { error: error instanceof Error ? error.message : "Could not reach the agent." });
 }
 export function setChatReplyTarget(id:string, target:Composer["replyTarget"]) { update(id,{replyTarget:target,error:undefined}); }
-export function setDraft(id: string, draft: string, replyTarget?:Composer["replyTarget"]) {
-	update(id, { draft, ...(replyTarget ? {replyTarget}:{}), error:undefined });
+export function setDraft(id: string, draft: string, replyTarget?:Composer["replyTarget"], mentions?: Mention[]) {
+	update(id, { draft, mentions, ...(replyTarget ? {replyTarget}:{}), error:undefined });
 }
-export function setChatScope(id:string,scope:string[]) {update(id,{scope,replyTarget:{kind:"message"}});}
 export function setAttachment(id:string, attachment?: Composer["attachment"]) { update(id,{attachment}); }
 export function chatClient(id: string,scope?:string[],claim?:string): FlueClient {
 	const client = createFlueClient({ url: "/api/agents/copilot/" + id, headers:{...(claim&&{"X-2do-Device-Claim":claim}),...(scope?.length && {"X-2do-Context-Scope":JSON.stringify(scope)}),...(getVerifiedScope() && {"X-Planner-Scope":getVerifiedScope()!})} });
@@ -128,7 +128,7 @@ export function useOpenProposalComment() {
     },
   });
 }
-export async function sendChat(id: string, message: string, afterMessage?: string) {
+export async function sendChat(id: string, message: string, afterMessage?: string, mentions: Mention[] = []) {
 	const body = message.trim();
 	const composer = useChats.getState().composers[id] ?? emptyComposer;
 	if ((!body && !composer.attachment) || composer.busy) return;
@@ -136,18 +136,22 @@ export async function sendChat(id: string, message: string, afterMessage?: strin
   const saved = queryClient.getQueryData(chatsQuery.queryKey)?.find(chat => chat.id === id);
 	const notebook = !currentAgents() && !composer.comment && !saved?.comment && (id === "me" || composer.isNew || !!saved);
 	const draft = notebook ? captureDraftSelection() : undefined;
-	const context = [draft?.text && "Selected notebook text " + JSON.stringify(draft.text), notebook && selectedTaskForChat && "Selected task " + selectedTaskForChat, composer.attachment && "Attached notebook image " + composer.attachment.id].filter(Boolean);
-	const scope=composer.scope?.length?composer.scope:/\b(?:search|find|look up|check)\b.*\b(?:my |all )?side chats?\b/i.test(request)?["active-sides"]:/\b(?:search|find|look up|check)\b.*\bmain chat\b/i.test(request)?["me"]:[];
-  const authored = request + (scope.length ? "\n\n[Referenced conversations: "+scope.join(", ")+"]" : "") + (context.length ? "\n\n[Planner context: " + context.join(", ") + "]" : "");
+	const references = mentionContext(mentions);
+	const context = [references.context, draft?.text && "Selected notebook text " + JSON.stringify(draft.text), notebook && selectedTaskForChat && "Selected task " + selectedTaskForChat, composer.attachment && "Attached notebook image " + composer.attachment.id].filter(Boolean);
+	const scope=references.scope.length?references.scope:/\b(?:search|find|look up|check)\b.*\b(?:my |all )?side chats?\b/i.test(request)?["active-sides"]:/\b(?:search|find|look up|check)\b.*\bmain chat\b/i.test(request)?["me"]:[];
+	if (scope.length > 12) { setChatError(id, new Error("A message can reference up to 12 conversations.")); return; }
+	const grants = [...scope, ...references.records];
+	if (grants.length > 128) { setChatError(id, new Error("A message can reference up to 128 records and conversations.")); return; }
+  const authored = request + (scope.length ? "\n\n[Referenced conversations: "+scope.join(", ")+"]" : "") + (context.length ? "\n\n[Planner context: " + context.join(" · ") + "]" : "");
 	const prefs = usePreferences.getState();
 	const originUrl = location.href;
-	update(id, { draft: "", replyTarget: undefined, busy: true, admitting: true, error: undefined });
+	update(id, { draft: "", mentions: undefined, replyTarget: undefined, busy: true, admitting: true, error: undefined });
 	try {
 		if (!getVerifiedScope()) await api.GET("/api/plan/revision");
 		const owner = getVerifiedScope();
 		if (!owner) throw new Error("Sign in to the planner before sending a message.");
 		const message = `[Planner date ${dayKey(new Date())}, ${Intl.DateTimeFormat().resolvedOptions().timeZone}]\n\n${authored}`;
-		const admission = prepareAdmission(owner, id, request, authored, scope, message);
+		const admission = prepareAdmission(owner, id, request, authored, grants, message);
 		const { pending } = admission;
 		const outgoing = afterMessage === undefined ? undefined : {
 			key: pending.key, text: request, timestamp: new Date().toISOString(),
@@ -162,7 +166,7 @@ export async function sendChat(id: string, message: string, afterMessage?: strin
 			message: { kind: "user", body: pending.message },
 			idempotencyKey: pending.key,
 		});
-		update(id, { version: (composer.version ?? 0) + 1, admitting: false, attachment: undefined, scope: undefined,
+		update(id, { version: (composer.version ?? 0) + 1, admitting: false, attachment: undefined,
 			outgoing: outgoing && { ...outgoing, submissionId: receipt.submissionId } });
 		// Keep following this submission even when the sidebar switches conversations.
 		if (owner && getVerifiedScope() === owner) {
@@ -175,7 +179,7 @@ export async function sendChat(id: string, message: string, afterMessage?: strin
 		const unadmitted = useChats.getState().composers[id].admitting;
 		update(id, {
 			error: e instanceof Error ? e.message : "Could not reach the agent.",
-			...(unadmitted && { draft: body }),
+			...(unadmitted && { draft: message, mentions, replyTarget: composer.replyTarget }),
 		});
 	} finally {
 		update(id, { busy: false, admitting: false, outgoing: undefined });

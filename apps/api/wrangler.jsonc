@@ -12,12 +12,12 @@
 	// Local development calls Workers AI on the signed-in Cloudflare account.
 	"ai": { "binding": "AI", "remote": true },
 	// The API deploy script supplies the production hostname and Access variables.
-	// Local development overrides LOCAL_PLANNER and the connector origin in .dev.vars.
+	// Local development overrides APP_ENV and the connector origin in .dev.vars.
 	"vars": {
 		"PLANNER_HOSTNAME": "",
 		"ACCESS_ISSUER": "",
 		"ACCESS_AUD": "",
-		"LOCAL_PLANNER": "disabled",
+		"APP_ENV": "production",
 		"TASK_CLASSIFICATION_BATCH_SIZE": "8"
 	},
 	"r2_buckets": [{ "binding": "NOTEBOOK_IMAGES", "bucket_name": "2do-notebook-images" }],

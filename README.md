@@ -4,6 +4,8 @@ A personal planner built around the accepted task graph in [plan.md](./plan.md).
 
 The agent panel opens on a durable main chat. Each side chat has its own Flue conversation and shares access to the same user's planner tools. Flue stores history in its conversation Durable Objects and automatically compacts older model context. The planner stores the side-chat directory in SQLite.
 
+Track the prerequisites for Twodo’s first paying customer in the [first sale checklist](./docs/launch-checklist.md).
+
 ## Run locally
 
 Use Node 24 from `.nvmrc`.
@@ -11,10 +13,13 @@ Use Node 24 from `.nvmrc`.
 ```sh
 nvm install
 npm ci
+cp -n apps/api/.dev.vars.example apps/api/.dev.vars
 npm run dev
 ```
 
-Open http://localhost:5173 and select **Sign in**. The development build uses one local planner on loopback hosts. Production builds require a valid Access JWT. Local state persists between dev-server restarts. The API dev server reads `apps/api/.dev.vars`; copy `apps/api/.dev.vars.example` there once to enable the shared local planner.
+Open http://localhost:5173 and select **Sign in**. If upgrading an existing checkout, replace `LOCAL_PLANNER=enabled` with `APP_ENV=development` in `apps/api/.dev.vars`. Development uses one shared planner on loopback hosts. Production is the default and requires a valid Access JWT. Local state persists between dev-server restarts.
+
+`npm run typecheck` generates API binding types from the checked-in Wrangler config and `.dev.vars.example`. Local and CI typechecks use the same inputs even when your private `.dev.vars` contains extra bindings.
 
 Local inference uses your Cloudflare account through the API Worker's remote `AI` binding. SQLite and R2 use local storage. From `apps/api`, run `npx wrangler whoami` to check which account the dev server can use. If you need to sign in, run `npx wrangler login` there and restart `npm run dev` from the repository root. Enable **Nutrition** under **Settings → Plugins**, then capture `/task Have dinner at Nuri Village`. A winning Clef match adds the Meal chip while you keep typing. [Cloudflare local binding behavior](https://developers.cloudflare.com/workers/local-development/#remote-bindings)
 
@@ -128,7 +133,7 @@ Run `npm run mcp:build` from the repo root to generate and compile the stdio ser
 }
 ```
 
-The loopback API accepts requests without an Access cookie when `LOCAL_PLANNER=enabled`. The client setting above lets the generated server make those requests. Call `listTasks` to read the same plan as the local UI.
+The loopback API accepts requests without an Access cookie when `APP_ENV=development`. The client setting above lets the generated server make those requests. Call `listTasks` to read the same plan as the local UI.
 
 Planner reads, reviewed changes, reminders, inbox interactions and selected Google operations can opt into MCP. Set `"x-mcp": true` on the Hono route and register the effects of mutations in the agent approval policy. Run `npm run openapi` to refresh the API document, browser types, and Worker tool catalog. CI checks all three for drift. Interactive Copilot mounts a smaller [default planner catalog](apps/api/src/mcp/copilot-catalog.ts). Add a generated tool to that list when it belongs in the default chat workflow. The private `readDayPlanningContext` tool returns a page of local-day commitments, open work, and unfinished prerequisites. Flue uses the authenticated conversation to select the planner. Flue tracing excludes content, and Copilot requests disable AI Gateway log collection and caching. Account-level Logpush exports have separate controls.
 

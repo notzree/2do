@@ -53,7 +53,7 @@ try {
       durable_objects: built.durable_objects,
       migrations: built.migrations,
       r2_buckets: built.r2_buckets,
-      vars: { ...built.vars, LOCAL_PLANNER: "enabled", COPILOT_TOOL_CATALOG: options.catalog ?? "core", COPILOT_EVAL_METRICS: "1" },
+      vars: { ...built.vars, APP_ENV: "development", COPILOT_TOOL_CATALOG: options.catalog ?? "core", COPILOT_EVAL_METRICS: "1" },
       ...(!smoke && { ai: { binding: "AI", remote: true } }),
     }),
   );

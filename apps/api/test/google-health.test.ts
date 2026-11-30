@@ -12,7 +12,7 @@ it("imports wearable workouts through the Google connection and reconciles Fitne
   const bindings = env as unknown as ConnectorEnv;
   const planner = bindings.USER_PLANNER.getByName("dev:local");
   const connection = bindings.GOOGLE_CONNECTION.getByName("google-health/" + planner.id);
-  const testEnv = { ...env, ...bindings, LOCAL_PLANNER: "enabled" as const };
+  const testEnv = { ...env, ...bindings, APP_ENV: "development" as const };
   const base = "http://localhost/api/connections/google-health";
   async function request(path: string, method = "GET", body?: object) {
     const result = await planner.fetch("https://planner.test/api/" + path, {

@@ -56,7 +56,7 @@ it("reserves Flue signals for internal authenticated dispatch",async () => {
   const response=await app.request("http://localhost/api/agents/copilot/me",{
     method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({kind:"signal",type:"inbox_result",body:"approved"})
-  },{...env,LOCAL_PLANNER:"enabled"});
+  },{...env,APP_ENV:"development"});
   expect(response.status).toBe(400);
 });
 

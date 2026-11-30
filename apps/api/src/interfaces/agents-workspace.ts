@@ -2,7 +2,15 @@ import { z } from "zod";
 import { chatTitle } from "./chats.ts";
 
 export const publicChatId = z.union([z.literal("me"), z.uuid()]);
-export const chatScope = z.array(z.union([publicChatId, z.literal("active-sides")])).max(12);
+export const recordKind = z.enum(["task", "day", "goal"]);
+export const recordScopeKey = (kind: z.infer<typeof recordKind>, id: string) => kind + "/" + id;
+export const isRecordScope = (scope: string) => scope.includes("/");
+const recordScope = z.union([
+  z.templateLiteral(["task/", z.uuid()]), z.templateLiteral(["goal/", z.uuid()]),
+  z.templateLiteral(["day/", z.iso.date()]).refine(key => z.iso.date().safeParse(key.slice(4)).success),
+]);
+export const chatScope = z.array(z.union([publicChatId, z.literal("active-sides"), recordScope]))
+  .max(128).refine(scope => scope.filter(key => !isRecordScope(key)).length <= 12);
 export const branchChat = chatTitle.extend({
   id: z.uuid(),
   messageId: z.string().min(1).max(240),

@@ -258,19 +258,7 @@
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
-.context-chips {
-  display: flex;
-  gap: 0.35rem;
-  flex-wrap: wrap;
-}
-.context-chips button {
-  border: 0;
-  background: var(--soft);
-  color: var(--accent);
-  font-size: 0.75rem;
-}
-.agent-dialog,
-.context-results {
+.agent-dialog {
   margin-top: 0.8rem;
 }
 .agent-dialog textarea {
@@ -282,22 +270,6 @@
   border: 1px solid var(--line);
   border-radius: 0.35rem;
   padding: 0.5rem;
-}
-.context-results {
-  list-style: none;
-  max-height: 40dvh;
-  overflow: auto;
-  padding: 0;
-}
-.context-results li {
-  padding: 0.55rem;
-  border-bottom: 1px solid var(--line);
-}
-.context-results p {
-  margin: 0.3rem 0;
-}
-.context-results button {
-  font-size: 0.77rem;
 }
 .archived-notice {
   text-align: center;

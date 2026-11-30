@@ -434,3 +434,52 @@
 .chat-attachment button { border: 0; background: none; color: var(--muted); }
 .chat-reply-target { display: flex; align-items: center; gap: .5rem; margin: .45rem .7rem; color: var(--muted); font-size: .8rem; }
 .chat-reply-target select { min-width: 0; max-width: 100%; color: var(--ink); }
+
+.chat-input-line { position: relative; }
+.chat-reference-menu {
+  position: absolute;
+  z-index: 2;
+  inset-inline-start: 0;
+  bottom: calc(100% + .4rem);
+  width: min(25rem, 100%);
+  padding: .25rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--panel);
+  box-shadow: 0 4px 16px var(--shadow);
+}
+.chat-reference-menu [role=listbox] {
+  max-height: min(18rem, 36dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.chat-reference-menu [role=option] {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: .6rem;
+  min-height: 2.5rem;
+  padding: .4rem .55rem;
+  text-align: start;
+  border: 0;
+  border-radius: .35rem;
+  background: transparent;
+  color: var(--ink);
+}
+.chat-reference-menu [role=option]:is(:hover, [aria-selected=true]) { background: var(--soft); }
+.chat-reference-menu svg { flex: none; color: var(--accent); }
+.chat-reference-copy { display: grid; min-width: 0; flex: 1; }
+.chat-reference-copy strong, .chat-reference-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-reference-copy strong { font-size: .83rem; font-weight: 550; }
+.chat-reference-copy small, .chat-reference-kind, .chat-reference-menu > small {
+  color: var(--muted);
+  font-size: .72rem;
+}
+.chat-reference-kind { text-transform: capitalize; }
+.chat-reference-menu > small { display: block; padding: .5rem; }
+.chat-reference-source { display: block; padding: .35rem .55rem; color: var(--accent); font-size: .75rem; }

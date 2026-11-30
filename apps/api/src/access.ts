@@ -1,14 +1,21 @@
 import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from "jose";
+import { appEnvironment } from "./environment.ts";
 
 export type AccessConfig = {
 	ACCESS_ISSUER: string;
 	ACCESS_AUD: string;
-	LOCAL_PLANNER: string;
+	APP_ENV?: string;
 };
 let cachedKeys: { issuer: string; keys: JWTVerifyGetKey } | undefined;
 
-export function isLocalPlannerEnabled(config: Pick<AccessConfig, "LOCAL_PLANNER">): boolean {
-	return config.LOCAL_PLANNER === "enabled";
+export function isLocalDevelopmentRequest(
+	request: Request,
+	config: Pick<AccessConfig, "APP_ENV">,
+): boolean {
+	return (
+		appEnvironment(config.APP_ENV) === "development" &&
+		["localhost", "127.0.0.1", "[::1]"].includes(new URL(request.url).hostname)
+	);
 }
 
 function signingKeys(issuer: string) {
@@ -23,8 +30,7 @@ export async function identifySession(
 	config: AccessConfig,
 	getKeys = signingKeys,
 ): Promise<{ identity: string; expires: number | null } | Response> {
-	const host = new URL(request.url).hostname;
-	if (isLocalPlannerEnabled(config) && ["localhost", "127.0.0.1", "[::1]"].includes(host))
+	if (isLocalDevelopmentRequest(request, config))
 		return { identity: "dev:local", expires: null };
 	const issuer = config.ACCESS_ISSUER;
 	if (!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer) || !config.ACCESS_AUD) {

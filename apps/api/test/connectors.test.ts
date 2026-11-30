@@ -83,7 +83,7 @@ it("installs Gmail using PKCE and receives individual, deduplicated inbox IDs th
     const testEnv = {
       ...env,
       ...bindings,
-      LOCAL_PLANNER: "enabled" as const,
+      APP_ENV: "development" as const,
       GOOGLE_CONNECTOR_ORIGIN: "https://twodo.example",
       GMAIL_PUSH_SERVICE_ACCOUNT: sender,
       GMAIL_PUSH_SUBSCRIPTION: "projects/test/subscriptions/2do",

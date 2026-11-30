@@ -19,6 +19,14 @@ const definition: Tool = {
   inputSchema: z.toJSONSchema(input, { io: "input" }) as Tool["inputSchema"],
 };
 
+export function planningDayInterval(date: string, zone: string) {
+  const day = Temporal.PlainDate.from(date);
+  return {
+    start: day.toZonedDateTime(zone).toInstant().toString(),
+    end: day.add({ days: 1 }).toZonedDateTime(zone).toInstant().toString(),
+  };
+}
+
 export function dayPlanningContext(db: SqlitePlannerDatabase, memory: AgentMemory) {
   return {
     definition,
@@ -26,11 +34,7 @@ export function dayPlanningContext(db: SqlitePlannerDatabase, memory: AgentMemor
       const parsed = input.safeParse(args);
       if (!parsed.success) return Response.json({ error: z.prettifyError(parsed.error) }, { status: 400 });
       const { date, timeZone, after } = parsed.data;
-      const day = Temporal.PlainDate.from(date);
-      const interval = {
-        start: day.toZonedDateTime(timeZone).toInstant().toString(),
-        end: day.add({ days: 1 }).toZonedDateTime(timeZone).toInstant().toString(),
-      };
+      const interval = planningDayInterval(date, timeZone);
       const page = db.search({ date, interval, after, completed: false, limit: 24 });
       const tasks = page.tasks.map(({ id, title, schedule, due, durationMinutes, kind, currentDay }) => {
         const blockers = db.unfinishedPrerequisites(id, 5);

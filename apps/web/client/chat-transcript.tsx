@@ -1,7 +1,7 @@
 import { QuickChatActions, RetrievedSources } from "./chat-actions.tsx";
 import type { WorkspaceEvent } from "@2do/api/agents-workspace";
 import { agentsHref, chatLocation, openAgents, type AgentLocation } from "./agents-navigation.ts";
-import { cleanMessage } from "./conversation-controls.tsx";
+import { cleanMessage } from "./chat-admission.ts";
 import type { OutgoingMessage } from "./chats.ts";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { FlueConversationMessage, FlueConversationPart } from "@flue/sdk";

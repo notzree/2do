@@ -8,7 +8,7 @@
 		"deploy": "vp build && wrangler deploy --var PLANNER_HOSTNAME:\"${PLANNER_HOSTNAME:?Set PLANNER_HOSTNAME}\" --var ACCESS_ISSUER:\"$ACCESS_ISSUER\" --var ACCESS_AUD:\"$ACCESS_AUD\"",
 		"format": "vp fmt",
 		"test": "node ../../scripts/test-api.mjs",
-		"typecheck": "wrangler types && tsc -p tsconfig.json",
+		"typecheck": "wrangler types --env-file .dev.vars.example && tsc -p tsconfig.json",
 		"db:generate": "drizzle-kit generate",
 		"eval:plugins": "node evals/planner-plugins.mjs",
 		"eval:meal": "node evals/meal.mjs",
