@@ -85,12 +85,17 @@ export const days = sqliteTable("day_page", {
 });
 export const images = sqliteTable("notebook_image", { id: text().primaryKey() });
 export const sideChats = sqliteTable("side_chat", {
+	comment: text({mode:"json"}).$type<import("../interfaces/chats.ts").CommentAnchor>(),
 	archivedAt: integer(),
 	branch: text({ mode: "json" }).$type<{ messageId: string; excerpt: string; generation?:string }>(),
 	id: text().primaryKey(),
 	title: text().notNull(),
 	createdAt: integer().notNull(),
-});
+}, t => [index("side_comment_task").on(sql`json_extract(${t.comment}, '$.taskId')`)]);
+
+export const notebookItemTargets = sqliteTable("notebook_item_target", {
+  target: text().notNull(), item: text().notNull(),
+}, t => [primaryKey({columns:[t.target,t.item]}), index("comment_targets_by_item").on(t.item)]);
 
 export const taskPromptSkips = sqliteTable(
 	"task_prompt_skip",

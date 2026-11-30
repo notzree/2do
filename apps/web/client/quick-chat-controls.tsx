@@ -12,7 +12,7 @@ export function QuickChatHeader({ id, options, busy, archived, close }: {
   close: () => void;
 }) {
   const selected = options.find(chat => chat.id === id);
-  const title = selected?.draft ? "New side chat" : selected?.title ?? "Side chat";
+  const title = selected?.title ?? "Side chat";
   return (
     <header className="quick-chat-head">
       <span className="quick-avatar" aria-hidden="true"><Sparkles size={20} /></span>

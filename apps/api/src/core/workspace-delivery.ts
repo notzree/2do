@@ -8,6 +8,7 @@ import { defaultChatModel } from "../interfaces/chats.ts";
 type Receipt = { submissionId: string; uid: string; acceptedAt: string };
 
 const retryDelay = (n: number) => Math.min(300_000, 2000 * 2 ** Math.min(n, 8));
+const waitingForTurn = "This chat is finishing another submission. Retry shortly.";
 type HistoryJob = {
   chat: string;
   generation: string | null;
@@ -74,7 +75,7 @@ export class WorkspaceDelivery {
       } catch (error) {
         if (
           !(error instanceof PlannerError) ||
-          error.message !== "Main chat is finishing another submission. Retry shortly." ||
+          error.message !== waitingForTurn ||
           Date.now() >= deadline
         )
           throw error;
@@ -86,7 +87,7 @@ export class WorkspaceDelivery {
     owner: string,
     chat: string,
     input: WorkspaceInput,
-    report = false,
+    separateTurn = false,
   ): Promise<Receipt> {
     const payload = JSON.stringify(input),
       key = input.idempotencyKey;
@@ -102,19 +103,18 @@ export class WorkspaceDelivery {
       if (old && old.payload !== payload)
         throw new PlannerError(409, "This submission has a different payload.");
       if (old?.receipt) return JSON.parse(old.receipt) as Receipt;
-      // Regular turns may coalesce. A report receives its own tool-free response.
+      // Flue can join simultaneous deliveries. A report or comment decision needs its own turn.
       if (
-        chat === "me" &&
         this.sql
           .exec(
             "SELECT 1 FROM agent_flight WHERE chat=? AND key<>? AND (report=1 OR ?=1) LIMIT 1",
             chat,
             key,
-            Number(report),
+            Number(separateTurn),
           )
           .toArray().length
       )
-        throw new PlannerError(409, "Main chat is finishing another submission. Retry shortly.");
+        throw new PlannerError(409, waitingForTurn);
       const message = input.message;
       if (!chat.startsWith("routine:") && typeof message !== "string" && message.kind === "signal") {
         // Pending deliveries from before the picker used the original default.
@@ -126,7 +126,7 @@ export class WorkspaceDelivery {
         "INSERT OR IGNORE INTO agent_flight(chat,key,report,payload,due) VALUES(?,?,?,?,?)",
         chat,
         key,
-        Number(report),
+        Number(separateTurn),
         payload,
         Date.now() + 30_000,
       );
@@ -135,7 +135,7 @@ export class WorkspaceDelivery {
     const { workspaceDispatch } = await import("../agents/workspace-runtime.ts");
     let receipt: Receipt;
     try {
-      receipt = await workspaceDispatch(owner, chat, outgoing);
+      receipt = await workspaceDispatch(owner, chat, outgoing, this.workspace.comments.anchor(chat));
     } catch (error) {
       const status = (error as { status?: number }).status;
       if (status === 400 || status === 404 || status === 409)

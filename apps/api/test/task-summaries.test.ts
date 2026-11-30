@@ -2,6 +2,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vite-plus/test";
 import { task } from "../src/interfaces/plan.ts";
 import { taskDetails, taskSubtype } from "../src/interfaces/task-plugins.ts";
+import { metricSeries } from "../src/interfaces/plugin-reports.ts";
 import { summaryBatchSize, taskSummaries } from "../src/interfaces/task-summaries.ts";
 
 const typeId = "nutrition.meal";
@@ -182,7 +183,7 @@ it("keeps rejected and opaque subtype details while projecting only active row c
 	});
 });
 
-it("shows logged work in the batch summary and keeps actual minutes separate from planned duration", async () => {
+it("shows completion before logging and counts a session with unknown minutes until corrected", async () => {
 	const planner = user();
 	const type = "productivity.work-session";
 	await planner.call("task-plugins/productivity", "PUT", { enabled: true });
@@ -198,12 +199,50 @@ it("shows logged work in the batch summary and keeps actual minutes separate fro
 	const planned = await workflow();
 	expect(planned.properties).toEqual([{ label: "Duration", value: null }]);
 	expect((await planner.summaries(session.id))[0].types).toMatchObject([{ typeId: type, status: "Planned" }]);
-	const { installationEpoch, taskRevision, subtypeRevision, workflowRevision } = planned;
-	const logged = await planner.call(path + "/subtypes/" + type + "/actions/log", "POST", {
-		installationEpoch, taskRevision, subtypeRevision, workflowRevision, commandId: crypto.randomUUID(),
-		input: { day: "2026-11-26", minutes: 45 },
-	});
-	expect(logged.status).toBe(200);
+	expect(planned.actions[0].defaults).not.toHaveProperty("minutes");
+	expect(planned.actions[0].fields).toContainEqual(expect.objectContaining({ key: "minutes", required: false }));
+	const toggle = async (completed: boolean) => {
+		const { taskRevision } = await workflow();
+		expect((await planner.call(path, "PATCH", { revision: taskRevision, completed })).status).toBe(200);
+	};
+	const expectStatus = async (status: string) => {
+		expect((await workflow()).status).toBe(status);
+		expect((await planner.summaries(session.id))[0].types).toMatchObject([{ typeId: type, status }]);
+	};
+	const run = async (action: string, input: object) => {
+		const { installationEpoch, taskRevision, subtypeRevision, workflowRevision } = await workflow();
+		const response = await planner.call(path + "/subtypes/" + type + "/actions/" + action, "POST", {
+			installationEpoch, taskRevision, subtypeRevision, workflowRevision, commandId: crypto.randomUUID(), input,
+		});
+		expect(response.status).toBe(200);
+	};
+	const day = "2026-11-26";
+	const coverage = async (metric: string) => {
+		const response = await planner.stub.fetch("https://planner.test/api/plugin-metrics/productivity." + metric +
+			"/series?from=" + day + "&to=2026-11-27");
+		return metricSeries.parse(await response.json()).buckets[0];
+	};
+	await toggle(true);
+	await expectStatus("Completed");
+	const prompt = (await planner.summaries(session.id))[0].prompts[0];
+	expect(prompt).toMatchObject({field:"minutes",workflowAction:"log",skipped:false});
+	await planner.skip(session.id,true,prompt.id);
+	expect((await planner.summaries(session.id))[0].prompts[0].skipped).toBe(true);
+	await planner.skip(session.id,false,prompt.id);
+	expect(await coverage("sessions")).toMatchObject({ value: null, known: 0, unknown: 0 });
+	await toggle(false);
+	await expectStatus("Planned");
+	await toggle(true);
+	await run("log", { day });
+	await expectStatus("Logged");
+	expect((await workflow()).properties).toEqual([{ label: "Duration", value: null }]);
+	expect(await coverage("sessions")).toMatchObject({ value: 1, known: 1, unknown: 0 });
+	expect(await coverage("minutes")).toMatchObject({ value: null, known: 0, unknown: 1 });
+	await run("log", { day, minutes: 45 });
+	expect((await planner.summaries(session.id))[0].prompts).toEqual([]);
 	expect((await workflow()).properties).toEqual([{ label: "Duration", value: "45 min" }]);
-	expect((await planner.summaries(session.id))[0].types).toMatchObject([{ typeId: type, status: "Logged" }]);
+	expect(await coverage("sessions")).toMatchObject({ value: 1, known: 1, unknown: 0 });
+	expect(await coverage("minutes")).toMatchObject({ value: 45, known: 1, unknown: 0 });
+	await run("clear", {});
+	await expectStatus("Completed");
 });

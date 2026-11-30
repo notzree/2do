@@ -10,6 +10,8 @@ import { PromptFields } from "./task-subtypes.tsx";
 import { InlineTaskProperties } from "./inline-task-properties.tsx";
 import { TaskTypeIcon } from "./task-type-icon.tsx";
 import "./task-hints.css";
+import { CommentMarkerButton } from "./notebook-comments.tsx";
+import { startTaskComment } from "./chats.ts";
 
 const Summaries = createContext<ReadonlyMap<string, TaskSummary>>(new Map());
 
@@ -92,9 +94,9 @@ export function InspectorPrompt({
           type="button"
           aria-expanded={editing}
           aria-label={(editing ? "Close detail: " : "Add detail: ") + prompt.label}
-          onClick={() => setEditing(!editing)}
+          onClick={() => prompt.workflowAction ? startTaskComment(task.id,task.title) : setEditing(!editing)}
         >
-          {editing ? "Close" : "Add detail"}
+          {prompt.workflowAction ? "Reply" : editing ? "Close" : "Add detail"}
         </button>
         {!editing && <PromptPreference taskId={task.id} prompt={prompt} skipped />}
       </div>
@@ -168,6 +170,7 @@ export function TaskHints({
       <div className="hint-heading">
         {title}
         <div className="hint-tags">
+          <CommentMarkerButton task target={task.id} label={task.title} prompt={task.completed ? prompts[0]?.label : undefined}/>
           {subtasks.length > 0 && <span className="hint-chip">
             {subtasks.filter(child => child.completed).length}/{subtasks.length} {subtasks.length === 1 ? "subtask" : "subtasks"}
           </span>}
@@ -253,13 +256,14 @@ export function TaskHints({
                       type="button"
                       aria-label={"Add detail: " + prompt.label}
                       onClick={() => {
+                        if (prompt.workflowAction) { startTaskComment(task.id,task.title); return; }
                         const label = body.current?.querySelector<HTMLLabelElement>(
                           `[data-subtype="${CSS.escape(typeId)}"] [data-field="${CSS.escape(prompt.field)}"]`,
                         );
                         label?.control?.focus();
                       }}
                     >
-                      Add detail
+                      {prompt.workflowAction ? "Reply" : "Add detail"}
                     </button>
                     <PromptPreference taskId={task.id} prompt={prompt} skipped />
                   </div>

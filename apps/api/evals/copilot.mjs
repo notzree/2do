@@ -8,20 +8,20 @@ import { unstable_dev } from "wrangler";
 import tools from "../src/mcp/tools.json" with { type: "json" };
 
 const { values: options } = parseArgs({
-  options: { smoke: { type: "boolean" }, case: { type: "string" }, catalog: { type: "string" } },
+  options: { smoke: { type: "boolean" }, live: { type: "boolean" }, case: { type: "string" }, catalog: { type: "string" } },
 });
 if (
   options.case &&
-  !["ideas", "ambiguous", "conflict", "brief", "routine", "device", "placement", "scheduling", "mail", "goal", "planning", "memory"].includes(options.case)
+  !["ideas", "ambiguous", "conflict", "brief", "routine", "device", "placement", "scheduling", "mail", "goal", "planning", "memory", "cache"].includes(options.case)
 )
   throw new Error("Unknown Copilot eval case.");
 if (options.catalog && !["core", "full"].includes(options.catalog)) throw new Error("Choose --catalog core or full.");
-const run = (name) => !options.smoke && (!options.case || options.case === name);
+const smoke = options.smoke || (!options.live && !options.case);
+const run = (name) => !smoke && (!options.case || options.case === name);
 const bundle = resolve("dist/2do_api");
 const built = JSON.parse(await readFile(join(bundle, "wrangler.json"), "utf8"));
 const directory = await mkdtemp(join(tmpdir(), "2do-copilot-eval-"));
 const config = join(directory, "wrangler.json");
-const smoke = options.smoke;
 const readTools = new Set(
   tools.filter((tool) => tool.annotations.readOnlyHint).map((tool) => tool.name),
 );
@@ -95,8 +95,9 @@ try {
       },
     });
     assert.ok(reply.text.trim(), "Expected an assistant reply");
-    if (reply.metadata?.evalUsage) console.log(JSON.stringify({ catalog: options.catalog ?? "core", usage: reply.metadata.evalUsage, calls }));
-    return { text: reply.text, calls, inputs, submissionId: receipt.submissionId };
+    const usage = reply.metadata?.evalUsage;
+    if (usage) console.log(JSON.stringify({ catalog: options.catalog ?? "core", usage, calls }));
+    return { text: reply.text, calls, inputs, usage, submissionId: receipt.submissionId };
   }
   function assertReadsOnly(turn) {
     assert.ok(
@@ -204,6 +205,15 @@ try {
     assert.match(result.text, /seminar/i);
     assert.match(result.text, /database notes/i);
     assert.deepEqual(await api("tasks"), previous);
+  }
+  if (options.case === "cache" && !smoke) {
+    const chat = await conversation("Synthetic prefix cache check");
+    const first = await turn(chat, "Reply with exactly OK. This synthetic check needs no tools.");
+    const second = await turn(chat, "Reply with exactly READY. This synthetic check needs no tools.");
+    assert.ok(first.usage && second.usage, "Expected provider usage on both responses.");
+    assert.deepEqual(first.calls, []);
+    assert.deepEqual(second.calls, []);
+    console.log(JSON.stringify({ firstCachedInputTokens: first.usage.cacheRead, secondCachedInputTokens: second.usage.cacheRead }));
   }
   if (run("memory")) {
     const main = createFlueClient({ url: url + "agents/copilot/me" });

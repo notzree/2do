@@ -1,5 +1,50 @@
 [
   {
+    "name": "requestCommentRevision",
+    "description": "Request a replacement for this comment's proposal when the user explicitly asks for a change. Pass its reviewed version and the requested change.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "answer": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          },
+          "required": [
+            "version",
+            "answer"
+          ],
+          "additionalProperties": false,
+          "description": "The JSON request body."
+        }
+      },
+      "required": [
+        "id",
+        "requestBody"
+      ]
+    },
+    "method": "post",
+    "pathTemplate": "/api/agent/inbox/{id}/revision",
+    "requestBodyContentType": "application/json"
+  },
+  {
     "name": "linkWorkspaceItem",
     "description": "Link a workspace item by ID into the current conversation. Pass current as id.",
     "annotations": {

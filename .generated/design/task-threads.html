@@ -1,0 +1,165 @@
+<div id="notebook-threads" aria-label="Task thread interaction preview">
+  <style>
+    #notebook-threads {
+      color-scheme: light dark; --paper: light-dark(#f3f5f8,#20242b); --line:light-dark(#c8d2df,#455161);
+      --text:light-dark(#28313f,#e3e8ef); --ink:light-dark(#3e5e80,#adc9e9);
+      --quiet:light-dark(#526278,#b6bfcb); --wash:light-dark(#e7ecf3,#293442);
+      --field:light-dark(#fff,#1c2026); color:var(--text); background:var(--paper);
+      border:1px solid var(--line); border-radius:10px; font:14px/1.5 system-ui,sans-serif; overflow-wrap:anywhere;
+    }
+    #notebook-threads * {box-sizing:border-box}
+    #notebook-threads [hidden] {display:none!important}
+    #notebook-threads header, #notebook-threads .tworows, #notebook-threads .actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    #notebook-threads header {padding:16px 20px;border-bottom:1px solid var(--line)}
+    #notebook-threads header strong {font-size:17px}
+    #notebook-threads .layout {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+    #notebook-threads .rows, #notebook-threads aside {padding:18px}
+    #notebook-threads aside {border-inline-start:1px solid var(--line)}
+    #notebook-threads .task {padding:13px 10px;border-inline-start:3px solid transparent}
+    #notebook-threads .task.selected {border-color:var(--ink);background:var(--wash);border-radius:5px}
+    #notebook-threads .task + .task {margin-top:8px}
+    #notebook-threads .sub {color:var(--quiet);font-size:13px}
+    #notebook-threads .task p {margin:3px 0 4px 25px}
+    #notebook-threads label {display:inline-flex;align-items:center;gap:7px;font-weight:600}
+    #notebook-threads input[type=checkbox] {width:16px;height:16px;accent-color:var(--ink);margin:0}
+    #notebook-threads input:checked + span {text-decoration:line-through}
+    #notebook-threads button, #notebook-threads textarea {font:inherit;color:inherit}
+    #notebook-threads button {background:var(--field);border:1px solid var(--line);border-radius:5px;padding:4px 9px}
+    #notebook-threads button:focus-visible, #notebook-threads textarea:focus-visible {outline:2px solid var(--ink);outline-offset:2px}
+    #notebook-threads button.primary {background:var(--ink);color:var(--field);border-color:var(--ink)}
+    #notebook-threads button.link {background:transparent;color:var(--ink);border:0;padding:3px 0}
+    #notebook-threads .marker {display:inline-flex;gap:5px;align-items:center}
+    #notebook-threads .marker svg {width:14px;height:14px}
+    #notebook-threads h3 {font-size:16px;margin:0 0 3px}
+    #notebook-threads .status {margin:0 0 12px;color:var(--ink);font-size:13px}
+    #notebook-threads .diff {display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+    #notebook-threads del {color:var(--quiet)}
+    #notebook-threads .messages p {margin:8px 0}
+    #notebook-threads .composer {margin-top:10px}
+    #notebook-threads textarea {display:block;resize:vertical;width:100%;min-height:47px;border:1px solid var(--line);border-radius:5px;background:var(--field);padding:7px 9px;margin:4px 0 8px}
+    @media(max-width:620px){#notebook-threads .layout {grid-template-columns:minmax(0,1fr)}#notebook-threads aside{border-inline-start:none;border-top:1px solid var(--line)}}
+    @media(pointer:coarse){#notebook-threads button,#notebook-threads label{min-height:44px}}
+  </style>
+  <header><strong>Week</strong><span class="sub">Monday, November 30</span><button class="link cursor-interaction" id="tt-reset">Reset example</button></header>
+  <div class="layout">
+    <div class="rows">
+      <div class="task" data-row="cap">
+        <label><input type="checkbox" data-done="cap"><span>Capstone 1pm</span></label>
+        <p class="sub">1:00–2:00 PM · Work session · <span data-status="cap">Planned</span></p>
+        <p><button class="link cursor-interaction marker" data-open="cap"><i data-lucide="message-circle" aria-hidden="true"></i><span id="tt-cap-label">Reply about task</span></button></p>
+      </div>
+      <div class="task selected" data-row="ethics">
+        <label><input type="checkbox" data-done="ethics"><span>Ethics meeting at E7</span></label>
+        <p class="sub"><span id="tt-time">1:30–2:30 PM</span> · Work session · <span data-status="ethics">Planned</span></p>
+        <p><button class="link cursor-interaction marker" data-open="ethics"><i data-lucide="message-square" aria-hidden="true"></i><span id="tt-ethics-label">Review proposal</span></button></p>
+      </div>
+    </div>
+    <aside aria-live="polite">
+      <h3 id="tt-title">Ethics meeting at E7</h3>
+      <p class="status" id="tt-status">Your turn · Schedule proposal</p>
+      <p id="tt-body">Ethics overlaps Capstone by 30 minutes. Move it to the end of Capstone?</p>
+      <p class="diff" id="tt-diff"><del id="tt-before">1:30–2:30 PM</del><span aria-hidden="true">→</span><strong id="tt-after">2:00–3:00 PM</strong></p>
+      <div class="actions" id="tt-decisions">
+        <button class="primary cursor-interaction" data-action="approve">Approve</button>
+        <button class="cursor-interaction" data-action="decline">Decline</button>
+      </div>
+      <div class="messages" id="tt-messages"></div>
+      <div class="composer"><label for="tt-input">Reply about this task</label>
+        <textarea id="tt-input" maxlength="360" placeholder="Why move Ethics?"></textarea>
+        <div class="actions">
+          <button type="button" class="cursor-interaction" id="tt-send">Send</button>
+          <button type="button" class="link cursor-interaction" id="tt-example">Try an example reply</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById('notebook-threads');
+  const get = id => root.querySelector('#tt-' + id);
+  const initial = () => ({
+    topic: 'ethics', capDone: false, ethicsDone: false, capLogged: false,
+    capProposal: false, ethicsDecision: '', capDecision: '', revised: false,
+    ethicsTime: '1:30–2:30 PM', messages: {cap: [], ethics: []}, drafts: {cap:'', ethics:''}
+  });
+  let state = initial();
+  function restore(saved) {
+    if (saved?.privateContent?.version === 1) state = { ...initial(), ...saved.privateContent.state };
+  }
+  restore(window.openai?.widgetState);
+  const save = () => window.openai?.setWidgetState?.({
+    modelContent: { topic: state.topic, scheduleDecision: state.ethicsDecision },
+    privateContent: { version:1, state }
+  })?.catch(() => {});
+  function example() {
+    if (state.topic === 'cap') return 'We spent 35 minutes testing the sensor.';
+    if (state.messages.ethics.some(m => m.text === 'Why move Ethics?')) return 'Keep the start and shorten Ethics to 30 minutes.';
+    return 'Why move Ethics?';
+  }
+  function render() {
+    const cap = state.topic === 'cap';
+    const pending = cap ? state.capProposal && !state.capDecision : !state.ethicsDecision;
+    root.querySelectorAll('[data-row]').forEach(r => r.classList.toggle('selected',r.dataset.row === state.topic));
+    root.querySelectorAll('[data-done]').forEach(box => {
+      const key = box.dataset.done;
+      box.checked = state[key + 'Done'];
+      root.querySelector('[data-status="' + key + '"]').textContent =
+        key === 'cap' && state.capLogged ? 'Logged' : box.checked ? 'Completed' : 'Planned';
+    });
+    get('cap-label').textContent = state.capProposal && !state.capDecision ? 'Review session log' :
+      state.capLogged ? 'Session thread' : state.capDone ? 'Add details' : 'Reply about task';
+    get('ethics-label').textContent = state.ethicsDecision ? 'Proposal history' : 'Review proposal';
+    get('time').textContent = state.ethicsTime;
+    get('title').textContent = cap ? 'Capstone 1pm' : 'Ethics meeting at E7';
+    get('status').textContent = cap ? (pending ? 'Your turn · Session log' : state.capDecision || 'Optional detail') :
+      state.ethicsDecision || (state.revised ? 'Your turn · Revised proposal' : 'Your turn · Schedule proposal');
+    get('body').textContent = cap ? (state.capLogged ? 'Session logged with 35 minutes of actual time.' :
+      state.capDecision ? 'The session suggestion was declined.' : pending ? 'Log the actual time for Monday’s session?' :
+      state.capDone ? 'How did the session go? Add the time if you know it.' : 'What would you like to add about this session?') :
+      state.revised ? 'Keep the original start and end at 2:00 PM.' : 'Ethics overlaps Capstone by 30 minutes. Move it to the end of Capstone?';
+    get('diff').hidden = !pending;
+    get('before').textContent = cap ? 'Duration unknown' : '1:30–2:30 PM';
+    get('after').textContent = cap ? '35 min' : state.revised ? '1:30–2:00 PM' : '2:00–3:00 PM';
+    get('decisions').hidden = !pending;
+    get('messages').replaceChildren(...state.messages[state.topic].map(({who,text}) => {
+      const line = document.createElement('p'), author = document.createElement('strong');
+      author.textContent = who + ' · '; line.append(author, text); return line;
+    }));
+    get('input').value = state.drafts[state.topic];
+    get('input').placeholder = example();
+    get('example').hidden = !!(cap ? state.capDecision || state.capProposal : state.ethicsDecision || state.revised);
+  }
+  root.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { state.topic = b.dataset.open; render();save(); });
+  root.querySelectorAll('[data-done]').forEach(b => b.onchange = () => { state[b.dataset.done + 'Done'] = b.checked;render();save(); });
+  get('example').onclick = () => { get('input').value = example();state.drafts[state.topic] = get('input').value;get('input').focus(); };
+  get('input').oninput = () => { state.drafts[state.topic] = get('input').value; };
+  get('send').onclick = () => {
+    const reply = get('input').value.trim();
+    if (!reply) return;
+    const list = state.messages[state.topic];
+    list.push({who:'You',text:reply});
+    let response = 'Message sent. This preview has scripted responses for the example replies.';
+    if (state.topic === 'cap' && reply === 'We spent 35 minutes testing the sensor.' && !state.capDecision) {
+      response = 'I’ve prepared a session log for 35 minutes.'; state.capProposal = true;
+    } else if (state.topic === 'ethics' && reply === 'Why move Ethics?') {
+      response = 'Your Capstone block ends at 2:00 PM. Moving Ethics keeps the full hour for both.';
+    } else if (state.topic === 'ethics' && reply === 'Keep the start and shorten Ethics to 30 minutes.' && !state.ethicsDecision) {
+      response = 'I’ve revised the suggestion. The start stays at 1:30 PM.'; state.revised = true;
+    }
+    list.push({who:'2',text:response});state.messages[state.topic] = list.slice(-12);
+    state.drafts[state.topic] = '';render();save();
+  };
+  root.querySelectorAll('[data-action]').forEach(b => b.onclick = () => {
+    const approved = b.dataset.action === 'approve';
+    const latest = approved ? 'Applied' : 'Declined';
+    if (state.topic === 'cap') { state.capDecision = latest; state.capLogged = approved; }
+    else { state.ethicsDecision = latest; if (approved) state.ethicsTime = get('after').textContent; }
+    state.messages[state.topic].push({ who:'Decision', text: approved ? 'Applied · ' + get('after').textContent : 'Declined' });
+    render();save();
+  });
+  get('reset').onclick = () => { state = initial();render();save(); };
+  window.addEventListener('openai:set_globals', e => { restore(e.detail?.globals?.widgetState);render(); });
+  render();
+})();
+</script>

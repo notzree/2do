@@ -1,6 +1,7 @@
 import { RecoveryRange,RecoverySummary } from "./recovery.tsx";
 import { ChartNoAxesColumn, Columns3 } from "lucide-react";
 import { TaskTitle } from "./task-title.tsx";
+import { CommentMarkerButton } from "./notebook-comments.tsx";
 import type { Mutate } from "./use-plan.ts";
 import { useState } from "react";
 import { TaskFilterFeedback, type FilterResultsState } from "./subtype-filter-menu.tsx";
@@ -109,6 +110,7 @@ export function MonthCalendar({ date, weekStart, tasks, update, open, select, op
                   {day.getDate()}
                 </button>
                 {goalSummary && <span className="calendar-goal-count" aria-hidden="true">{goalSummary}</span>}
+                <CommentMarkerButton target={key} label={fullDate(day)} otherTargets={items.map(t=>t.id)}/>
                 {items.length > 0 && (
                   <ul className="calendar-tasks">
                     {items.map((task) => (
@@ -118,6 +120,7 @@ export function MonthCalendar({ date, weekStart, tasks, update, open, select, op
                           title={task.title}
                           onClick={() => open(task)}
                         />
+                        <CommentMarkerButton task target={task.id} label={task.title}/>
                       </li>
                     ))}
                   </ul>

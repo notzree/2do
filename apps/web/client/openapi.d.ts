@@ -192,6 +192,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent/inbox/{id}/revision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request a replacement for this comment's proposal when the user explicitly asks for a change. Pass its reviewed version and the requested change. */
+        post: operations["requestCommentRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chats/{id}": {
         parameters: {
             query?: never;
@@ -968,6 +985,23 @@ export interface paths {
         /** Skip or restore an eligible optional task hint */
         put: operations["setTaskPromptSkipped"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebook-comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Find side chats and proposal markers on visible tasks and notebook days */
+        post: operations["notebookComments"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1814,6 +1848,7 @@ export interface components {
                 label: string;
                 /** @enum {string} */
                 trigger: "task.open" | "task.completed";
+                workflowAction?: string;
                 typeId: string;
                 skipped: boolean;
             }[];
@@ -1826,6 +1861,16 @@ export interface components {
         };
         ChatList: {
             title: string;
+            comment?: {
+                /** @enum {string} */
+                kind: "task";
+                /** Format: uuid */
+                taskId: string;
+            } | {
+                /** @enum {string} */
+                kind: "proposal";
+                itemId: string;
+            } | null;
             /** Format: uuid */
             id: string;
             createdAt: number;
@@ -1840,6 +1885,16 @@ export interface components {
         }[];
         SideChat: {
             title: string;
+            comment?: {
+                /** @enum {string} */
+                kind: "task";
+                /** Format: uuid */
+                taskId: string;
+            } | {
+                /** @enum {string} */
+                kind: "proposal";
+                itemId: string;
+            } | null;
             /** Format: uuid */
             id: string;
             createdAt: number;
@@ -1852,8 +1907,18 @@ export interface components {
                 generation?: string;
             } | null;
         };
-        ChatTitle: {
+        RegisterChat: {
             title: string;
+            comment?: {
+                /** @enum {string} */
+                kind: "task";
+                /** Format: uuid */
+                taskId: string;
+            } | {
+                /** @enum {string} */
+                kind: "proposal";
+                itemId: string;
+            };
         };
         TaskCapture: {
             /** @description Verbatim task body after the slash command. */
@@ -3697,6 +3762,166 @@ export interface operations {
             };
         };
     };
+    requestCommentRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    answer: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "proposal" | "question" | "notification";
+                        title: string;
+                        body: string;
+                        createdAt: string;
+                        version: number;
+                        read: boolean;
+                        archived: boolean;
+                        /** @enum {string} */
+                        status: "pending" | "applied" | "rejected" | "answered" | "revision-requested" | "published" | "stale" | "queued" | "failed" | "undone";
+                        changes: {
+                            field: string;
+                            before?: unknown;
+                            after?: unknown;
+                        }[];
+                        taskTitles?: {
+                            [key: string]: string;
+                        };
+                        choices: string[];
+                        elicitation?: {
+                            provider: string;
+                            message: string;
+                            /** @enum {string} */
+                            mode: "form";
+                            fields: {
+                                name: string;
+                                label: string;
+                                /** @enum {string} */
+                                type: "string" | "boolean" | "number" | "integer";
+                                required: boolean;
+                                options?: string[];
+                                min?: number;
+                                max?: number;
+                                minLength?: number;
+                                maxLength?: number;
+                            }[];
+                        } | {
+                            provider: string;
+                            message: string;
+                            /** @enum {string} */
+                            mode: "url";
+                            /** Format: uri */
+                            url: string;
+                            host: string;
+                        };
+                        deviceCallId?: string;
+                        conversation?: string;
+                        references?: string[];
+                        replaces?: string;
+                        replacementId?: string;
+                        nextItemId?: string;
+                        taskId?: string;
+                        reminderId?: string;
+                        /** Format: date-time */
+                        expiresAt?: string;
+                        answer?: string;
+                        source?: string;
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Cloudflare Access authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     registerChat: {
         parameters: {
             query?: never;
@@ -3708,7 +3933,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ChatTitle"];
+                "application/json": components["schemas"]["RegisterChat"];
             };
         };
         responses: {
@@ -3803,6 +4028,16 @@ export interface operations {
                 content: {
                     "application/json": {
                         title: string;
+                        comment?: {
+                            /** @enum {string} */
+                            kind: "task";
+                            /** Format: uuid */
+                            taskId: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "proposal";
+                            itemId: string;
+                        } | null;
                         /** Format: uuid */
                         id: string;
                         createdAt: number;
@@ -9382,6 +9617,92 @@ export interface operations {
             };
             /** @description Resource not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    notebookComments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    targets: (string)[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        target: string;
+                        title: string;
+                        /** Format: uuid */
+                        chatId: string | null;
+                        itemId: string | null;
+                    }[];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Cloudflare Access authentication required */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

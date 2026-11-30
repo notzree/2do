@@ -1,3 +1,4 @@
+import { notebookCommentsKey } from "./agent-inbox-api.ts";
 import { prepareAdmission } from "./chat-admission.ts";
 import {currentAgents,openAgents,chatLocation} from "./agents-navigation.ts";
 import { captureDraftSelection } from "./agent-editor.ts";
@@ -6,9 +7,9 @@ import { followDeviceSubmission,tabIdentity } from "./device-delivery.ts";
 import { usePreferences } from "./preference-store.ts";
 import { dayKey } from "./calendar.ts";
 import { create } from "zustand";
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, useMutation } from "@tanstack/react-query";
 import { createFlueClient, FlueExecutionError, type FlueClient } from "@flue/sdk";
-import { chatList, sideChat, type SideChat } from "@2do/api/chats";
+import { chatList, sideChat, type SideChat, type CommentAnchor } from "@2do/api/chats";
 import { api, queryClient, refreshPlanner, getVerifiedScope } from "./query.ts";
 
 export const chatsQuery = queryOptions({
@@ -26,6 +27,8 @@ export type OutgoingMessage = {
 	attachment?: ChatAttachment;
 };
 type Composer = {
+  comment?: CommentAnchor;
+  title?: string;
 	scope?: string[];
 	replyTarget?: import("./agent-inbox-api.ts").ChatReplyTarget;
 	draft: string;
@@ -52,9 +55,10 @@ function update(id: string, patch: Partial<Composer>) {
 let selectedTaskForChat: string | undefined;
 let quickChatOrigin: HTMLElement | null = null;
 export function captureChatTask(taskId?:string) { selectedTaskForChat = taskId; }
-export function selectChat(id: string) {
+export function selectChat(id: string, origin?: HTMLElement | null) {
 	if(currentAgents()) {useChats.setState({selected:id});openAgents(chatLocation(id));return;}
-	if (useWorkspacePanels.getState().activePanel?.kind !== "chat") {
+	if (origin) quickChatOrigin = origin;
+	else if (useWorkspacePanels.getState().activePanel?.kind !== "chat") {
 		const target = document.activeElement;
 		quickChatOrigin = target instanceof HTMLElement && target !== document.body ? target : null;
 	}
@@ -75,7 +79,7 @@ export function closeQuickChat() {
 }
 export function newSideChat() {
 	const empty = Object.entries(useChats.getState().composers).find(
-		([, c]) => c.isNew && !c.draft && !c.busy,
+		([, c]) => c.isNew && !c.comment && !c.draft && !c.busy,
 	);
 	const id = empty?.[0] ?? crypto.randomUUID();
 	update(id, { isNew: true });
@@ -96,19 +100,41 @@ export function chatClient(id: string,scope?:string[],claim?:string): FlueClient
 	return { ...client, observe: (options) => client.observe({ limit: 200, ...options }) };
 }
 export async function registerDraftChat(id:string,title:string){
-  if(!useChats.getState().composers[id]?.isNew)return;
-  const {data}=await api.PUT("/api/chats/{id}",{params:{path:{id}},body:{title:title.slice(0,100)}});
-  const chat=sideChat.parse(data);
-  queryClient.setQueryData<SideChat[]>(chatsQuery.queryKey,old=>[chat,...(old??[]).filter(c=>c.id!==id)]);
+  const draft = useChats.getState().composers[id];
+  if(!draft?.isNew)return;
+  await registerSideChat(id,title,draft.comment);
+  if (draft.comment) void queryClient.invalidateQueries({queryKey:notebookCommentsKey});
   update(id,{isNew:false});
+}
+async function registerSideChat(id:string,title:string,comment?:CommentAnchor){
+  const {data}=await api.PUT("/api/chats/{id}",{params:{path:{id}},body:{title:title.slice(0,100),comment}});
+  const chat=sideChat.parse(data);
+  queryClient.setQueryData<SideChat[]>(chatsQuery.queryKey,old=>[chat,...(old??[]).filter(c=>c.id!==chat.id)]);
   void queryClient.invalidateQueries({queryKey:chatsQuery.queryKey});
+  return chat;
+}
+export function startTaskComment(taskId:string,title:string,origin?:HTMLElement | null) {
+  const id = crypto.randomUUID();
+  update(id,{isNew:true,comment:{kind:"task",taskId},title});
+  selectChat(id,origin);
+}
+export function useOpenProposalComment() {
+  return useMutation({
+    mutationFn:({itemId,title}:{itemId:string;title:string;origin?:HTMLElement|null}) =>
+      registerSideChat(crypto.randomUUID(),title,{kind:"proposal",itemId}),
+    onSuccess:(chat,{origin}) => {
+      selectChat(chat.id,origin);
+      void queryClient.invalidateQueries({queryKey:notebookCommentsKey});
+    },
+  });
 }
 export async function sendChat(id: string, message: string, afterMessage?: string) {
 	const body = message.trim();
 	const composer = useChats.getState().composers[id] ?? emptyComposer;
 	if ((!body && !composer.attachment) || composer.busy) return;
 	const request = body || "Use this attached image.";
-	const notebook = !currentAgents();
+  const saved = queryClient.getQueryData(chatsQuery.queryKey)?.find(chat => chat.id === id);
+	const notebook = !currentAgents() && !composer.comment && !saved?.comment && (id === "me" || composer.isNew || !!saved);
 	const draft = notebook ? captureDraftSelection() : undefined;
 	const context = [draft?.text && "Selected notebook text " + JSON.stringify(draft.text), notebook && selectedTaskForChat && "Selected task " + selectedTaskForChat, composer.attachment && "Attached notebook image " + composer.attachment.id].filter(Boolean);
 	const scope=composer.scope?.length?composer.scope:/\b(?:search|find|look up|check)\b.*\b(?:my |all )?side chats?\b/i.test(request)?["active-sides"]:/\b(?:search|find|look up|check)\b.*\bmain chat\b/i.test(request)?["me"]:[];

@@ -95,7 +95,8 @@ export interface PluginWorkflow<Data = PluginData, State extends PluginData = Pl
   initial: State;
   commands: ActionDefinition[];
   /** Short status suitable for a collapsed task row. */
-  summaryStatus?(state: State): string;
+  summaryStatus?(state: State, task: Task): string;
+  missingCompletionDetail?(state: State): {action: string; field: string; label: string} | undefined;
   migrations?: Record<number, (data: PluginData) => PluginData>;
   describe(
     current: WorkflowSnapshot<Data>,

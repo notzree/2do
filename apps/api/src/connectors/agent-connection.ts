@@ -2,7 +2,7 @@ import { defineMcpConnection } from "@flue/runtime";
 import { connectionOperations as ops, connectionGuideResult } from "../routes/connections.ts";
 import { plannerApi } from "../routes/planner-api.ts";
 import { plannerMcpHandler } from "../mcp/server.ts";
-import { agentTurn } from "../mcp/connection.ts";
+import { acknowledgementToolError, agentTurn } from "../mcp/connection.ts";
 import { task } from "../interfaces/plan.ts";
 import { connectorLabels, type ConnectorKind } from "../interfaces/connectors.ts";
 import type { ConnectorEnv } from "./connection.ts";
@@ -149,6 +149,9 @@ export function connectorConnection(bindings: Env, identity: string, conversatio
   const mcp = plannerMcpHandler(
     (request) => Promise.resolve(app.fetch(request)),
     (name) => connectorAgentToolNames.has(name),
+    undefined,
+    undefined,
+    () => agentTurn(conversation)?.acknowledgementsOnly ? acknowledgementToolError : undefined,
   );
   return defineMcpConnection({
     name: "google",

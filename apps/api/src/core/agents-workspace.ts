@@ -7,12 +7,14 @@ import type {
   WorkspaceEvent,
 } from "../interfaces/agents-workspace.ts";
 import { PlannerError } from "./planner-error.ts";
+import { NotebookComments } from "./notebook-comments.ts";
 import { defaultChatModel, type ChatModel, type ChatModelSettings } from "../interfaces/chats.ts";
 
 type EventInput = Pick<WorkspaceEvent, "id" | "chat" | "kind" | "title" | "body"> &
   Partial<WorkspaceEvent>;
 export class AgentsWorkspace {
-  constructor(readonly sql: SqlStorage) {}
+  readonly comments: NotebookComments;
+  constructor(readonly sql: SqlStorage) { this.comments = new NotebookComments(sql); }
 
   modelSettings(chat?: string): ChatModelSettings {
     const settings = this.sql.exec<{ scope: string; model: ChatModel }>(
@@ -92,6 +94,12 @@ export class AgentsWorkspace {
       body: "Linked workspace item",
       itemId: item,
     });
+  }
+  linkCommentRevision(chat:string, previous:string, item:string) {
+    const references = this.sql.exec<{chat:string}>(`SELECT chat FROM agent_item_link WHERE item=?
+      UNION SELECT chat FROM agent_activity WHERE id=?`,previous,"item/"+previous).toArray();
+    for (const target of new Set([chat,...references.map(row=>row.chat)])) this.link(target,item);
+    this.comments.bind(chat,item);
   }
   activity({ chat, event, cursor, limit }: z.infer<typeof activityQuery>) {
     const args: (string | number)[] = [];

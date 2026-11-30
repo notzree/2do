@@ -68,11 +68,11 @@ export class TaskSummaries {
       const statuses = new Map(
         subtypes.map(({ subtype, state }) => [
           subtype.typeId,
-          this.plugins.workflows.summaryStatus(subtype, state),
+          this.plugins.workflows.summary(subtype, state, task),
         ]),
       );
       const recording =
-        wearable && usesRecording(wearable, statuses.get("fitness.activity"))
+        wearable && usesRecording(wearable, statuses.get("fitness.activity")?.status)
           ? recordedActivity(wearable)
           : undefined;
       return {
@@ -87,7 +87,7 @@ export class TaskSummaries {
           status:
             subtype.typeId === "fitness.activity" && recording
               ? "Recorded"
-              : statuses.get(subtype.typeId),
+              : statuses.get(subtype.typeId)?.status,
         })),
         inlays: active.flatMap((s) =>
           recording && s.typeId === "fitness.activity"
@@ -101,7 +101,11 @@ export class TaskSummaries {
               ]
             : fieldInlays(s, definitions.get(s.typeId)!),
         ),
-        prompts: eligibleTaskPrompts({ task, subtypes: active }, installations).map((prompt) => ({
+        prompts: [...eligibleTaskPrompts({ task, subtypes: active }, installations), ...active.flatMap(({typeId}) => {
+          const detail = statuses.get(typeId)?.detail;
+          return detail ? [{id:[typeId,detail.action,detail.field].join("."),typeId, label:detail.label,
+            field:detail.field,workflowAction:detail.action,trigger:"task.completed" as const}] : [];
+        })].map((prompt) => ({
           ...prompt,
           skipped: skipped?.has(prompt.id) ?? false,
         })),

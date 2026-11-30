@@ -5,6 +5,7 @@ import { api, queryClient, refreshPlanner } from "./query.ts";
 
 export type { InboxDecision } from "@2do/api/agent-inbox";
 export const inboxKey = ["planner", "inbox"] as const;
+export const notebookCommentsKey = [...inboxKey, "notebook-comments"] as const;
 const itemKey = (id: string) => [...inboxKey, "item", id];
 export function useInboxCounts() {
   return useQuery({

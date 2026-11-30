@@ -2,7 +2,9 @@ import { defineMcpConnection } from "@flue/runtime";
 
 import type { ChatCalendar } from "../agents/chat-calendar.ts";
 
-export type AgentTurn = { mailGeneration?:string; mailRequest?:string; usedMail?:boolean; calendar?: ChatCalendar; origin?: "chat" | "scheduled"; submission: string; replaces?: string };
+export type AgentTurn = { mailGeneration?:string; mailRequest?:string; usedMail?:boolean; calendar?: ChatCalendar; origin?: "chat" | "scheduled"; submission: string; replaces?: string; acknowledgementsOnly?: boolean };
+
+export const acknowledgementToolError = "This turn can only acknowledge the update.";
 
 // Flue caches a connection by name. Read current turn metadata when the cached
 // transport sends a request. Each conversation processes its deliveries in order.
@@ -38,6 +40,7 @@ export function plannerConnection(
           }
           if (turn.origin) request.headers.set("x-2do-agent-origin", turn.origin);
           if (turn.replaces) request.headers.set("x-2do-agent-replaces", turn.replaces);
+          if (turn.acknowledgementsOnly) request.headers.set("x-2do-agent-acknowledgement", "1");
         }
       }
       return planners.getByName(identity).fetch(request);

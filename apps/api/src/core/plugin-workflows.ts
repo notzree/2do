@@ -78,12 +78,13 @@ export class PluginWorkflows {
     this.db.forget(taskId, typeId);
     this.reports.replaceObservations(taskId, typeId, "", []);
   }
-  summaryStatus(subtype: TaskSubtype, state: { version: number; document: PluginData } | null) {
+  summary(subtype: TaskSubtype, state: { version: number; document: PluginData } | null, task: Task) {
     const definition = this.types.get(subtype.typeId)?.definition;
     const flow = definition?.workflow;
     if (!flow?.summaryStatus || definition?.schemaVersion !== subtype.schemaVersion ||
         (state && state.version !== flow.version)) return;
-    return flow.summaryStatus(flow.schema.parse(state?.document ?? flow.initial));
+    const saved = flow.schema.parse(state?.document ?? flow.initial);
+    return {status:flow.summaryStatus(saved,task), detail:task.completed ? flow.missingCompletionDetail?.(saved) : undefined};
   }
   describe(
     task: Task,

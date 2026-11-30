@@ -33,6 +33,13 @@ const errors = { ...accessErrors, ...jsonErrors, 404: missing, 409: conflict };
 const receipt = z.object({ id: z.string() });
 const params = z.object({ id: z.uuid() });
 export const workspaceOperations = {
+  requestCommentRevision: createRoute({
+    method:"post", path:"/api/agent/inbox/{id}/revision", operationId:"requestCommentRevision", "x-mcp":true,
+    summary:"Request a replacement for this comment's proposal when the user explicitly asks for a change. Pass its reviewed version and the requested change.",
+    middleware:jsonLimits(), request:{params:z.object({id:z.string()}),body:jsonBody(z.strictObject({
+      version:z.int().positive(),answer:z.string().trim().min(1).max(2000),
+    }))}, responses:{200:jsonResponse(inboxItem),...errors},
+  }),
   updateChat: createRoute({
     method: "patch",
     path: "/api/chats/{id}",
@@ -113,6 +120,13 @@ export function agentsWorkspaceRoutes(
   const app = new OpenAPIHono<InboxCaller>(),
     op = workspaceOperations;
   return app
+    .openapi(op.requestCommentRevision,async c => {
+      const {id} = c.req.valid("param");
+      if (!c.env?.fromAgent || c.env.origin !== "chat" || !c.env.conversation?.startsWith("side:") ||
+        workspace.comments.owner(id) !== publicChat(c.env.conversation))
+        throw new HTTPException(403,{message:"A reply in this proposal’s side chat is required."});
+      return c.json(await inbox.decide(id,{...c.req.valid("json"),decision:"revise"},c.env.conversation),200);
+    })
     .openapi(op.updateChat, (c) => {
       const { id } = c.req.valid("param"),
         { title, archived } = c.req.valid("json");

@@ -146,7 +146,9 @@ The planner alarm handles time-based reminders even with no open browser. Web Pu
 
 ### Copilot evaluations
 
-Run `npm run eval:copilot -w @2do/api` with Wrangler authenticated to a Workers AI account. The command uses synthetic data and temporary SQLite and R2 storage. It checks tool calls and persisted results. Use `-- --case memory` for cross-chat memory or `-- --case planning --catalog core` and `-- --case planning --catalog full` to compare tool selection and reported token usage. Use `-- --smoke` to check the built Worker and its fixtures locally.
+Run `npm run eval:copilot -w @2do/api` for a local smoke check without a remote AI binding. With Wrangler authenticated to Workers AI, pass `-- --live` for the full live suite or `-- --case memory` for a single live case. Live evaluations use synthetic data and count toward the connected account's AI usage. Use `-- --case planning --catalog core` and `-- --case planning --catalog full` to compare tool selection and token usage. Use `-- --case cache` to report cached tokens across two turns in the same conversation.
+
+Worker logs record one `agent_inference_usage` event per reported model call. It includes uncached input, cached input, cache writes, and output counts with the submission ID, agent, model, and environment. Flue sends session affinity to Workers AI for automatic prefix caching on eligible models. AI Gateway's complete-response cache stays bypassed. Each conversation keeps its tool profile and checks turn permissions at invocation. Register new interactive tools at the end of `appendedToolNames` in the Copilot catalog to preserve the order of existing model-facing schemas.
 
 ### Code layout
 

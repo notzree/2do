@@ -2,12 +2,14 @@ import { dispatch, type AgentDispatchRequest } from "@flue/runtime";
 import { createAgentRouter } from "@flue/runtime/routing";
 import { Copilot } from "./copilot.ts";
 import { sideConversation } from "./chat-identity.ts";
+import type { CommentAnchor } from "../interfaces/chats.ts";
 export type WorkspaceInput = Omit<AgentDispatchRequest, "id" | "initialData"> & {
   idempotencyKey: string;
 };
-export const workspaceDispatch = (owner: string, chat: string, input: WorkspaceInput) =>
+export const workspaceDispatch = (owner: string, chat: string, input: WorkspaceInput, comment?: CommentAnchor) =>
   dispatch(Copilot, {
     ...input,
+    ...(comment && typeof input.uid !== "string" && {initialData:comment}),
     id:
       chat === "me"
         ? owner

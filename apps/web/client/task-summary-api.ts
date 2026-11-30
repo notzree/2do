@@ -75,7 +75,7 @@ export function usePlannerTaskHints(options: TaskHintOptions) {
   const status = hintStatus([...summaries.values()], failed.length > 0, loading);
   const failedPages = pages.filter(page => page.isError);
   return {
-    summaries, status, failed, visible, groups, loose,
+    summaries, status, failed, visible, groups, loose, commentTaskIds: ids,
     loading,
     filterError: failedPages[0]?.error?.message ?? failed[0]?.error?.message,
     retry: () => Promise.all([...failedPages, ...failed].map(query => query.refetch())),

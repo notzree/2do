@@ -5,7 +5,7 @@ import { connectors } from "./connectors/router.ts";
 import { stableInboxKey } from "./core/agent-keys.ts";
 import { z } from "zod";
 import { env } from "cloudflare:workers";
-import { instrument, setProvider } from "@flue/runtime";
+import { instrument, observe, setProvider } from "@flue/runtime";
 import { createCloudflareTracing } from "@flue/runtime/cloudflare";
 import { chatProvider } from "./agents/chat-provider.ts";
 import type { UserPlanner } from "./user-planner.ts";
@@ -23,6 +23,23 @@ const tracing = import.meta.hot?.data.tracing ?? createCloudflareTracing({ conte
 if (import.meta.hot) import.meta.hot.data.tracing = tracing;
 instrument(tracing);
 if (env.AI) setProvider(chatProvider(env.AI));
+const stopUsageObserver = observe((event) => {
+  if (event.type !== "turn" || !event.response.usage) return;
+  const { input, cacheRead, cacheWrite, output } = event.response.usage;
+  console.info({
+    event: "agent_inference_usage",
+    environment: env.LOCAL_PLANNER === "enabled" ? "development" : "production",
+    agent: event.agentName,
+    submissionId: event.submissionId,
+    model: event.request.requestedModel,
+    purpose: event.purpose,
+    uncachedInputTokens: input,
+    cachedInputTokens: cacheRead,
+    cacheWriteTokens: cacheWrite,
+    outputTokens: output,
+  });
+});
+if (import.meta.hot) import.meta.hot.dispose(stopUsageObserver);
 
 type PlannerBindings = Omit<Env, "USER_PLANNER"> & {
   USER_PLANNER: DurableObjectNamespace<UserPlanner>;

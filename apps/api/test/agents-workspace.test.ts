@@ -356,3 +356,51 @@ it("publishes a device preview globally and accepts only its originating tab's r
   const feed = await w.read<{ items: { itemId: string; body: string }[] }>("agents/activity");
   expect(feed.items.filter((e) => e.itemId === itemId && e.body === "applied")).toHaveLength(1);
 });
+
+it("keeps independent task comments and one review conversation across grouped proposal targets and revisions", async () => {
+  const w = workspace();
+  const a = await w.read<{id:string;revision:number}>("tasks","POST",{title:"Capstone"});
+  const b = await w.read<{id:string;revision:number}>("tasks","POST",{title:"Ethics"});
+  const register = (comment:object, id=crypto.randomUUID()) => w.read<{id:string;comment:object}>(
+    "chats/"+id,"PUT",{title:"Notebook discussion",comment});
+  const markers = () => w.read<{target:string;chatId:string|null;itemId:string|null}[]>(
+    "notebook-comments","POST",{targets:[a.id,b.id]});
+  const first = await register({kind:"task",taskId:a.id});
+  const second = await register({kind:"task",taskId:a.id});
+  expect(first.id).not.toBe(second.id);
+  expect((await markers()).map(x=>x.chatId).sort()).toEqual([first.id,second.id].sort());
+  await w.inChat(first.id,async client => {
+    const list = await client.listTools();
+    expect(list.tools.find(tool => tool.name === "runPluginAction")?.inputSchema.properties).not.toHaveProperty("id");
+    expect(await tool(client,"readTaskDetails",{})).toMatchObject({task:{id:a.id}});
+    const other = await client.callTool({name:"proposeChanges",arguments:{requestBody:{
+      id:crypto.randomUUID(),title:"Change another task",reason:"Out of scope",
+      steps:[{operation:"updateTask",args:{id:b.id,requestBody:{revision:b.revision,title:"Wrong task"}}}],
+    }}});
+    expect(other.isError).toBe(true);
+  });
+  const proposal = inboxItem.parse(await w.read("agent/changes","POST",{
+    id:crypto.randomUUID(),title:"Plan both sessions",reason:"Update two titles",
+    steps:[a,b].map(t=>({operation:"updateTask",args:{id:t.id,requestBody:{revision:t.revision,title:"Revised "+t.id}}})),
+  }));
+  expect((await markers()).filter(x=>x.itemId===proposal.id).map(x=>x.target).sort()).toEqual([a.id,b.id].sort());
+  const anchor = {kind:"proposal",itemId:proposal.id};
+  const [opened,alsoOpened] = await Promise.all([register(anchor),register(anchor)]);
+  expect(alsoOpened.id).toBe(opened.id);
+  expect((await w.read<{needsAction:number}>("agent/inbox-counts")).needsAction).toBe(1);
+  await w.inChat(opened.id,async client => {
+    const read = await tool(client,"readAgentInboxItem",{id:proposal.id});
+    expect(read).toMatchObject({status:"pending"});
+    const revised = await tool(client,"requestCommentRevision",{id:proposal.id,requestBody:{version:proposal.version,answer:"Only rename Capstone"}});
+    expect(revised).toMatchObject({status:"revision-requested"});
+    const address = sideConversation(w.owner,opened.id);
+    setAgentTurn(address,{submission:"revision",replaces:proposal.id});
+    const replacement = inboxItem.parse(await tool(client,"updateTask",{id:a.id,requestBody:{revision:a.revision,title:"Capstone 2"}}));
+    expect(replacement).toMatchObject({status:"pending",replaces:proposal.id});
+    expect((await register({kind:"proposal", itemId:replacement.id})).id).toBe(opened.id);
+    expect((await markers()).filter(x=>x.itemId===replacement.id)).toMatchObject([{target:a.id,chatId:opened.id}]);
+    for(let retry=0;retry<2;retry++) await w.read("agent/inbox/"+replacement.id+"/decision","POST",{version:replacement.version,decision:"approve"});
+    expect(await w.read("tasks/"+a.id)).toMatchObject({title:"Capstone 2"});
+    expect(await w.read("tasks/"+b.id)).toMatchObject({title:"Ethics"});
+  });
+});

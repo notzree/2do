@@ -21,7 +21,7 @@ import {
   named,
 } from "./responses.ts";
 
-export type PlannerCaller = { Bindings: { fromAgent?: boolean; captureDate?: string } };
+export type PlannerCaller = { Bindings: { fromAgent?: boolean; captureDate?: string; conversation?:string; replaces?:string } };
 const userOnly = jsonResponse(z.object({ error: z.string() }), "A user decision is required");
 function requireUser(fromAgent?: boolean) {
   if (fromAgent) throw new HTTPException(403, { message: "Only the user can decide a proposal." });
@@ -96,6 +96,7 @@ export function reviewRoutes(
   commit: CommitTaskWrite,
   markStale?: (id: string) => void,
   verifyCalendar?: (taskId: string) => Promise<void>,
+  attachReview?: (id:string,conversation:string,replaces?:string) => void,
 ) {
   const app = new OpenAPIHono<PlannerCaller>();
   app.openapi(reviewOperations.listReview, (c) => c.json(review.pending(), 200));
@@ -103,7 +104,11 @@ export function reviewRoutes(
   app.openapi(reviewOperations.proposeTime, async (c) => {
     const input = c.req.valid("json");
     await verifyCalendar?.(input.taskId);
-    return c.json(review.propose(input, c.env?.fromAgent ? "copilot" : "user"), 200);
+    return c.json(await commit(() => {
+      const proposal = review.propose(input, c.env?.fromAgent ? "copilot" : "user");
+      if (c.env?.fromAgent && c.env.conversation) attachReview?.(proposal.id,c.env.conversation,c.env.replaces);
+      return proposal;
+    }), 200);
   });
   app.openapi(reviewOperations.decideTime, async (c) => {
     requireUser(c.env?.fromAgent);

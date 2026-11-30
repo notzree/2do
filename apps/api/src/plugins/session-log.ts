@@ -39,6 +39,7 @@ export function logDay(task: WorkflowSnapshot["task"], zone: string, today: stri
 /** A command replaces one confirmed log. Edits to planned fields leave the recorded actuals intact. */
 export function logWorkflow<T extends PluginData>(spec: {
   action: ActionDefinition;
+  completionDetail?: {field: keyof T & string; label: string};
   schema: z.ZodType<T>;
   defaults(current: WorkflowSnapshot): Defaults;
   record(input: PluginData, current: WorkflowSnapshot): T;
@@ -47,16 +48,23 @@ export function logWorkflow<T extends PluginData>(spec: {
   measure(entry: T): MetricObservation[];
 }): PluginWorkflow<PluginData, { entry?: T }> {
   const clear = { id: "clear", label: "Remove log", fields: [] };
-  const summaryStatus = (state: { entry?: T }) => state.entry ? "Logged" : "Planned";
+  function summaryStatus(state: { entry?: T }, task: WorkflowSnapshot["task"]) {
+    if (state.entry) return "Logged";
+    return task.completed ? "Completed" : "Planned";
+  }
   return {
     version: 1,
     initial: {},
     schema: z.object({ entry: spec.schema.optional() }),
     commands: [spec.action, clear],
     summaryStatus,
+    missingCompletionDetail({entry}) {
+      const detail = spec.completionDetail;
+      if (detail && entry?.[detail.field] == null) return {...detail, action:spec.action.id};
+    },
     describe(current, state) {
       return {
-        status: summaryStatus(state),
+        status: summaryStatus(state, current.task),
         properties: spec.properties?.(state.entry),
         actions: [
           {

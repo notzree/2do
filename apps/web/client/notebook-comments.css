@@ -1,0 +1,52 @@
+.notebook-comment {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.comment-marker {
+  display: inline-flex;
+  gap: 0.3rem;
+  align-items: center;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  padding: 0.15rem 0.24rem;
+  font: inherit;
+}
+.notebook-comment[data-active] .comment-marker {
+  color: var(--accent);
+}
+.comment-marker:is(:hover, :focus-visible) {
+  color: var(--accent);
+  background: var(--soft);
+}
+.comment-intro {
+  padding: 0.75rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.comment-source {
+  align-self: flex-start;
+  margin: .3rem .85rem;
+  padding: .15rem .25rem;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+}
+.notebook-comment-menu { max-width: min(21rem, calc(100vw - 1.5rem)); }
+.calendar-cell .notebook-comment {
+  position: relative;
+  z-index: 1;
+}
+.calendar-tasks li:has(.notebook-comment) {
+  display: flex;
+  align-items: center;
+}
+@media (hover: hover) {
+  .notebook-comment:not([data-active]) .comment-marker {
+    opacity: 0;
+  }
+  :is(.hint-heading, .calendar-tasks li):is(:hover, :focus-within) .comment-marker {
+    opacity: 1;
+  }
+}

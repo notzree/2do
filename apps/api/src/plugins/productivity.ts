@@ -15,7 +15,7 @@ const project = textField({
   maxLength: 120,
   inlayLabel: "Project",
 });
-const entry = z.strictObject({ day: z.iso.date(), minutes: z.number().positive() });
+const entry = z.strictObject({ day: z.iso.date(), minutes: z.number().positive().optional() });
 export const productivityPlugin: TaskPlugin = {
   id: "productivity",
   label: "Productivity",
@@ -45,26 +45,24 @@ export const productivityPlugin: TaskPlugin = {
       },
       workflow: logWorkflow({
         schema: entry,
-        action: { id: "log", label: "Log session", fields: [dateField, minutesField] },
-        properties: (entry) => [{ label: "Duration", value: entry ? entry.minutes + " min" : null }],
+        completionDetail: {field:"minutes", label:"How long did you spend?"},
+        action: {
+          id: "log", label: "Log session",
+          fields: [dateField, { ...minutesField, required: false, label: "Actual minutes (optional)" }],
+        },
+        properties: (entry) => [{ label: "Duration", value: entry?.minutes == null ? null : entry.minutes + " min" }],
         defaults({ task, timeZone, today }) {
-          const d: Record<string, string | number> = { day: logDay(task, timeZone, today) };
-          if (task.durationMinutes) d.minutes = task.durationMinutes;
-          return d;
+          return { day: logDay(task, timeZone, today) };
         },
         record: (input) => entry.parse(input),
         form: (e) => e,
-        measure: (e) =>
-          [
-            ["sessions", 1],
-            ["minutes", e.minutes],
-          ].map(([id, value]) => ({
-            metricId: "productivity." + id,
-            metricVersion: 1,
-            sourceKey: "work",
-            day: e.day,
-            value: Number(value),
-          })),
+        measure: (e) => {
+          const source = { metricVersion: 1, sourceKey: "work", day: e.day };
+          return [
+            { ...source, metricId: "productivity.sessions", value: 1 },
+            { ...source, metricId: "productivity.minutes", value: e.minutes ?? null },
+          ];
+        },
       }),
     },
     {

@@ -230,3 +230,22 @@ it.each([false, true])("recovers the already-applied directory migration with pa
 	expect(await check("agents/activity")).toMatchObject({items:[{itemId:item,chat:"me"}]});
 	if (partial) expect(await check("agent/inbox?view=action&chat="+chat)).toMatchObject({items:[{id:item}]});
 });
+
+it("indexes pre-existing proposals on their notebook day and affected tasks", async () => {
+  const stub = env.USER_PLANNER.getByName(crypto.randomUUID());
+  const id = crypto.randomUUID(), day = "2026-11-30", item = crypto.randomUUID();
+  await runInDurableObject(stub, async (_, {storage}) => {
+    await migrateUpTo(storage,"0019_notebook_comments");
+    storage.sql.exec("INSERT INTO agent_inbox(id,kind,status,createdAt,document) VALUES(?,'proposal','pending',?,?)",
+      item,new Date().toISOString(),JSON.stringify({title:"Proposed work",changes:[
+        {field:"task "+id,before:null,after:{id,title:"Proposed work",currentDay:day}},
+      ]}));
+    await migratePlanner(drizzle(storage));
+    await migratePlanner(drizzle(storage));
+  });
+  const markers = await stub.fetch("https://test/api/notebook-comments",{method:"POST",
+    headers:{"content-type":"application/json"},body:JSON.stringify({targets:[id,day]})});
+  expect(await markers.json()).toEqual(expect.arrayContaining([id,day].map(target=>({
+    target,title:"Proposed work",chatId:null,itemId:item,
+  }))));
+});

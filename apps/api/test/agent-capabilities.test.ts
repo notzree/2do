@@ -61,6 +61,7 @@ const surfaces: Record<string, string[]> = {
     "listRecentDecisions",
     "proposeTime",
     "proposeChanges",
+    "requestCommentRevision",
     "askUser",
     "notifyUser",
     "listAgentInbox",
@@ -77,6 +78,7 @@ const surfaces: Record<string, string[]> = {
   "Connected accounts": [...connectorAgentToolNames],
 };
 const nonToolPaths: Record<string, string> = {
+  notebookComments: "batched notebook comment markers",
   openSharedDay: "focused day editor",
   inviteSharedDay: "owner's invitation control",
   revokeSharedDay: "owner's revoke access control",
@@ -138,7 +140,7 @@ it("assigns each contracted product action to an agent tool or its user-facing e
   expect([...catalog, ...Object.keys(nonToolPaths)].sort()).toEqual(operations);
 });
 it("classifies every mutating planner tool before it reaches the command executor", () => {
-  const interactions = new Set(["proposeChanges", "askUser", "notifyUser", "proposeTime", "linkWorkspaceItem"]);
+  const interactions = new Set(["proposeChanges", "requestCommentRevision", "askUser", "notifyUser", "proposeTime", "linkWorkspaceItem"]);
   const queries = new Set(["searchTasks", "readTaskSummaries"]);
   for (const tool of tools) {
     if (

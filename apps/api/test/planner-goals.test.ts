@@ -361,6 +361,12 @@ it("abstains on malformed, conflicting, or multiple payment amounts", () => {
   }
 });
 
+function restoreSchemaBeforeNotebookComments(sql: SqlStorage) {
+  sql.exec(`DROP TRIGGER notebook_proposal_insert; DROP VIEW notebook_proposal_targets; DROP VIEW notebook_item_chat;
+    DROP TABLE notebook_item_target; DROP INDEX notebook_item_owner; ALTER TABLE agent_item_link DROP COLUMN ownsComment;
+    DROP INDEX side_comment_task; ALTER TABLE side_chat DROP COLUMN comment;`);
+}
+
 it("protects pre-upgrade confirmed logs and leaves an unconfirmed suggestion title-bound", async () => {
   const f = await budgetingMigrationFixture(),
     type = "budgeting.expense",
@@ -379,6 +385,7 @@ it("protects pre-upgrade confirmed logs and leaves an unconfirmed suggestion tit
       );
     }
     // Recreate the schema that preceded the confirmed-log migration while retaining the two captured tasks.
+    restoreSchemaBeforeNotebookComments(sql);
     sql.exec("DROP TABLE pending_workout; DROP TABLE workout_task_link; DROP TABLE gmail_attention");
     sql.exec("DROP TABLE chat_model_setting");
     sql.exec("DROP TABLE connected_workout_metric; DROP TABLE connected_workout");
@@ -540,7 +547,9 @@ it("migrates active deadline subtypes once while preserving the original deliver
   await f.change(goal.id, goal.revision, {action: "link", taskId: task.id, role: "satisfies"});
   await runInDurableObject(f.stub, async (_, ctx) => {
     ctx.storage.sql.exec("INSERT INTO task_subtype(taskId,typeId,schemaVersion,revision,source,document) VALUES(?, 'productivity.deadline',1,?,'manual','{}')", task.id, crypto.randomUUID());
-    ctx.storage.sql.exec("DELETE FROM __drizzle_migrations WHERE created_at=?", migrations.journal.entries.at(-1)!.when);
+    restoreSchemaBeforeNotebookComments(ctx.storage.sql);
+    const step = migrations.journal.entries.find(entry => entry.tag === "0018_planner_events")!;
+    ctx.storage.sql.exec("DELETE FROM __drizzle_migrations WHERE created_at>=?", step.when);
     await migratePlanner(drizzle(ctx.storage));
     await migratePlanner(drizzle(ctx.storage));
   });

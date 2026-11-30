@@ -2,7 +2,7 @@ import {inboxPage} from "@2do/api/agent-inbox";
 import {api} from "./query.ts";
 import {useConversationActivity} from "./agent-activity.ts";
 import {BranchDialog,ConversationReferences,WorkspaceItemPicker} from "./conversation-controls.tsx";
-import {type AgentLocation} from "./agents-navigation.ts";
+import {chatLocation, openAgents, type AgentLocation} from "./agents-navigation.ts";
 import type {FlueConversationMessage} from "@flue/sdk";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -86,6 +86,7 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
   const composer = composers[id] ?? emptyComposer;
   const timelineEvents = useConversationActivity(id, route?.event, !composer.isNew);
 	const list = useQuery(chatsQuery);
+  const comment = composer.comment ?? list.data?.find(chat => chat.id === id)?.comment;
 	const focus = useChats((s) => s.focus);
 	const [client] = useState(() => chatClient(id));
 	const agent = useFlueAgent({ client: composer.isNew ? undefined : client, live: "sse" });
@@ -117,14 +118,18 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
       m => m.display === "visible" && (m.purpose === "user" || m.purpose === "assistant"),
     );
   }, [agent.messages, older.data]);
-  const { cards, items } = useConversationCards(messages, timelineEvents, route?.item);
+  const seedItem = comment?.kind === "proposal" ? comment.itemId : undefined;
+  const { cards, items } = useConversationCards(messages, timelineEvents, route?.item ?? seedItem);
+  const sourceChat = seedItem && cards.get(seedItem)?.item?.conversation;
   const pendingQuery=useInfiniteQuery({queryKey:["planner","inbox","conversation",id],initialPageParam:undefined as string|undefined,
     enabled:!composer.isNew,queryFn:async({pageParam,signal})=>inboxPage.parse((await api.GET("/api/agent/inbox",{params:{query:{chat:id,view:"action",cursor:pageParam,limit:100}},signal})).data),
     getNextPageParam:page=>page.nextCursor??undefined,refetchInterval:10000});
   const visibleItems = [...new Map([...items.flatMap(card => card?.item ? [card.item] : []),...pendingQuery.data?.pages.flatMap(p=>p.items)??[]].map(item=>[item.id,item])).values()];
 	const pendingTargets = visibleItems.filter(item => item.status === "pending" && !item.elicitation && item.source!=="device" && (item.conversation === id || item.references?.includes(id)) && item.kind !== "notification");
 	const targetsLoading=!composer.isNew && !pendingQuery.isSuccess || items.some(card => !card?.item || !!card.error);
-	const replyTarget = composer.replyTarget ?? (targetsLoading ? {kind:"choose" as const} : defaultReplyTarget(visibleItems,id));
+  const defaultTarget = defaultReplyTarget(visibleItems,id);
+	const replyTarget = composer.replyTarget ?? (comment && defaultTarget.kind !== "question" ? {kind:"message" as const} :
+    targetsLoading ? {kind:"choose" as const} : defaultTarget);
 	const replying = replyTarget.kind === "question";
 	const boundItem = replying || replyTarget.kind === "proposal";
 	const decide = useMutation({mutationFn:async (decision:ChatDecision) => {
@@ -154,7 +159,7 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
 		{ id: "me", title: "Main chat" },
 		...pending.map((id) => ({
 			id,
-			title: composers[id].draft.trim() || "New side chat",
+				title: composers[id].title || composers[id].draft.trim() || "New side chat",
 			draft: true,
 		})),
 		...sides.filter(s=>!s.archivedAt),
@@ -206,6 +211,7 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
 			}}
 		>
       {!route && <QuickChatHeader id={id} options={options} busy={busy || decide.isPending} archived={archived} close={closeQuickChat} />}
+      {sourceChat && sourceChat !== id && <button type="button" className="comment-source" onClick={() => openAgents(chatLocation(sourceChat,{item:seedItem}))}>Open source chat</button>}
       {!route && list.isError && <p className="chat-error" role="alert">Couldn’t load conversations. <button type="button" onClick={() => void list.refetch()}>Retry</button></p>}
       {branch&&<BranchDialog message={branch} previous={branch.role==="assistant"?messages.slice(0,messages.findIndex(m=>m.id===branch.id)).findLast(m=>m.role==="user"):undefined} close={()=>setBranch(undefined)}/>}
       {picker==="context"&&<ConversationReferences id={id} chats={sides} scope={composer.scope??[]} onClose={closePicker}/>}
@@ -228,7 +234,7 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
 				}
 			>
 				{empty && !route?.item && !timelineEvents.length && (
-					<EmptyChat
+          comment ? <p className="comment-intro">{composer.title ?? list.data?.find(chat => chat.id === id)?.title}<br/>Reply about this {comment.kind === "task" ? "task" : "proposal"}.</p> : <EmptyChat
 						main={id === "me"}
 						hasDraft={Boolean(composer.draft.trim())}
 						suggest={suggest}
@@ -257,7 +263,7 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
 						}
 						if (attach.isPending || decide.isPending || savingModel) return;
 						const ready = !targetsLoading;
-						const bypass = composer.replyTarget?.kind === "message";
+						const bypass = replyTarget.kind === "message" && (!!comment || composer.replyTarget?.kind === "message");
 						if (!ready && !bypass) {
 							setChatError(id,new Error("Loading the latest inbox items. Retry, or start a new message."));
 							return;
@@ -304,7 +310,7 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
 						value={composer.draft}
 						maxLength={2000}
 						rows={route ? 2 : 1}
-						placeholder={replying ? "Answer this question…" : replyTarget.kind==="proposal" ? "Approve, reject, or describe your changes…" : route ? "Message your agent…" : "Message…"}
+						placeholder={replying ? "Answer this question…" : replyTarget.kind==="proposal" ? "Approve, reject, or describe your changes…" : comment ? "Reply about this " + comment.kind + "…" : route ? "Message your agent…" : "Message…"}
 						aria-label={replying ? "Reply to " + replyTarget.title : "Message the agent"}
 						readOnly={composer.admitting || decide.isPending}
 						onChange={(e) => {

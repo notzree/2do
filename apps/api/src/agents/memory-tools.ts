@@ -18,12 +18,13 @@ export function preferenceFromMessage(request: string) {
   if (standingPreference.test(text)) return { text, mode: "automatic" as const };
 }
 
-export function recallPreferences(planner: DurableObjectStub<UserPlanner>) {
+export function recallPreferences(planner: DurableObjectStub<UserPlanner>, allowed: boolean) {
   return defineTool({
     name: "recallPreferences",
     description: "Find relevant saved preferences across chats or look up a preference to forget. Omit filters only when asked what is remembered.",
     input: object({ topic: optional(topics), query: optional(pipe(string(), maxLength(160))) }),
     async run({ data }) {
+      if (!allowed) throw new Error("Memory lookup requires a current user message.");
       return JSON.stringify(await planner.recallAgentPreferences(data.topic, data.query));
     },
   });
@@ -32,14 +33,16 @@ export function recallPreferences(planner: DurableObjectStub<UserPlanner>) {
 export function rememberPreference(
   planner: DurableObjectStub<UserPlanner>,
   conversation: string,
-  submission: string,
-  candidate: NonNullable<ReturnType<typeof preferenceFromMessage>>,
+  submission: string | undefined,
+  candidate: ReturnType<typeof preferenceFromMessage>,
 ) {
   return defineTool({
     name: "rememberPreference",
     description: "Save the directly stated preference from this message. Choose its topic. The application retains the original user wording.",
     input: object({ topic: topics }),
     async run({ data }) {
+      if (!submission || !candidate)
+        throw new Error("Saving memory requires an eligible preference in the current user message.");
       return JSON.stringify(await planner.saveAgentPreference(
         { topic: data.topic, text: candidate.text },
         { chat: publicChat(conversation), submission, mode: candidate.mode },
@@ -52,12 +55,13 @@ export function mayForgetPreference(request: string) {
   return explicitDelete.test(request);
 }
 
-export function forgetPreference(planner: DurableObjectStub<UserPlanner>) {
+export function forgetPreference(planner: DurableObjectStub<UserPlanner>, allowed: boolean) {
   return defineTool({
     name: "forgetPreference",
     description: "Forget saved preferences by their exact IDs after the user explicitly asks to forget them. Find the IDs using recallPreferences.",
     input: object({ ids: pipe(array(pipe(string(), uuid())), minLength(1), maxLength(8)) }),
     async run({ data }) {
+      if (!allowed) throw new Error("Forgetting memory requires an explicit request in the current user message.");
       return JSON.stringify(await planner.forgetAgentPreferences(data.ids));
     },
   });

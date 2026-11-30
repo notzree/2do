@@ -4,7 +4,7 @@ import { googleExercise } from "./exercise-catalog.ts";
 type Recording = NonNullable<TaskDetails["wearable"]>;
 
 export function usesRecording(recording: Recording | undefined, manualStatus?: string) {
-  return recording && (recording.metricSource !== "manual" || manualStatus === "Planned");
+  return recording && (recording.metricSource !== "manual" || manualStatus === "Planned" || manualStatus === "Completed");
 }
 
 export function recordedActivity(recording: Recording) {

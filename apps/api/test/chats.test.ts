@@ -5,12 +5,24 @@ import { chatList, chatModel, chatModelSettings, defaultChatModel, sideChat } fr
 import { AgentsWorkspace } from "../src/core/agents-workspace.ts";
 import { calendarFromMessage } from "../src/agents/chat-calendar.ts";
 import { chatProvider } from "../src/agents/chat-provider.ts";
+import { orderCopilotToolDefinitions } from "../src/mcp/copilot-catalog.ts";
 
 it("registers every selectable model with a tool-call history format accepted by Workers AI", () => {
   const provider = chatProvider({ run: async () => { throw new Error("Unexpected inference"); } });
   const models = new Map(provider.getModels().map(model => [model.id, model]));
   for (const id of chatModel.options)
     expect(models.get(id)?.compat, id).toMatchObject({ requiresNonNullAssistantContent: true });
+});
+
+it("keeps established tool definitions in order and appends newly discovered definitions", () => {
+  const workspace = { type: "function", function: { name: "showWorkspace", parameters: { type: "object" } } };
+  const search = { type: "function", function: { name: "mcp__planner__searchTasks" } };
+  const gmail = { type: "function", function: { name: "mcp__gmail__readRequestedGmail" } };
+  const remember = { type: "function", function: { name: "rememberPreference" } };
+  const added = { type: "function", name: "newTool" };
+  const request = [workspace, remember, added, search, gmail];
+  expect(orderCopilotToolDefinitions(request)).toEqual([workspace, search, gmail, remember, added]);
+  expect(request).toEqual([workspace, remember, added, search, gmail]);
 });
 
 it("registers a side chat once and scopes the directory and conversation to its owner", async () => {

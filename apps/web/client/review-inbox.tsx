@@ -27,7 +27,7 @@ import {
   markItem,
   type InboxDecision,
 } from "./agent-inbox-api.ts";
-import { selectChat, setDraft } from "./chats.ts";
+import { useOpenProposalComment, selectChat, setDraft } from "./chats.ts";
 import { openAgents } from "./agents-navigation.ts";
 import "./review-inbox.css";
 
@@ -442,11 +442,12 @@ export function InboxCard({
     if (!expanded && !item.read) mark.mutate({ read: true });
     setExpanded(!expanded);
   }
-  function discuss(revise = false) {
+  const discussion = useOpenProposalComment();
+  function discuss() {
+    if (item.kind === "proposal" && item.source !== "device") { discussion.mutate({itemId:item.id,title:item.title}); return; }
     const id = item.conversation ?? "me";
     selectChat(id);
-    if (revise) setDraft(id, "Revise “" + item.title + "” (" + item.id + "): ");
-    else setDraft(id, "About “" + item.title + "” (" + item.id + "): ");
+    setDraft(id, "About “" + item.title + "” (" + item.id + "): ");
   }
   return (
     <article data-item-id={item.id} className="proposal-card inbox-card" data-unread={!item.read}>
@@ -473,7 +474,7 @@ export function InboxCard({
           item={item}
           busy={mark.isPending}
           onMark={mark.mutate}
-          onDiscuss={inChat ? undefined : () => discuss()}
+          onDiscuss={(!inChat || item.kind === "proposal" && item.source !== "device") ? discuss : undefined}
         />
       </header>
       {expanded && (
@@ -539,6 +540,7 @@ export function InboxCard({
         </>
       )}
       {error && <p role="alert">{error.message}</p>}
+      {discussion.error && <p role="alert">{discussion.error.message}</p>}
       {receipt && <p role="status">{receipt}</p>}
     </article>
   );

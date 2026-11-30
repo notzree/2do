@@ -4,14 +4,22 @@ import { jsonLimits } from "./json-body.ts";
 import type {AgentsWorkspace} from "../core/agents-workspace.ts";
 import { desc, eq, isNull } from "drizzle-orm";
 import { sideChats } from "../db/schema.ts";
+import { tasks } from "../db/schema.ts";
+import { PlannerError } from "../core/planner-error.ts";
 import type { PlannerStore } from "../db/planner.ts";
-import { chatList, chatModel, chatModelSettings, chatTitle, sideChat } from "../interfaces/chats.ts";
+import { chatList, chatModel, chatModelSettings, registerChat, sideChat, commentMarkers, commentTarget } from "../interfaces/chats.ts";
 
 export const chatId = z.uuid();
 const modelQuery = z.object({ chat: z.union([z.literal("me"), chatId]).optional() });
 const modelResponse = { 200: jsonResponse(named(chatModelSettings, "ChatModelSettings")), ...accessErrors, ...jsonErrors };
 
 export const chatOperations = {
+  notebookComments: createRoute({
+    operationId:"notebookComments", method:"post", path:"/api/notebook-comments",
+    summary:"Find side chats and proposal markers on visible tasks and notebook days",
+    middleware:jsonLimits(), request:{ body:jsonBody(z.strictObject({targets:z.array(commentTarget).min(1).max(128)})) },
+    responses:{200:jsonResponse(commentMarkers),...accessErrors,...jsonErrors},
+  }),
   getChatModelSettings: createRoute({
     operationId: "getChatModelSettings", method: "get", path: "/api/chat-model-settings",
     summary: "Read the workspace default and optional conversation model override",
@@ -38,13 +46,14 @@ export const chatOperations = {
 		path: "/api/chats/{id}",
 		summary: "Register a side chat on its first message",
 		middleware: jsonLimits(),
-		request: { params: z.object({ id: chatId }), body: jsonBody(named(chatTitle, "ChatTitle")) },
+		request: { params: z.object({ id: chatId }), body: jsonBody(named(registerChat, "RegisterChat")) },
 		responses: { 200: jsonResponse(named(sideChat, "SideChat")), ...accessErrors, ...jsonErrors },
 	}),
 };
 
 export function chatRoutes(db: PlannerStore,workspace:AgentsWorkspace) {
 	const app = new OpenAPIHono();
+  app.openapi(chatOperations.notebookComments,c => c.json(workspace.comments.markers(c.req.valid("json").targets),200));
   app.openapi(chatOperations.getChatModelSettings, c => c.json(workspace.modelSettings(c.req.valid("query").chat), 200));
   app.openapi(chatOperations.setChatModel, c => c.json(workspace.setModel(c.req.valid("query").chat, c.req.valid("json").model), 200));
   const basic={id:sideChats.id,title:sideChats.title,createdAt:sideChats.createdAt};
@@ -56,9 +65,27 @@ export function chatRoutes(db: PlannerStore,workspace:AgentsWorkspace) {
   });
 	app.openapi(chatOperations.registerChat, (c) => {
 		const { id } = c.req.valid("param");
-		const { title } = c.req.valid("json");
-		db.insert(sideChats).values({ id, title, createdAt: Date.now() }).onConflictDoNothing().run();
-		return c.json(db.select(basic).from(sideChats).where(eq(sideChats.id, id)).get()!, 200);
+		const { title, comment } = c.req.valid("json");
+    return c.json(db.transaction(tx => {
+      const family = comment?.kind === "proposal" ? workspace.comments.family(comment.itemId) : [];
+      const existing = family.map(item => workspace.comments.owner(item)).find(Boolean);
+      const chatId = existing ?? id;
+      const read = () => tx.select().from(sideChats).where(eq(sideChats.id,chatId)).get();
+      const saved = read();
+      if (saved && !existing && JSON.stringify(saved.comment ?? null) !== JSON.stringify(comment ?? null))
+        throw new PlannerError(409,"This conversation belongs to another discussion.");
+      if (!saved) {
+        if (comment?.kind === "task" && !tx.select({id:tasks.id}).from(tasks).where(eq(tasks.id,comment.taskId)).get())
+          throw new PlannerError(404,"Task unavailable.");
+        tx.insert(sideChats).values({id:chatId,title,createdAt:Date.now(),comment}).run();
+      }
+      for (const item of family) {
+        workspace.link(chatId,item);
+        workspace.comments.bind(chatId,item);
+      }
+      const chat = saved ?? read()!;
+      return {id:chat.id,title:chat.title,createdAt:chat.createdAt,...(chat.comment && {comment:chat.comment})};
+    }),200);
 	});
 	return app;
 }

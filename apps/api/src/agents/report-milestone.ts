@@ -3,7 +3,7 @@ import * as v from "valibot";
 import type { UserPlanner } from "../user-planner.ts";
 import { env } from "cloudflare:workers";
 import { plannerOwner, publicChat } from "./chat-identity.ts";
-export function milestoneTool(conversation: string) {
+export function milestoneTool(conversation: string, allowed: boolean) {
   return defineTool({
     name: "reportMilestoneToMain",
     description:
@@ -16,6 +16,7 @@ export function milestoneTool(conversation: string) {
       notebookDay: v.optional(v.pipe(v.string(), v.isoDate())),
     }),
     async run({ data }) {
+      if (!allowed) throw new Error("A milestone requires a user turn or a completed inbox decision.");
       const owner = plannerOwner(conversation);
       const { id } = await (env.USER_PLANNER as unknown as DurableObjectNamespace<UserPlanner>)
         .getByName(owner)

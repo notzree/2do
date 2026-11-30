@@ -3,6 +3,7 @@ import { env } from "cloudflare:test";
 import { expect, it } from "vite-plus/test";
 import { preferenceFromMessage } from "../src/agents/memory-tools.ts";
 import { copilotPlannerTools } from "../src/mcp/copilot-catalog.ts";
+import { plannerConnection, setAgentTurn } from "../src/mcp/connection.ts";
 import type { UserPlanner } from "../src/user-planner.ts";
 
 const planners = env.USER_PLANNER as DurableObjectNamespace<UserPlanner>;
@@ -10,6 +11,30 @@ const request = (planner: DurableObjectStub<UserPlanner>, path: string, method =
   planner.fetch("https://planner.test/api/" + path, {
     method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
+
+it("keeps MCP discovery stable during acknowledgement signals and blocks execution", async () => {
+  const owner = crypto.randomUUID();
+  const planner = planners.getByName(owner);
+  const connection = plannerConnection(planners, owner, owner, copilotPlannerTools);
+  const client = new Client({ name: "acknowledgement-catalog-test", version: "1" });
+  await client.connect(new StreamableHTTPClientTransport(new URL(connection.url), { fetch: connection.fetch }));
+  try {
+    setAgentTurn(owner, { submission: "before", origin: "chat" });
+    const before = await client.listTools();
+    setAgentTurn(owner, { submission: "gmail_attention", acknowledgementsOnly: true });
+    expect(await client.listTools()).toEqual(before);
+    for (const name of ["createTask", "searchTasks", "readDayPlanningContext"]) {
+      expect(await client.callTool({ name, arguments: {} })).toMatchObject({
+        isError: true,
+        content: [{ type: "text", text: "This turn can only acknowledge the update." }],
+      });
+    }
+    expect(await (await request(planner, "tasks")).json()).toMatchObject({ tasks: [] });
+  } finally {
+    setAgentTurn(owner, undefined);
+    await client.close();
+  }
+});
 
 it("shares preferences across an owner's chats, supports editing and forgetting, and rejects repeat captures", async () => {
   const planner = planners.getByName(crypto.randomUUID());

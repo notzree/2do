@@ -18,10 +18,12 @@ import { AgentMemory } from "./core/agent-memory.ts";
 import { agentMemoryRoutes } from "./routes/agent-memory.ts";
 import type { MemorySource, MemoryTopic, PreferenceInput } from "./interfaces/agent-memory.ts";
 import { dayPlanningContext } from "./mcp/planning-context.ts";
+import { acknowledgementToolError } from "./mcp/connection.ts";
 import { agentsWorkspaceRoutes } from './routes/agents-workspace.ts';
 import { Temporal } from "@js-temporal/polyfill";
 import { chatCalendar } from "./agents/chat-calendar.ts";
-import {plannerOwner} from "./agents/chat-identity.ts";
+import {plannerOwner, publicChat, sideConversation} from "./agents/chat-identity.ts";
+import { commentTools } from "./interfaces/notebook-comment-tools.ts";
 import { connectionGuide, guideTool } from "./connectors/connection-guide.ts";
 import { runElicitingTool, UnsupportedElicitation } from "./mcp/elicitation-client.ts";
 import type { ConnectionGuideKind } from "./interfaces/connectors.ts";
@@ -516,6 +518,8 @@ export class UserPlanner extends DurableObject<Env> {
     },
   );
   private readonly inbox: AgentInbox = new AgentInbox(this.store, this.ctx.storage, this.review, {
+    commentOwner: item => this.workspace.comments.owner(item),
+    linkReplacement: (chat,previous,item) => this.workspace.linkCommentRevision(chat,previous,item),
     transaction: (write) => this.transaction(write),
     run: (command, preview) => this.runAgentChange(command, preview),
     trackCalendar: (receiptId, expectations) => {
@@ -551,15 +555,19 @@ export class UserPlanner extends DurableObject<Env> {
           command.args,
           row.id,
         );
-      } else if (row.document.conversation) {
+      } else {
+        const commentChat = this.workspace.comments.owner(row.id);
+        const owner = this.workspaceDelivery.owner() ?? (row.document.conversation && plannerOwner(row.document.conversation));
+        const conversation = commentChat && owner ? sideConversation(owner,commentChat) : row.document.conversation;
+        if (!conversation) return;
         const { resumeInboxConversation } = await import("./agents/inbox-resume.ts");
         await resumeInboxConversation({
           ...publicInboxItem(row),
-          conversation: row.document.conversation,
+          conversation,
         }, async (target,input)=>{
           const owner=plannerOwner(target);
           const chat=target.startsWith("routine:")?target.slice(0,target.indexOf(":",8)):target.startsWith("side:")?target.slice(5,41):"me";
-          await this.workspaceDelivery.admit(owner,chat,input);
+          await this.workspaceDelivery.admit(owner,chat,input,!!commentChat);
         });
       }
     },
@@ -603,6 +611,7 @@ export class UserPlanner extends DurableObject<Env> {
             const link = this.calendars.link(taskId);
             if (link?.origin === "planner") await this.requireCalendarExport(link.account);
           },
+          (id,conversation,replaces) => this.inbox.attachReview(id,conversation,replaces),
         ),
       )
       .route(
@@ -938,6 +947,9 @@ export class UserPlanner extends DurableObject<Env> {
       if (this.workspaceDelivery.owner() !== owner || !this.ctx.storage.kv.get("workspace:seeded"))
         await this.commitTaskWrite(() => this.workspaceDelivery.remember(owner));
     }
+    const chatId = publicChat(context.conversation);
+    const comment = context.conversation?.startsWith("side:") ? this.workspace.comments.anchor(chatId) : undefined;
+    if (comment && context.origin === "chat") context.replaces ??= this.workspace.comments.pendingRevision(chatId);
     const mcp = plannerMcpHandler(
       async (req, operation, args) => {
         if (
@@ -950,6 +962,7 @@ export class UserPlanner extends DurableObject<Env> {
             { status: 403 },
           );
         try {
+          if (comment) this.workspace.comments.checkOperation(chatId,comment,operation,args,context.replaces);
           if (
             req.method === "GET" ||
             [
@@ -960,12 +973,12 @@ export class UserPlanner extends DurableObject<Env> {
               "notifyUser",
               "proposeTime",
               "proposeChanges",
+              "requestCommentRevision",
             ].includes(operation)
           ) {
             const resp = await this.routes.fetch(req, { fromAgent: true, ...context });
             if (operation === "proposeTime" && context.conversation && resp.ok) {
               const proposal = await resp.clone().json<{ id: string }>();
-              this.inbox.attachReview(proposal.id, context.conversation, context.replaces);
               return Response.json({ ...proposal, inboxItemId: proposal.id });
             }
             return resp;
@@ -1017,10 +1030,12 @@ export class UserPlanner extends DurableObject<Env> {
           throw error;
         }
       },
-      (name) => !connectorAgentToolNames.has(name),
-      context.conversation && !context.conversation.startsWith("routine:") && context.origin !== "scheduled"
+      (name) => !connectorAgentToolNames.has(name) && (!comment || commentTools.includes(name)),
+      !comment && context.conversation && !context.conversation.startsWith("routine:") && context.origin !== "scheduled"
         ? dayPlanningContext(this.db, this.memory)
         : undefined,
+      comment ? {taskId:comment.kind === "task" ? comment.taskId : undefined, conversation:context.conversation, submission:context.submission} : undefined,
+      request.headers.get("x-2do-agent-acknowledgement") === "1" ? () => acknowledgementToolError : undefined,
     );
     return mcp.fetch(request);
   }
@@ -1122,7 +1137,6 @@ export class UserPlanner extends DurableObject<Env> {
     if(stored && (!input.claim || await stableInboxKey([input.claim])!==stored.claim))return Response.json({error:"This action belongs to the original tab."},{status:403});
     if(!stored && ["preview","authorize"].includes(input.status))return Response.json({error:"This device did not register this submission."},{status:409});
     const id="device-"+taskUuid(await stableInboxKey([chat,input.submissionId,input.toolCallId]));
-    const {sideConversation}=await import('./agents/chat-identity.ts');
     try{
       const itemId=await this.commitTaskWrite(()=>{
         const item=this.inbox.devicePreview(id,chat==="me"?owner:sideConversation(owner,chat),input);

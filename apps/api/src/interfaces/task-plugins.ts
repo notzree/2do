@@ -62,6 +62,7 @@ const prompt = z.strictObject({
 	trigger: z.enum(["task.open", "task.completed"]),
 });
 export const eligibleTaskPrompt = prompt.extend({
+	workflowAction: z.string().optional(),
 	id: z.string(),
 	typeId: subtypeId,
 });

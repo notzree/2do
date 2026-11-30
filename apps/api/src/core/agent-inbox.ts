@@ -35,6 +35,8 @@ export type Execution = {
   review?: boolean;
 };
 type Hooks = {
+  commentOwner?: (item: string) => string | undefined;
+  linkReplacement?: (chat: string, previous: string, item: string) => void;
   onDecision?:(id:string,answer?:string)=>void;
   transaction: <T>(write: () => Promise<T>) => Promise<T>;
   run: (command: InboxCommand, preview: boolean) => Promise<Execution>;
@@ -146,7 +148,8 @@ export class AgentInbox {
     const old = this.required(doc.replaces);
     if (
       old.kind !== "proposal" ||
-      old.document.conversation !== doc.conversation ||
+      (old.document.conversation !== doc.conversation &&
+        !(doc.conversation?.startsWith("side:") && this.hooks.commentOwner?.(old.id) === doc.conversation.slice(5,41))) ||
       old.status !== "revision-requested" ||
       (old.document.replacementId && old.document.replacementId !== id)
     )
@@ -168,7 +171,7 @@ export class AgentInbox {
   ) {
     const old = this.row(id);
     if (old) return old;
-    return this.db
+    const row = this.db
       .insert(inboxRows)
       .values({
         id,
@@ -182,6 +185,12 @@ export class AgentInbox {
       })
       .returning()
       .get();
+    this.linkReplacement(row.id,document.replaces);
+    return row;
+  }
+  private linkReplacement(id: string, previous?: string) {
+    const chat = previous && this.hooks.commentOwner?.(previous);
+    if (previous && chat) this.hooks.linkReplacement?.(chat,previous,id);
   }
   ask(
     input: {
@@ -213,6 +222,7 @@ export class AgentInbox {
       })
       .where(eq(inboxRows.id, id))
       .run();
+    this.linkReplacement(id,replaces);
   }
   publish(
     kind: "question" | "notification",
@@ -574,7 +584,7 @@ export class AgentInbox {
         const due =
           doc.source !== "connector" && status === "queued"
             ? null
-            : doc.conversation || status === "queued"
+            : doc.conversation || this.hooks.commentOwner?.(id) || status === "queued"
               ? Date.now()
               : null;
         const updated = this.db

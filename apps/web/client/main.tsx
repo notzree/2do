@@ -15,6 +15,7 @@ import {
   dayKey,
   formatDate,
   offsetDay,
+  monthDays,
   weekDays,
   onDay,
   weekOfMonth,
@@ -25,6 +26,7 @@ import {
 } from "./calendar.ts";
 import { RecoveryRange } from "./recovery.tsx";
 import { MonthCalendar } from "./month-calendar.tsx";
+import { NotebookComments } from "./notebook-comments.tsx";
 import { Sidebar } from "./sidebar.tsx";
 import { PageContents } from "./page-contents.tsx";
 import { SubtypeFilterMenu, TaskFilterFeedback } from "./subtype-filter-menu.tsx";
@@ -239,7 +241,9 @@ function Notebook(props: NotebookProps) {
     inspect={inspect} inspectorOpen={inspectorOpen} today={() => go(view, new Date(), focused)} />;
   const status = error ? <p className="error" role="alert">{error}</p>
     : !actions && <p role="status">Loading your plan…</p>;
-  if (view === "calendar") return <>
+  const commentDays = view === "calendar" ? monthDays(date,prefs.weekStart) : days;
+  const commentTasks = view === "calendar" ? visible.filter(t => commentDays.some(d => onDay(t,d))).map(t=>t.id) : hints.commentTaskIds;
+  return <NotebookComments targets={[...commentDays.map(dayKey),...commentTasks]}>{view === "calendar" ? <>
     <main className="notebook-main" tabIndex={-1}>
       <header className="notebook-top">
         <span className="notebook-crumb"><BookOpen size={14} /> Notebook <ChevronRight size={12} /> Month</span>
@@ -254,8 +258,7 @@ function Notebook(props: NotebookProps) {
       </div>
     </main>
     {renderFooter(hints.status)}
-  </>;
-  return <>
+  </> : <>
     <main className="notebook-main" tabIndex={-1}>
       <div className="paper notebook-page">
         <WeekHeading days={days} selectedDate={date} weekStart={prefs.weekStart} focused={focused}
@@ -268,7 +271,7 @@ function Notebook(props: NotebookProps) {
       </div>
     </main>
     {renderFooter(hints.status)}
-  </>;
+  </>}</NotebookComments>;
 }
 
 function focusedEditorMode() {

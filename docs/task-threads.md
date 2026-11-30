@@ -1,0 +1,59 @@
+# Threads in Week and Month
+
+**Notebook comments.** A person should be able to finish a task in one gesture, discuss a proposed edit where it would land, and return to writing at the same spot. The notebook is where the work happens. Agents → Needs attention collects decisions across the workspace. Main and side chats are available when a conversation grows.
+
+## A work session from the notebook
+
+1. Check **Capstone 1pm**. Its title is checked and its Work session status becomes **Completed**. Keyboard focus stays on the row. The planned interval remains visible. Actual duration is unknown.
+2. **Log session** records one session for the selected date. The date is prefilled and minutes are optional. With a log, the badge reads **Logged**. Reopening a task retains its log. Removing a log leaves the checkbox as the user set it.
+3. The row offers **Add details** in the margin. Selecting it reveals a small card headed **Capstone 1pm**, with the scheduled interval and a composer labeled **Reply about this task**. A prompt can suggest “How long did you spend?” The user can also start a thread from any task's menu. Checking several tasks in succession leaves the editor and its focus stable.
+4. Write “We spent 35 minutes testing the sensor.” The agent reads this task by ID, its current log and the enabled plugin's action descriptor. If there is already a log, it corrects that entry. If there is none, it can propose creating one. It preserves the date unless the person supplies a different one. The narrative stays in the conversation. The UI shows the resulting edit or a diff according to the user's existing approval settings. Only a saved receipt can say **Logged 35 min**.
+5. Alternatively, set the duration in the inspector. The task and thread now show the same fact. The optional question disappears. A pending agent edit that conflicts with the manual value must be refreshed before approval. Dismissing an optional prompt suppresses that prompt for the task, and **Reply about this task** stays available.
+
+Display one quiet invitation per task even when several plugins have missing fields. Opening it can show the relevant prompts. Only ask a follow-up when the answer would change the intended write. For example, “35 minutes total across both meetings” needs clarification. A user can leave a note without being asked to translate it into fields.
+
+## Discuss a proposed edit
+
+Suppose a side chat proposes moving **Ethics meeting** from 1:30–2:30 to 2:00–3:00 because it overlaps Capstone. The row keeps the accepted time. A comment marker opens a card with the before and after, its reason, an **Open source chat** link and **Approve**, **Decline** and **Reply**.
+
+| What the person does | What happens in the same card |
+| --- | --- |
+| Replies “Why move Ethics?” | The agent explains using the two saved intervals. The diff stays pending and available for review. |
+| Replies “Keep the start. Shorten Ethics to 30 minutes.” | The agent prepares a replacement. The card shows the new end time and retains the earlier suggestion under history. Approval attaches to the exact version shown. |
+| Approves | The planner applies the reviewed change once. Week, Month and the source chat show its receipt. An external calendar update has its own delivery status. |
+| Declines | The accepted time stays in the notebook. The decision leaves Needs attention. The discussion remains available through thread history. |
+| Closes the card | The editor restores focus to its anchor. Pending work stays discoverable. |
+
+An ordinary reply carries no decision. A user asking “What if it were 3?” can explore a possibility. If intent to replace the diff is ambiguous, the agent can offer **Use this version** before replacing it. Once revision has been requested, disable approval of the superseded version while the replacement is being prepared. Resolving a conversation and deciding a proposal are separate operations. Pending proposals retain a visible decision even when the discussion is collapsed.
+
+## Placement, attention and ownership of the next move
+
+- **Week.** Reserve a narrow gutter beside task rows. An actionable proposal gets a persistent marker. An optional detail uses a quieter affordance with a text label on focus or selection. Clicking opens one conversation beside the active task. Selecting another row preserves the draft. Opening the inspector or Quick chat uses the existing side space with a way back. The editor keeps its width while the user navigates.
+- **Month.** Put an aggregate marker on a crowded date cell. Selecting it lists affected tasks with their titles and opens the same thread in the side pane. Each multi-task proposal has one thread and one decision even if markers appear on multiple tasks or dates. A proposed new task can anchor to its destination date until the task exists. A workspace-only change remains in Agents.
+- **Narrow screens and keyboard.** Use a sheet with the task title pinned above the conversation. Expose **Reply about this task** on each task and in the command palette. Escape closes the card and restores the selected occurrence. Resolve anchors by stable task ID after a move or rename. A removed task's history remains readable from Agents.
+- **Your turn.** Show a pending proposal or an explicit question blocking requested work in Needs attention. Count a given decision once across its anchors. Optional details carry no unread debt and trigger no notification by default.
+- **Agent's turn.** After sending, preserve the reply and show **Sending** or **Thinking** based on its submission. The user can continue editing, move to another task, or close the app. A failed submission shows its error in the chat and the user can send another reply. The outcome stays attached to the task.
+- **Longer discussions.** **Open Agents** opens the full side-chat timeline for the same conversation with the same draft, decisions and history. Its link stays on the task. Main sees a linked outcome when relevant. Each submitted comment appears in the ordinary side-chat directory. Separate comments on one task can have separate drafts and histories.
+
+## Flue and planner responsibilities
+
+Use the side-chat UUID as the comment ID. Flue’s native initialData carries the immutable anchor. A task can have a general discussion and a distinct proposal thread. A revision continues its existing thread. Two unrelated proposals touching the same task may have different origins and lifecycles. Creating a marker or displaying an optional prompt needs no model call.
+
+| Interaction | Implementation |
+| --- | --- |
+| Open the margin | In the per-user `UserPlanner`, store thread ID, topic, lifecycle, task/day anchors, origin chat and source event, and references to inbox item IDs. Index anchors on write from typed operation targets. Carry explicit targets for grouped changes. Batch lookup for visible tasks/dates. Reuse the canonical diff and its version from the inbox. |
+| Start or reply | Reuse the owner-scoped side-conversation identity for a thread UUID. Each comment is an ordinary side chat with an optional task or proposal anchor. Its full view opens the same chat ID. Allocate conversational history lazily on first exchange. A proposal originating in Main or a side chat seeds its discussion with the saved proposal ID. The assistant reads its diff and reason. A source link opens the original exchange. |
+| Give the agent the right abilities | Resolve user, thread, task, active item and current plugin descriptors on the server for each turn. Use Flue's delivery context to mount the existing planner MCP operations the topic needs. For session details these include `readTaskDetails` and `runPluginAction`, with `log-plugin-activity` supplying procedure. For proposals use `readAgentInboxItem`, `proposeChanges` and the schedule skill when relevant. Enforce target scope during tool dispatch, including nested proposal steps. Tool names and prompt instructions alone cannot enforce scope. |
+| Continue the exchange | Send authored messages as Flue user submissions on the thread conversation, with a stable client idempotency key. Stream the open conversation with the existing `useFlueAgent` integration. The notebook's other markers need only a batch of planner summaries. Keep explicit links between the originating turn, item and thread, so replying to an old proposal never selects whichever agent message happens to be latest. |
+| Decide or revise | Approve and Decline use the existing authenticated, versioned human decision route. The planner commits the decision and local effect together. Use the existing queued `inbox_result` and `inbox_revision` mechanism for continuation. Designate one conversation to handle a revision. For a discussion that started in another chat, route the actionable continuation to the thread and publish a linked receipt to the source. A second model turn in the source must never independently execute the same revision. |
+| Handle edits and retries | Reread task, subtype and workflow revisions before executing. Preserve manual changes to other fields. Surface same-field conflicts with the latest before/after. Preserve command IDs across retries. The planner owns saved values, proposals, receipts and attention counts. Flue owns the ordered conversation, execution and settlement. Display queued external effects separately from completed ones. |
+
+The existing `InboxCard` and `ProposalChanges` already render decisions and diffs. The current revision signal can resume its source conversation. The planner indexes task and date targets for notebook discovery. Ordinary replies can leave a proposal pending. Workflow-backed completion prompts reference an action and input field, so a session duration has one storage location. In a task comment the MCP adapter binds the task path and derives command IDs from the submission before passing the request through the ordinary route validator. [Inbox decisions](../apps/web/client/review-inbox.tsx) · [Diff rendering](../apps/web/client/proposal-changes.tsx) · [Continuation](../apps/api/src/agents/inbox-resume.ts) · [Copilot](../apps/api/src/agents/copilot.ts) · [Plugin workflow contracts](../apps/api/src/interfaces/plugin-workflows.ts)
+
+Flue gives each conversation an address, supports conditional agent hooks for skills and MCP tools, and streams accepted work across reconnects. These capabilities fit the conversation side of the feature. The planner can complete a checkbox or a human decision even when a model is unavailable. [Conversations and dispatch](https://flueframework.com/docs/guide/building-agents/) · [Agent hooks](https://flueframework.com/docs/guide/agent-hooks/) · [React](https://flueframework.com/docs/guide/react/) · [Durability](https://flueframework.com/docs/guide/durability/)
+
+## Acceptance scenarios
+
+1. **Review an existing proposal in place.** Add typed anchors and their batched read next to the inbox API. Reuse the decision card in Week and a date-level entry point in Month. A proposal touching two tasks appears by each, contributes one to Needs attention, and approving from either updates the other and the originating chat.
+2. **Reply in context.** Add the thread binding and user-message path. Open a proposal from Month, ask why, request a different time, close the tab and reopen it from Week. The explanation must leave the original reviewable, the revision must replace it once, and the final approval must apply exactly the replacement.
+3. **Enrich a completed task.** Add a workflow-backed optional prompt and generic task discussion. Log Capstone with blank minutes, then reply “We spent 35 minutes.” Verify one session and 35 minutes after the required approval. Repeat with a manual edit in a second tab, a retried submission, a moved task, and another plugin on the same task. Confirm optional prompts never increment Needs attention.
