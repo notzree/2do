@@ -86,6 +86,8 @@ import { reviewRoutes } from "./routes/review.ts";
 
 const calendarDeleteRequest = "calendar:delete:";
 const calendarDeletionLock = "calendar:deleting:";
+// Durable Object alarm retries back off from 2s to 64s over six attempts.
+const maxAlarmRetryDelayMs = 64_000;
 
 export class UserPlanner extends DurableObject<Env> {
   private readonly store = drizzle(this.ctx.storage);
@@ -427,8 +429,13 @@ export class UserPlanner extends DurableObject<Env> {
   private readonly commitTaskWrite: CommitTaskWrite = (write) => this.transaction(write);
   private async scheduleNextAlarm(txn: DurableObjectTransaction, armed: number | null, previousDue?: number | null) {
     const due = this.nextDue();
-    // Preserve a platform retry across unrelated edits. A successful alarm owns the next wake.
-    if (due === armed || (due !== null && due === previousDue)) return;
+    if (due === armed) return;
+    // Keep an imminent wake or retry. A distant wake can belong to a different queue
+    // even when this write (or cold start) left the earliest deadline unchanged.
+    if (due !== null && due === previousDue && armed !== null) {
+      const latestRetry = Math.max(Date.now(), due) + maxAlarmRetryDelayMs;
+      if (armed <= latestRetry) return;
+    }
     if (due === null) await txn.deleteAlarm();
     else await txn.setAlarm(due);
   }

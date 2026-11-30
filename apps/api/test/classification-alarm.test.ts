@@ -139,6 +139,63 @@ it("keeps an existing wake on cold start and recovers a missing wake from durabl
 	expect(await f.stats()).toMatchObject({ calls: 1, alarm: null });
 }, 10_000);
 
+it.each(["cold start", "new capture"])(
+	"recovers overdue, unattempted classification behind a later reminder on %s",
+	async (trigger) => {
+		const f = await fixture("pass");
+		await (await f.call("tasks", "POST", { id: f.id, title: dinner })).arrayBuffer();
+		await (await f.enable(true)).arrayBuffer();
+		const later = Date.now() + 8 * 60 * 60_000;
+		const reminder = await f.call("reminders/" + crypto.randomUUID(), "PUT", {
+			title: "Later",
+			enabled: true,
+			trigger: { kind: "at", at: new Date(later).toISOString() },
+		});
+		expect(reminder.ok).toBe(true);
+		await reminder.arrayBuffer();
+		// Older deployments could commit the wearable job without moving the reminder's alarm.
+		await runInDurableObject(f.stub, (_, ctx) => {
+			ctx.storage.sql.exec(
+				"INSERT INTO task_classification (taskId,token,due,attempts) VALUES (?,?,?,0)",
+				f.id, crypto.randomUUID(), Date.now() - 3_600_000,
+			);
+		});
+		expect((await f.stats()).alarm).toBe(later);
+		const ids = [f.id];
+		if (trigger === "cold start") {
+			await evictDurableObject(f.stub);
+			await f.read();
+		} else {
+			const id = crypto.randomUUID();
+			const created = await f.call("tasks", "POST", { id, title: "Lunch at noon" });
+			expect(created.status).toBe(201);
+			await created.arrayBuffer();
+			ids.push(id);
+		}
+		const results = () => runInDurableObject(f.stub, (_, ctx) =>
+			ctx.storage.sql
+				.exec<{ taskId: string }>("SELECT taskId FROM task_classification_result ORDER BY taskId")
+				.toArray()
+				.map((row) => row.taskId),
+		);
+		await expect.poll(results, { timeout: 5000 }).toEqual(ids.sort());
+		expect((await f.stats()).alarm).toBe(later);
+	}, 10_000,
+);
+
+it("preserves an imminent retry for an overdue job on cold start", async () => {
+	const f = await fixture("pass");
+	await (await f.call("tasks", "POST", { id: f.id, title: dinner })).arrayBuffer();
+	await (await f.enable(true)).arrayBuffer();
+	const retryAt = Date.now() + 60_000;
+	await f.stage(retryAt, 1);
+	await runInDurableObject(f.stub, (_, ctx) => {
+		ctx.storage.sql.exec("UPDATE task_classification SET due=? WHERE taskId=?", Date.now() - 1000, f.id);
+	});
+	await evictDurableObject(f.stub);
+	expect(await f.stats()).toMatchObject({ alarm: retryAt, calls: 0, job: { attempts: 1 } });
+});
+
 it("persists retry deadlines and terminal failures, and explicitly retries with a fresh budget", async () => {
 	const f = await fixture("fail");
 	await f.call("tasks", "POST", { id: f.id, title: dinner });
