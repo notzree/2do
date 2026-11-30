@@ -1,0 +1,4 @@
+{"action":"EnterFirst","state":{"draft":"first"}}
+{"action":"Submit","state":{"sending":true}}
+{"action":"EnterSecond","state":{"draft":"second"}}
+{"action":"Acknowledge","state":{"draft":"second","saved":true}}

@@ -31,7 +31,7 @@ export const taskSubtype = z.strictObject({
 });
 
 export const taskDetails = z.strictObject({
-  wearable:z.object({activity:z.string(), start:z.string(), minutes:z.number(), elapsedMinutes:z.number(), km:z.number().nullable()}).optional(),
+  wearable:z.object({activity:z.string(), start:z.string(), minutes:z.number(), elapsedMinutes:z.number(), km:z.number().nullable(), origin:z.enum(["created","matched"]).optional(), metricSource:z.enum(["wearable","manual"]).optional()}).optional(),
 	task,
 	subtypes: z.array(taskSubtype),
 	workflows: z.array(workflowDetails).optional(),
@@ -196,6 +196,8 @@ export type ConnectorSubscription = {
     version: 1;
     subtypeId: string;
     describe(record: ConnectorFactValues[F]): {
+      /** Defaults to the normal classifier on plugin-generated creates and renames. */
+      classify?: boolean;
       title: string;
       data: PluginData;
       matches: (label: string) => boolean;

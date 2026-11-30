@@ -1,0 +1,477 @@
+{
+  "full_action_graphs": {
+    "RoomInitialization": {
+      "states": 5,
+      "dead_ends": []
+    },
+    "HistoryAlarm": {
+      "states": 5,
+      "dead_ends": [
+        "/\\ alarm = FALSE\n/\\ job = \"complete\"\n/\\ since = 0"
+      ]
+    },
+    "DevicePush": {
+      "states": 7,
+      "dead_ends": [
+        "/\\ device = \"rotated\"\n/\\ queued = FALSE\n/\\ notice = \"delivered\""
+      ]
+    },
+    "SharedTaskComposer": {
+      "states": 7,
+      "dead_ends": [
+        "/\\ draft = \"empty\"\n/\\ sending = FALSE\n/\\ saved = TRUE\n/\\ newer = FALSE",
+        "/\\ draft = \"second\"\n/\\ sending = FALSE\n/\\ saved = TRUE\n/\\ newer = TRUE",
+        "/\\ draft = \"second\"\n/\\ sending = FALSE\n/\\ saved = FALSE\n/\\ newer = TRUE"
+      ]
+    },
+    "CursorPresence": {
+      "states": 3,
+      "dead_ends": []
+    },
+    "RefLabels": {
+      "states": 6,
+      "dead_ends": [
+        "/\\ hint = FALSE\n/\\ attached = TRUE\n/\\ title = 1\n/\\ label = 1\n/\\ fetched = TRUE"
+      ]
+    },
+    "HealthTracking": {
+      "states": 15,
+      "dead_ends": []
+    },
+    "NotebookReadOrdering": {
+      "states": 12,
+      "dead_ends": [
+        "/\\ pending = FALSE\n/\\ seen = 2\n/\\ sent = TRUE\n/\\ server = 2\n/\\ local = 2\n/\\ saving = FALSE"
+      ]
+    },
+    "SharedSession": {
+      "states": 6,
+      "dead_ends": [
+        "/\\ tries = 0\n/\\ owned = TRUE\n/\\ session = \"missing\"\n/\\ socket = \"idle\"\n/\\ created = TRUE",
+        "/\\ tries = 0\n/\\ owned = TRUE\n/\\ session = \"ok\"\n/\\ socket = \"connected\"\n/\\ created = TRUE"
+      ]
+    },
+    "MailWithdrawal": {
+      "states": 6,
+      "dead_ends": [
+        "/\\ task = TRUE\n/\\ command = \"complete\"\n/\\ withdrawn = TRUE\n/\\ item = \"applied\"",
+        "/\\ task = FALSE\n/\\ command = \"notify\"\n/\\ withdrawn = TRUE\n/\\ item = \"applied\""
+      ]
+    },
+    "PersistenceBoot": {
+      "states": 6,
+      "dead_ends": [
+        "/\\ network = TRUE\n/\\ wire = TRUE\n/\\ reported = FALSE\n/\\ disk = \"ready\"",
+        "/\\ network = TRUE\n/\\ wire = TRUE\n/\\ reported = TRUE\n/\\ disk = \"error\""
+      ]
+    },
+    "AdmissionJournal": {
+      "states": 6,
+      "dead_ends": [
+        "/\\ first = \"reported\"\n/\\ reloaded = FALSE\n/\\ key = 0\n/\\ journal = TRUE\n/\\ sent = 1\n/\\ accepted = 1",
+        "/\\ first = \"accepted\"\n/\\ reloaded = TRUE\n/\\ key = 0\n/\\ journal = TRUE\n/\\ sent = 2\n/\\ accepted = 1"
+      ]
+    },
+    "ReferenceFetch": {
+      "states": 7,
+      "dead_ends": [
+        "/\\ state = \"loaded\"\n/\\ online = TRUE\n/\\ hadFailure = FALSE",
+        "/\\ state = \"loaded\"\n/\\ online = TRUE\n/\\ hadFailure = TRUE"
+      ]
+    },
+    "LeaseSettlement": {
+      "states": 65,
+      "dead_ends": [
+        "/\\ gen = 1\n/\\ applied = TRUE\n/\\ bad = FALSE\n/\\ replyAttempt = 1\n/\\ held = \"done\"\n/\\ attempt = 1\n/\\ replyGen = 1",
+        "/\\ gen = 1\n/\\ applied = TRUE\n/\\ bad = FALSE\n/\\ replyAttempt = 2\n/\\ held = \"done\"\n/\\ attempt = 2\n/\\ replyGen = 1",
+        "/\\ gen = 1\n/\\ applied = FALSE\n/\\ bad = FALSE\n/\\ replyAttempt = 0\n/\\ held = \"failed\"\n/\\ attempt = 3\n/\\ replyGen = 0",
+        "/\\ gen = 1\n/\\ applied = FALSE\n/\\ bad = FALSE\n/\\ replyAttempt = 1\n/\\ held = \"failed\"\n/\\ attempt = 3\n/\\ replyGen = 1",
+        "/\\ gen = 1\n/\\ applied = FALSE\n/\\ bad = FALSE\n/\\ replyAttempt = 2\n/\\ held = \"failed\"\n/\\ attempt = 3\n/\\ replyGen = 1",
+        "/\\ gen = 1\n/\\ applied = FALSE\n/\\ bad = FALSE\n/\\ replyAttempt = 3\n/\\ held = \"failed\"\n/\\ attempt = 3\n/\\ replyGen = 1",
+        "/\\ gen = 1\n/\\ applied = TRUE\n/\\ bad = FALSE\n/\\ replyAttempt = 3\n/\\ held = \"done\"\n/\\ attempt = 3\n/\\ replyGen = 1",
+        "/\\ gen = 1\n/\\ applied = FALSE\n/\\ bad = FALSE\n/\\ replyAttempt = 1\n/\\ held = \"failed\"\n/\\ attempt = 3\n/\\ replyGen = 0",
+        "/\\ gen = 1\n/\\ applied = FALSE\n/\\ bad = FALSE\n/\\ replyAttempt = 2\n/\\ held = \"failed\"\n/\\ attempt = 3\n/\\ replyGen = 0",
+        "/\\ gen = 1\n/\\ applied = FALSE\n/\\ bad = FALSE\n/\\ replyAttempt = 3\n/\\ held = \"failed\"\n/\\ attempt = 3\n/\\ replyGen = 0"
+      ]
+    },
+    "PageCommit": {
+      "states": 8,
+      "dead_ends": []
+    },
+    "CalendarSync": {
+      "states": 30,
+      "dead_ends": [
+        "/\\ state = \"detached\"\n/\\ remote = 0\n/\\ bad = FALSE\n/\\ base = 0\n/\\ local = 0",
+        "/\\ state = \"detached\"\n/\\ remote = 0\n/\\ bad = FALSE\n/\\ base = 0\n/\\ local = 1",
+        "/\\ state = \"detached\"\n/\\ remote = 1\n/\\ bad = FALSE\n/\\ base = 0\n/\\ local = 0",
+        "/\\ state = \"detached\"\n/\\ remote = 0\n/\\ bad = FALSE\n/\\ base = 0\n/\\ local = 2",
+        "/\\ state = \"detached\"\n/\\ remote = 1\n/\\ bad = FALSE\n/\\ base = 0\n/\\ local = 1",
+        "/\\ state = \"detached\"\n/\\ remote = 1\n/\\ bad = FALSE\n/\\ base = 1\n/\\ local = 1",
+        "/\\ state = \"detached\"\n/\\ remote = 2\n/\\ bad = FALSE\n/\\ base = 0\n/\\ local = 0",
+        "/\\ state = \"conflict\"\n/\\ remote = 1\n/\\ bad = FALSE\n/\\ base = 0\n/\\ local = 2",
+        "/\\ state = \"detached\"\n/\\ remote = 1\n/\\ bad = FALSE\n/\\ base = 0\n/\\ local = 2",
+        "/\\ state = \"detached\"\n/\\ remote = 2\n/\\ bad = FALSE\n/\\ base = 2\n/\\ local = 2",
+        "/\\ state = \"conflict\"\n/\\ remote = 2\n/\\ bad = FALSE\n/\\ base = 0\n/\\ local = 1",
+        "/\\ state = \"detached\"\n/\\ remote = 2\n/\\ bad = FALSE\n/\\ base = 0\n/\\ local = 1",
+        "/\\ state = \"detached\"\n/\\ remote = 1\n/\\ bad = FALSE\n/\\ base = 1\n/\\ local = 2",
+        "/\\ state = \"detached\"\n/\\ remote = 2\n/\\ bad = FALSE\n/\\ base = 1\n/\\ local = 1",
+        "/\\ state = \"detached\"\n/\\ remote = 2\n/\\ bad = FALSE\n/\\ base = 0\n/\\ local = 2",
+        "/\\ state = \"detached\"\n/\\ remote = 2\n/\\ bad = FALSE\n/\\ base = 1\n/\\ local = 2"
+      ]
+    },
+    "CalendarScan": {
+      "states": 22,
+      "dead_ends": []
+    },
+    "ConsentCursor": {
+      "states": 13,
+      "dead_ends": [
+        "/\\ generation = 2\n/\\ cleanupArmed = FALSE\n/\\ phase = \"off\"\n/\\ callback = FALSE\n/\\ claimed = FALSE"
+      ]
+    },
+    "MailCursor": {
+      "states": 24,
+      "dead_ends": [
+        "/\\ pending = FALSE\n/\\ epoch = \"off\"\n/\\ page = 2\n/\\ phase = \"complete\"\n/\\ enqueues = 1\n/\\ delivered = TRUE",
+        "/\\ pending = FALSE\n/\\ epoch = \"off\"\n/\\ page = 2\n/\\ phase = \"complete\"\n/\\ enqueues = 0\n/\\ delivered = TRUE"
+      ]
+    },
+    "WorkoutSweep": {
+      "states": 13,
+      "dead_ends": [
+        "/\\ epoch = 1\n/\\ scanEpoch = 0\n/\\ applied = 0\n/\\ seenFresh = FALSE\n/\\ original = TRUE\n/\\ fresh = FALSE\n/\\ phase = \"paused\"",
+        "/\\ epoch = 1\n/\\ scanEpoch = 0\n/\\ applied = 0\n/\\ seenFresh = TRUE\n/\\ original = TRUE\n/\\ fresh = FALSE\n/\\ phase = \"paused\""
+      ]
+    },
+    "InboxDecision": {
+      "states": 12,
+      "dead_ends": [
+        "/\\ state = \"rejected\"\n/\\ revision = 1\n/\\ applied = 0\n/\\ due = FALSE",
+        "/\\ state = \"stale\"\n/\\ revision = 1\n/\\ applied = 0\n/\\ due = FALSE",
+        "/\\ state = \"applied\"\n/\\ revision = 1\n/\\ applied = 1\n/\\ due = FALSE",
+        "/\\ state = \"failed\"\n/\\ revision = 1\n/\\ applied = 0\n/\\ due = FALSE"
+      ]
+    },
+    "Occurrence": {
+      "states": 9,
+      "dead_ends": []
+    },
+    "RichTextRoundTrip": {
+      "states": 16,
+      "dead_ends": [
+        "/\\ mark = \"plain\"\n/\\ extraAttrs = FALSE\n/\\ phase = \"accepted\"",
+        "/\\ mark = \"strong\"\n/\\ extraAttrs = FALSE\n/\\ phase = \"accepted\"",
+        "/\\ mark = \"em\"\n/\\ extraAttrs = FALSE\n/\\ phase = \"accepted\"",
+        "/\\ mark = \"underline\"\n/\\ extraAttrs = FALSE\n/\\ phase = \"accepted\""
+      ]
+    },
+    "SocketBootstrap": {
+      "states": 22,
+      "dead_ends": [
+        "/\\ probe = FALSE\n/\\ firstAlive = FALSE\n/\\ secondAlive = FALSE\n/\\ closed = TRUE\n/\\ current = 0\n/\\ issued = 0\n/\\ disk = FALSE",
+        "/\\ probe = FALSE\n/\\ firstAlive = FALSE\n/\\ secondAlive = FALSE\n/\\ closed = TRUE\n/\\ current = 0\n/\\ issued = 1\n/\\ disk = FALSE",
+        "/\\ probe = FALSE\n/\\ firstAlive = FALSE\n/\\ secondAlive = FALSE\n/\\ closed = TRUE\n/\\ current = 0\n/\\ issued = 0\n/\\ disk = TRUE",
+        "/\\ probe = FALSE\n/\\ firstAlive = FALSE\n/\\ secondAlive = FALSE\n/\\ closed = TRUE\n/\\ current = 0\n/\\ issued = 1\n/\\ disk = TRUE"
+      ]
+    },
+    "ProposalDeadline": {
+      "states": 7,
+      "dead_ends": [
+        "/\\ state = \"stale\"\n/\\ expired = TRUE\n/\\ late = FALSE",
+        "/\\ state = \"approved\"\n/\\ expired = TRUE\n/\\ late = FALSE",
+        "/\\ state = \"revised\"\n/\\ expired = TRUE\n/\\ late = FALSE"
+      ]
+    },
+    "DeviceAction": {
+      "states": 7,
+      "dead_ends": []
+    },
+    "SharedMembership": {
+      "states": 16,
+      "dead_ends": []
+    },
+    "SharedReplay": {
+      "states": 22,
+      "dead_ends": []
+    },
+    "TaskGraph": {
+      "states": 38,
+      "dead_ends": [
+        "/\\ edges = {}\n/\\ nodes = {}"
+      ]
+    },
+    "GoalRevision": {
+      "states": 13,
+      "dead_ends": [
+        "/\\ draft = TRUE\n/\\ staleWrite = FALSE\n/\\ draftRev = 2\n/\\ rev = 2\n/\\ saved = FALSE"
+      ]
+    },
+    "CarryoverDay": {
+      "states": 16,
+      "dead_ends": [
+        "/\\ wall = 2\n/\\ done = TRUE\n/\\ moves = 0\n/\\ day = 2\n/\\ taskDay = 0",
+        "/\\ wall = 2\n/\\ done = TRUE\n/\\ moves = 1\n/\\ day = 2\n/\\ taskDay = 1",
+        "/\\ wall = 2\n/\\ done = TRUE\n/\\ moves = 2\n/\\ day = 2\n/\\ taskDay = 2"
+      ]
+    },
+    "ReviewUndo": {
+      "states": 9,
+      "dead_ends": [
+        "/\\ state = \"accepted\"\n/\\ rev = 2\n/\\ restoredOverEdit = FALSE",
+        "/\\ state = \"undone\"\n/\\ rev = 2\n/\\ restoredOverEdit = FALSE",
+        "/\\ state = \"rejected\"\n/\\ rev = 2\n/\\ restoredOverEdit = FALSE"
+      ]
+    },
+    "WorkflowLifecycle": {
+      "states": 22,
+      "dead_ends": []
+    },
+    "AgentFlight": {
+      "states": 6,
+      "dead_ends": [
+        "/\\ indexed = TRUE\n/\\ active = \"idle\"\n/\\ admitted = TRUE\n/\\ count = 1"
+      ]
+    },
+    "RecoveryFeed": {
+      "states": 7,
+      "dead_ends": [
+        "/\\ prior = FALSE\n/\\ again = FALSE\n/\\ scope = FALSE\n/\\ scan = \"idle\"\n/\\ fresh = FALSE",
+        "/\\ prior = FALSE\n/\\ again = TRUE\n/\\ scope = FALSE\n/\\ scan = \"idle\"\n/\\ fresh = FALSE"
+      ]
+    },
+    "Migration": {
+      "states": 5,
+      "dead_ends": [
+        "/\\ legacy = FALSE\n/\\ schema = 2\n/\\ journal = TRUE\n/\\ staged = FALSE"
+      ]
+    },
+    "VersionedForm": {
+      "states": 12,
+      "dead_ends": [
+        "/\\ draft = 1\n/\\ other = 1\n/\\ remote = 1\n/\\ phase = \"saved\"\n/\\ base = 0\n/\\ lost = FALSE",
+        "/\\ draft = 1\n/\\ other = 1\n/\\ remote = 2\n/\\ phase = \"view\"\n/\\ base = 0\n/\\ lost = FALSE"
+      ]
+    },
+    "DraftLock": {
+      "states": 16,
+      "dead_ends": []
+    },
+    "TaskTree": {
+      "states": 7,
+      "dead_ends": []
+    },
+    "SubtaskOrder": {
+      "states": 5,
+      "dead_ends": [
+        "/\\ order = \"A\"\n/\\ submitted = FALSE\n/\\ removed = TRUE\n/\\ snapshot = \"AB\"",
+        "/\\ order = \"A\"\n/\\ submitted = TRUE\n/\\ removed = TRUE\n/\\ snapshot = \"AB\""
+      ]
+    },
+    "CalendarDeletion": {
+      "states": 12,
+      "dead_ends": [
+        "/\\ changed = FALSE\n/\\ remote = TRUE\n/\\ request = \"none\"\n/\\ rev = 1\n/\\ local = TRUE",
+        "/\\ changed = FALSE\n/\\ remote = TRUE\n/\\ request = \"conflict\"\n/\\ rev = 1\n/\\ local = TRUE",
+        "/\\ changed = TRUE\n/\\ remote = TRUE\n/\\ request = \"conflict\"\n/\\ rev = 1\n/\\ local = TRUE",
+        "/\\ changed = FALSE\n/\\ remote = FALSE\n/\\ request = \"done\"\n/\\ rev = 0\n/\\ local = FALSE"
+      ]
+    },
+    "ReceiptGroup": {
+      "states": 7,
+      "dead_ends": [
+        "/\\ right = FALSE\n/\\ left = FALSE\n/\\ outcome = \"applied\"",
+        "/\\ right = FALSE\n/\\ left = FALSE\n/\\ outcome = \"failed\""
+      ]
+    },
+    "WatchRotation": {
+      "states": 5,
+      "dead_ends": []
+    },
+    "WorkoutMatch": {
+      "states": 11,
+      "dead_ends": [
+        "/\\ overwritten = FALSE\n/\\ done = TRUE\n/\\ rev = 1\n/\\ ours = FALSE\n/\\ link = \"dismissed\"",
+        "/\\ overwritten = FALSE\n/\\ done = FALSE\n/\\ rev = 1\n/\\ ours = FALSE\n/\\ link = \"withdrawn\"",
+        "/\\ overwritten = FALSE\n/\\ done = TRUE\n/\\ rev = 1\n/\\ ours = FALSE\n/\\ link = \"withdrawn\""
+      ]
+    },
+    "Elicitation": {
+      "states": 6,
+      "dead_ends": [
+        "/\\ deliveries = 0\n/\\ answer = 0\n/\\ phase = \"stale\"",
+        "/\\ deliveries = 1\n/\\ answer = 1\n/\\ phase = \"settled\"",
+        "/\\ deliveries = 1\n/\\ answer = 2\n/\\ phase = \"settled\""
+      ]
+    },
+    "ChatDirectory": {
+      "states": 5,
+      "dead_ends": []
+    },
+    "TurnScope": {
+      "states": 8,
+      "dead_ends": []
+    },
+    "QueryPolling": {
+      "states": 9,
+      "dead_ends": []
+    },
+    "PushScope": {
+      "states": 17,
+      "dead_ends": []
+    },
+    "AssetUpload": {
+      "states": 4,
+      "dead_ends": []
+    },
+    "RoutineAdmission": {
+      "states": 20,
+      "dead_ends": [
+        "/\\ expires = TRUE\n/\\ paused = TRUE\n/\\ allowedAtRead = FALSE\n/\\ due = FALSE\n/\\ accepted = FALSE\n/\\ issued = FALSE\n/\\ enabled = FALSE",
+        "/\\ expires = TRUE\n/\\ paused = TRUE\n/\\ allowedAtRead = TRUE\n/\\ due = FALSE\n/\\ accepted = TRUE\n/\\ issued = FALSE\n/\\ enabled = FALSE"
+      ]
+    },
+    "DraftApproval": {
+      "states": 7,
+      "dead_ends": [
+        "/\\ state = \"applied\"\n/\\ version = 0\n/\\ snap = 0",
+        "/\\ state = \"rejected\"\n/\\ version = 0\n/\\ snap = 0",
+        "/\\ state = \"unavailable\"\n/\\ version = 1\n/\\ snap = 0",
+        "/\\ state = \"rejected\"\n/\\ version = 1\n/\\ snap = 0"
+      ]
+    },
+    "Navigation": {
+      "states": 24,
+      "dead_ends": []
+    },
+    "EditorMode": {
+      "states": 5,
+      "dead_ends": []
+    },
+    "PreferenceMerge": {
+      "states": 7,
+      "dead_ends": []
+    },
+    "SideEffectPreview": {
+      "states": 5,
+      "dead_ends": [
+        "/\\ preview = \"none\"\n/\\ authorized = FALSE\n/\\ rev = 1\n/\\ data = 2",
+        "/\\ preview = \"one\"\n/\\ authorized = TRUE\n/\\ rev = 0\n/\\ data = 1"
+      ]
+    },
+    "PluginMetrics": {
+      "states": 8,
+      "dead_ends": []
+    },
+    "UIFilter": {
+      "states": 4,
+      "dead_ends": []
+    },
+    "ClassifierAdapters": {
+      "states": 5,
+      "dead_ends": [
+        "/\\ first = \"done\"\n/\\ second = \"done\"\n/\\ sent = TRUE",
+        "/\\ first = \"done\"\n/\\ second = \"retry\"\n/\\ sent = TRUE",
+        "/\\ first = \"retry\"\n/\\ second = \"retry\"\n/\\ sent = TRUE"
+      ]
+    },
+    "TimeQuiet": {
+      "states": 16,
+      "dead_ends": []
+    },
+    "CommandBuffer": {
+      "states": 15,
+      "dead_ends": []
+    },
+    "SearchDebounce": {
+      "states": 6,
+      "dead_ends": []
+    },
+    "LeaseProgress": {
+      "states": 10,
+      "dead_ends": [
+        "/\\ phase = \"success\"\n/\\ attempt = 1",
+        "/\\ phase = \"success\"\n/\\ attempt = 2",
+        "/\\ phase = \"success\"\n/\\ attempt = 3",
+        "/\\ phase = \"failed\"\n/\\ attempt = 3"
+      ]
+    },
+    "ChatAbortDraft": {
+      "states": 5,
+      "dead_ends": [
+        "/\\ pending = FALSE\n/\\ draft = \"empty\"\n/\\ newer = FALSE\n/\\ acked = TRUE",
+        "/\\ pending = FALSE\n/\\ draft = \"next\"\n/\\ newer = TRUE\n/\\ acked = TRUE"
+      ]
+    },
+    "WakeEligibility": {
+      "states": 7,
+      "dead_ends": [
+        "/\\ completed = FALSE\n/\\ source = \"workout\"\n/\\ returned = TRUE\n/\\ owner = FALSE\n/\\ alarm = 2\n/\\ due = 2",
+        "/\\ completed = FALSE\n/\\ source = \"mail\"\n/\\ returned = TRUE\n/\\ owner = TRUE\n/\\ alarm = 1\n/\\ due = 1",
+        "/\\ completed = FALSE\n/\\ source = \"early\"\n/\\ returned = TRUE\n/\\ owner = FALSE\n/\\ alarm = 2\n/\\ due = 2"
+      ]
+    },
+    "WorkspaceRetry": {
+      "states": 4,
+      "dead_ends": [
+        "/\\ alarm = 2\n/\\ phase = \"returned\"\n/\\ due = 2"
+      ]
+    },
+    "ReviewedCalendarWake": {
+      "states": 4,
+      "dead_ends": [
+        "/\\ phase = \"acknowledged\"\n/\\ receipt = TRUE\n/\\ wake = \"immediate\""
+      ]
+    },
+    "DisconnectRecovery": {
+      "states": 17,
+      "dead_ends": [
+        "/\\ failures = 0\n/\\ done = TRUE\n/\\ closing = FALSE\n/\\ platform = FALSE\n/\\ appWake = FALSE",
+        "/\\ failures = 1\n/\\ done = TRUE\n/\\ closing = FALSE\n/\\ platform = FALSE\n/\\ appWake = FALSE",
+        "/\\ failures = 2\n/\\ done = TRUE\n/\\ closing = FALSE\n/\\ platform = FALSE\n/\\ appWake = FALSE",
+        "/\\ failures = 3\n/\\ done = TRUE\n/\\ closing = FALSE\n/\\ platform = FALSE\n/\\ appWake = FALSE",
+        "/\\ failures = 4\n/\\ done = TRUE\n/\\ closing = FALSE\n/\\ platform = FALSE\n/\\ appWake = FALSE",
+        "/\\ failures = 5\n/\\ done = TRUE\n/\\ closing = FALSE\n/\\ platform = FALSE\n/\\ appWake = FALSE",
+        "/\\ failures = 6\n/\\ done = TRUE\n/\\ closing = FALSE\n/\\ platform = FALSE\n/\\ appWake = FALSE",
+        "/\\ failures = 7\n/\\ done = TRUE\n/\\ closing = FALSE\n/\\ platform = FALSE\n/\\ appWake = FALSE"
+      ]
+    }
+  },
+  "fair_progress_checks": [
+    {
+      "model": "PersistenceBoot",
+      "assumption": "Network is healthy even if IndexedDB fails",
+      "status": "ok",
+      "trace": []
+    },
+    {
+      "model": "ReferenceFetch",
+      "assumption": "After one transient failure the provider stays healthy, the editor remains active and backoff elapses",
+      "status": "ok",
+      "trace": []
+    },
+    {
+      "model": "RefLabels",
+      "assumption": "One rename; page stays open; pending hints and requests are delivered",
+      "status": "ok",
+      "trace": []
+    },
+    {
+      "model": "HealthTracking",
+      "assumption": "Planner RPC and provider recover; health sync keeps running",
+      "status": "ok",
+      "trace": []
+    },
+    {
+      "model": "SharedSession",
+      "assumption": "Authenticated owner follows an uninitialized room URL",
+      "status": "ok",
+      "trace": []
+    },
+    {
+      "model": "HistoryAlarm",
+      "assumption": "Fair scheduler; provider succeeds on this run",
+      "status": "ok",
+      "trace": []
+    }
+  ]
+}

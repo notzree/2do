@@ -1,0 +1,44 @@
+[
+  {
+    "model": "SharedTaskComposer",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "conforms",
+    "observations": 4
+  },
+  {
+    "model": "SharedTaskComposer",
+    "check": "KeepNewerDraft",
+    "exit": 0,
+    "status": "conforms",
+    "observations": 4
+  },
+  {
+    "model": "CursorPresence",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "conforms",
+    "observations": 3
+  },
+  {
+    "model": "CursorPresence",
+    "check": "ConnectedCursorRemains",
+    "exit": 0,
+    "status": "conforms",
+    "observations": 3
+  },
+  {
+    "model": "RefLabels",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "conforms",
+    "observations": 5
+  },
+  {
+    "model": "RefLabels",
+    "check": "VisibleLabelCurrent",
+    "exit": 0,
+    "status": "conforms",
+    "observations": 5
+  }
+]

@@ -1,3 +1,4 @@
+import { exercises, googleExercise, namedExercise } from "./exercise-catalog.ts";
 import { z } from "zod";
 import type { TaskPlugin } from "../interfaces/task-plugins.ts";
 import { choiceField, numberField, textField } from "../interfaces/plugin-fields.ts";
@@ -28,11 +29,18 @@ const km = numberField({
   min: 0,
   inlayLabel: "Km",
 });
-const data = z.strictObject({
-  activity: activity.schema.optional(),
-  activityKind: kind.schema.optional(),
-  distanceKm: km.schema.optional(),
-});
+const data = z
+  .strictObject({
+    exerciseId: z.enum(Object.keys(exercises)).optional(),
+    activity: activity.schema.optional(),
+    activityKind: kind.schema.optional(),
+    distanceKm: km.schema.optional(),
+  })
+  .transform(({ exerciseId: _derived, ...fields }) => {
+    if (!fields.activity) return fields;
+    const id = namedExercise(fields.activity) ?? "other";
+    return { ...fields, exerciseId: id, activityKind: fields.activityKind ?? exercises[id].kind };
+  });
 const log = z.strictObject({
   day: z.iso.date(),
   minutes: z.number().positive(),
@@ -105,19 +113,11 @@ export const fitnessPlugin: TaskPlugin = {
       version: 1,
       subtypeId: "fitness.activity",
       describe(record) {
-        const groups = [
-          ["running", "run", "jog", "jogging"],
-          ["cycling", "biking", "bicycle", "bike", "ride"],
-          ["walking", "walk"],
-          ["swimming", "swim"],
-          ["weightlifting", "weights", "strength training"],
-        ];
-        const aliases = groups.find((group) => group.includes(record.activity.toLowerCase())) ?? [
-          record.activity.toLowerCase(),
-        ];
+        const { id, label, kind, aliases } = googleExercise(record.activity);
         return {
-          title: record.activity[0].toUpperCase() + record.activity.slice(1),
-          data: { activity: record.activity },
+          classify: false,
+          title: label,
+          data: { exerciseId: id, activity: label, activityKind: kind },
           matchesPlainTask: (title) =>
             aliases.some((a) =>
               [a, "go for a " + a, "morning " + a, "evening " + a].includes(

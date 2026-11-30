@@ -239,3 +239,24 @@ it("keeps a failed pending capture and skips DELETE when its save cannot be conf
 	expect(buffer.get()).toMatchObject({ status: "Unsaved", page: { revision: 0, doc: notebook() } });
 	expect(buffer.taskTitle(task.id)).toBe(task.title);
 });
+
+it.each([false, true])("keeps a newer read across the PUT acknowledgement (additional local typing: %s)", async dirty => {
+  const date = "2027-03-01";
+  const pending = Promise.withResolvers<ReturnType<typeof receipt>>();
+  vi.spyOn(api, "PUT").mockReturnValue(pending.promise);
+  const buffer = new DayBuffer(date);
+  buffer.receive(emptyPage());
+  const first = notebook("first"), local = notebook("typed meanwhile"), remote = notebook("remote edit");
+  buffer.change(first);
+  const saving = buffer.flush();
+  if (dirty) buffer.change(local);
+  buffer.receive({ version: 1, revision: 2, doc: remote });
+  buffer.receive({ version: 1, revision: 1, doc: first });
+  pending.resolve(receipt(first, 1));
+  await saving;
+  expect(buffer.get()).toMatchObject(dirty
+    ? { status: "Conflict", page: { revision: 1, doc: local } }
+    : { status: "Saved", page: { revision: 2, doc: remote } });
+  expect(queryClient.getQueryData(pageQuery(date).queryKey)).toMatchObject({ revision: 2, doc: remote });
+  expect(api.PUT).toHaveBeenCalledTimes(1);
+});

@@ -1,3 +1,4 @@
+import { prepareAdmission } from "./chat-admission.ts";
 import {currentAgents,openAgents,chatLocation} from "./agents-navigation.ts";
 import { captureDraftSelection } from "./agent-editor.ts";
 import { setActivePanel, useWorkspacePanels } from "./workspace-panels.ts";
@@ -33,7 +34,6 @@ type Composer = {
 	busy?: boolean;
 	admitting?: boolean;
 	error?: string;
-	retry?: { body: string; key: string; message: string };
 	outgoing?: OutgoingMessage;
 	version?: number;
 };
@@ -115,31 +115,32 @@ export async function sendChat(id: string, message: string, afterMessage?: strin
   const authored = request + (scope.length ? "\n\n[Referenced conversations: "+scope.join(", ")+"]" : "") + (context.length ? "\n\n[Planner context: " + context.join(", ") + "]" : "");
 	const prefs = usePreferences.getState();
 	const originUrl = location.href;
-	const owner = getVerifiedScope();
-	const retry =
-		composer.retry?.body === authored
-			? composer.retry
-			: {
-					body: authored,
-					key: crypto.randomUUID(),
-					message: `[Planner date ${dayKey(new Date())}, ${Intl.DateTimeFormat().resolvedOptions().timeZone}]\n\n${authored}`,
-				};
-	const outgoing = afterMessage === undefined ? undefined : {
-		key: retry.key, text: request, timestamp: new Date().toISOString(), after: afterMessage, attachment: composer.attachment,
-	};
-	update(id, { draft: "", replyTarget:undefined, busy: true, admitting: true, error: undefined, retry, outgoing });
+	update(id, { draft: "", replyTarget: undefined, busy: true, admitting: true, error: undefined });
 	try {
-		const client = chatClient(id,scope,await tabIdentity());
+		if (!getVerifiedScope()) await api.GET("/api/plan/revision");
+		const owner = getVerifiedScope();
+		if (!owner) throw new Error("Sign in to the planner before sending a message.");
+		const message = `[Planner date ${dayKey(new Date())}, ${Intl.DateTimeFormat().resolvedOptions().timeZone}]\n\n${authored}`;
+		const admission = prepareAdmission(owner, id, request, authored, scope, message);
+		const { pending } = admission;
+		const outgoing = afterMessage === undefined ? undefined : {
+			key: pending.key, text: request, timestamp: new Date().toISOString(),
+			after: afterMessage, attachment: composer.attachment,
+		};
+		update(id, { outgoing });
+		const claim = await tabIdentity();
+		if (getVerifiedScope() !== owner) throw new Error("The active planner changed. Reopen the chat.");
+		const client = chatClient(id, pending.scope, claim);
 		await registerDraftChat(id,request);
 		const receipt = await client.send({
-			message: { kind: "user", body: retry.message },
-			idempotencyKey: retry.key,
+			message: { kind: "user", body: pending.message },
+			idempotencyKey: pending.key,
 		});
-		update(id, { version: (composer.version ?? 0) + 1, admitting: false, retry: undefined, attachment: undefined, scope: undefined,
+		update(id, { version: (composer.version ?? 0) + 1, admitting: false, attachment: undefined, scope: undefined,
 			outgoing: outgoing && { ...outgoing, submissionId: receipt.submissionId } });
 		// Keep following this submission even when the sidebar switches conversations.
 		if (owner && getVerifiedScope() === owner) {
-			await followDeviceSubmission(owner,id,receipt,prefs,originUrl,client,draft);
+			await followDeviceSubmission(owner,id,receipt,prefs,originUrl,client,draft,admission.acknowledged);
 		} else {
 			await client.wait({...receipt,streamUrl:new URL("/api/agents/copilot/"+id,location.origin).href});
 		}

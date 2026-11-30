@@ -249,7 +249,10 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
 						e.preventDefault();
 						if (busy) {
 							if (/^(?:stop|cancel)(?: the)?(?: response| run)?[.!]?$/i.test(composer.draft.trim()) && !composer.admitting)
-								void client.abort().then(() => setDraft(id,"")).catch((e) => setChatError(id,e));
+							{
+								setDraft(id, "");
+								void client.abort().catch((e) => setChatError(id, e));
+							}
 							return;
 						}
 						if (attach.isPending || decide.isPending || savingModel) return;

@@ -49,6 +49,8 @@ export const defaults: Preferences = {
   bindings: defaultBindings,
 };
 export const storageKey = "2do.preferences.v1";
+export const preferenceFields = Object.keys(defaults) as (keyof Preferences)[];
+export const preferenceFieldKey = (field: keyof Preferences) => storageKey + "." + field;
 
 function restoreBindings(stored: Partial<Bindings> | undefined): Bindings {
   // Before Agents had its own binding, saved defaults included copilot: "a".
@@ -79,7 +81,11 @@ function restoreBindings(stored: Partial<Bindings> | undefined): Bindings {
 export function readPreferences(): Preferences {
   try {
     const stored = localStorage.getItem(storageKey);
-    const value = stored ? JSON.parse(stored) : {};
+    const value = { ...(stored ? JSON.parse(stored) : {}) };
+    for (const field of preferenceFields) {
+      const encoded = localStorage.getItem(preferenceFieldKey(field));
+      if (encoded != null) value[field] = JSON.parse(encoded);
+    }
     const mode = value?.mode ?? localStorage.getItem("planner-theme");
     const selectedTheme = themes.find((t) => t.id === value?.theme);
     return {

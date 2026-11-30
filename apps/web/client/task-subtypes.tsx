@@ -165,8 +165,10 @@ export function SubtypeCard({
   refresh,
   layout = "inspector",
   children,
+  recorded = false,
 }: {
   definition: Subtype;
+  recorded?: boolean;
   subtype: TaskSubtype | undefined;
   write: Write;
   refresh: () => void;
@@ -180,7 +182,7 @@ export function SubtypeCard({
   const data = subtype?.data;
   const values = draft?.values ?? (data ? readFields(editor, data) : {});
   const changed = !!draft && draft.base.revision !== subtype?.revision;
-  const editable =
+  const editable = !recorded &&
     (draft?.base ?? subtype)?.schemaVersion === definition.schemaVersion && editor.length > 0;
 
   const mutation = useMutation({
@@ -280,7 +282,7 @@ export function SubtypeCard({
       )}
       {layout === "inspector" && subtype && (
         <small className="type-source">
-          {subtype.source === "automatic" ? (
+          {recorded ? "Recorded by Fitbit" : subtype.source === "automatic" ? (
             <>
               <Sparkles size={11} aria-hidden="true" /> Inferred by Clef
             </>
@@ -308,7 +310,7 @@ export function SubtypeCard({
           )}
         </dl>
       )}
-      {!editable && (layout === "inspector" || (subtype && subtype.schemaVersion !== definition.schemaVersion)) && (
+      {!recorded && !editable && (layout === "inspector" || (subtype && subtype.schemaVersion !== definition.schemaVersion)) && (
         <small>Saved with field schema version {subtype?.schemaVersion}.</small>
       )}
       {editable &&
@@ -414,6 +416,7 @@ export function TaskSubtypes({
   const card = (definition: Subtype) => (
     <SubtypeCard
       key={task.id + definition.id}
+      recorded={definition.id === "fitness.activity" && details?.wearable?.origin === "created"}
       definition={definition}
       subtype={details?.subtypes.find(({ typeId }) => typeId === definition.id)}
       refresh={refresh}
@@ -468,7 +471,7 @@ export function TaskSubtypes({
         <p className="type-note">No plugins enabled for this planner.</p>
       )}
       {details && !task.due && definitions?.some(d=>d.captureTiming==="deadline" && details.subtypes.some(s=>s.typeId===d.id && s.data)) && <p className="type-note">When is this deliverable due? Set its due date under Edit task.</p>}
-      {details?.wearable && <p className="type-note"><strong>Recorded by Fitbit</strong> · {details.wearable.activity} · {Number(details.wearable.minutes.toFixed(1))} active min
+      {details?.wearable && !details.workflows?.some(w => w.typeId === "fitness.activity" && w.status === "Recorded") && <p className="type-note"><strong>Recorded by Fitbit</strong> · {details.wearable.activity} · {Number(details.wearable.minutes.toFixed(1))} active min
         {details.wearable.km!==null && " · "+Number(details.wearable.km.toFixed(2))+" km"} · {new Date(details.wearable.start).toLocaleString()}</p>}
       {details && definitions?.map(card)}
       {receipt && (

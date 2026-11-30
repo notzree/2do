@@ -1,0 +1,23 @@
+{
+  "checked_at_utc": "2026-11-30T00:15:11+00:00",
+  "base_commit": "fccab9d490bdd7d481920112e39440c600f986c6",
+  "source": "integrated working tree; see inventory.tsv for source hashes",
+  "inventory_sha256": "8b235255eb7d0d03e1c559b64dec060985b2b051c206a5a6cec05e9ac6416148",
+  "checker": "everystate@0.4.2",
+  "model_count": 68,
+  "property_runs": 173,
+  "passing": 173,
+  "violated": 0,
+  "repaired_audit_findings": 18,
+  "source_files": 256,
+  "source_sites": 1664,
+  "react_state_bindings": 109,
+  "react_structural_states": 224,
+  "additional_fair_progress_checks": 6,
+  "comparison_verdicts": 58,
+  "browser_conformance_verdicts": 6,
+  "local_product_tests": {
+    "api": 198,
+    "web": 151
+  }
+}

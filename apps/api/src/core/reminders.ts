@@ -655,23 +655,34 @@ export class PlannerReminders {
   subscribe(id: string, subscription: ReminderSubscription) {
     if (!pushPublicKey(this.env)) throw new PlannerError(409, "Web Push is not configured.");
     const doc = JSON.stringify(subscription);
-    const old = this.sql
-      .exec<{ document: string }>("SELECT document FROM reminder_device WHERE id=?", id)
-      .toArray()[0];
-    if (old?.document === doc) return { id };
-    this.sql.exec(
-      "DELETE FROM reminder_device WHERE id=? OR endpoint=?",
-      id,
-      subscription.endpoint,
-    );
-    if (this.sql.exec<{ n: number }>("SELECT count(*) n FROM reminder_device").one().n >= 16)
-      throw new PlannerError(409, "This planner already has 16 subscribed devices.");
-    this.sql.exec(
-      "INSERT INTO reminder_device(id,endpoint,document) VALUES(?,?,?)",
-      id,
-      subscription.endpoint,
-      doc,
-    );
+    this.storage.transactionSync(() => {
+      const existing = this.sql.exec<{ id: string; document: string }>(
+        "SELECT id,document FROM reminder_device WHERE id=? OR endpoint=?", id, subscription.endpoint,
+      ).toArray();
+      if (existing.some(device => device.id === id && device.document === doc)) return;
+      if (!existing.length && this.sql.exec<{ n: number }>("SELECT count(*) n FROM reminder_device").one().n >= 16)
+        throw new PlannerError(409, "This planner already has 16 subscribed devices.");
+
+      const alias = existing.find(device => device.id !== id);
+      // An endpoint can be re-registered under a new local ID. Release its unique
+      // index entry, then move outstanding deliveries before the old row cascades.
+      if (alias) this.sql.exec("UPDATE reminder_device SET endpoint='' WHERE id=?", alias.id);
+      this.sql.exec(
+        `INSERT INTO reminder_device(id,endpoint,document) VALUES(?,?,?)
+         ON CONFLICT(id) DO UPDATE SET endpoint=excluded.endpoint,document=excluded.document`,
+        id, subscription.endpoint, doc,
+      );
+      if (alias) {
+        for (const table of ["reminder_push", "workspace_push"]) {
+          this.sql.exec(
+            `INSERT OR IGNORE INTO ${table}(noticeId,deviceId,due,attempt)
+             SELECT noticeId,?,due,attempt FROM ${table} WHERE deviceId=?`,
+            id, alias.id,
+          );
+        }
+        this.sql.exec("DELETE FROM reminder_device WHERE id=?", alias.id);
+      }
+    });
     return { id };
   }
   unsubscribe(id: string) {
@@ -844,6 +855,13 @@ export class PlannerReminders {
       }
       await commit(() => {
         const keys = [job.noticeId, job.deviceId, job.attempt + 1];
+        if (status >= 400 && this.sql.exec(
+          "SELECT 1 FROM reminder_device WHERE id=? AND document<>?", job.deviceId, job.document,
+        ).toArray().length) {
+          // The provider rejected the previous subscription while keys were rotating.
+          this.sql.exec(`UPDATE ${table} SET due=?,attempt=0 WHERE noticeId=? AND deviceId=? AND attempt=?`, Date.now(), ...keys);
+          return;
+        }
         if (status === 404 || status === 410)
           this.sql.exec(
             "DELETE FROM reminder_device WHERE id=? AND document=?",

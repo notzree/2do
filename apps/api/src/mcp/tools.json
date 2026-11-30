@@ -93,6 +93,78 @@
     ]
   },
   {
+    "name": "readDayParagraphs",
+    "description": "Read stable paragraph anchors and current text on a collaborative notebook day.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "required": [
+        "date"
+      ]
+    },
+    "method": "get",
+    "pathTemplate": "/api/days/{date}/paragraphs"
+  },
+  {
+    "name": "editDayParagraph",
+    "description": "Edit one shared paragraph by anchor and expected text. Other paragraphs can change concurrently.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "anchor": {
+              "type": "string",
+              "pattern": "^\\d+:\\d+$"
+            },
+            "expectedText": {
+              "type": "string",
+              "maxLength": 64000
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 64000
+            }
+          },
+          "required": [
+            "anchor",
+            "expectedText",
+            "text"
+          ],
+          "additionalProperties": false,
+          "description": "The JSON request body."
+        }
+      },
+      "required": [
+        "date",
+        "requestBody"
+      ]
+    },
+    "method": "patch",
+    "pathTemplate": "/api/days/{date}/paragraphs",
+    "requestBodyContentType": "application/json"
+  },
+  {
     "name": "proposeChanges",
     "description": "Group interdependent local planner writes in one atomic change. Use generated planner tool names and arguments in steps.",
     "annotations": {

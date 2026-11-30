@@ -1,0 +1,1559 @@
+[
+  {
+    "model": "RoomInitialization",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 5,
+    "depth": 4
+  },
+  {
+    "model": "RoomInitialization",
+    "check": "OpenWorks",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 5,
+    "depth": 4
+  },
+  {
+    "model": "RoomInitialization",
+    "check": "RoomHasSchema",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 5,
+    "depth": 4
+  },
+  {
+    "model": "HistoryAlarm",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 5,
+    "depth": 4
+  },
+  {
+    "model": "HistoryAlarm",
+    "check": "RetryHasWakeup",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 5,
+    "depth": 4
+  },
+  {
+    "model": "HistoryAlarm",
+    "check": "CompletionConsumed",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 5,
+    "depth": 4
+  },
+  {
+    "model": "DevicePush",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 9,
+    "distinct": 7,
+    "depth": 5
+  },
+  {
+    "model": "DevicePush",
+    "check": "PendingStillDeliverable",
+    "exit": 0,
+    "status": "ok",
+    "generated": 9,
+    "distinct": 7,
+    "depth": 5
+  },
+  {
+    "model": "DevicePush",
+    "check": "DeliveredHasNoJob",
+    "exit": 0,
+    "status": "ok",
+    "generated": 9,
+    "distinct": 7,
+    "depth": 5
+  },
+  {
+    "model": "SharedTaskComposer",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 7,
+    "depth": 5
+  },
+  {
+    "model": "SharedTaskComposer",
+    "check": "KeepNewerDraft",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 7,
+    "depth": 5
+  },
+  {
+    "model": "CursorPresence",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 3,
+    "depth": 3
+  },
+  {
+    "model": "CursorPresence",
+    "check": "ConnectedCursorRemains",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 3,
+    "depth": 3
+  },
+  {
+    "model": "RefLabels",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 7,
+    "distinct": 6,
+    "depth": 5
+  },
+  {
+    "model": "RefLabels",
+    "check": "VisibleLabelCurrent",
+    "exit": 0,
+    "status": "ok",
+    "generated": 7,
+    "distinct": 6,
+    "depth": 5
+  },
+  {
+    "model": "HealthTracking",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 23,
+    "distinct": 15,
+    "depth": 5
+  },
+  {
+    "model": "HealthTracking",
+    "check": "EnabledHasActivity",
+    "exit": 0,
+    "status": "ok",
+    "generated": 23,
+    "distinct": 15,
+    "depth": 5
+  },
+  {
+    "model": "HealthTracking",
+    "check": "CompletedSyncHasTrackingEpoch",
+    "exit": 0,
+    "status": "ok",
+    "generated": 23,
+    "distinct": 15,
+    "depth": 5
+  },
+  {
+    "model": "NotebookReadOrdering",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 18,
+    "distinct": 12,
+    "depth": 6
+  },
+  {
+    "model": "NotebookReadOrdering",
+    "check": "ObservedRevisionRetained",
+    "exit": 0,
+    "status": "ok",
+    "generated": 18,
+    "distinct": 12,
+    "depth": 6
+  },
+  {
+    "model": "SharedSession",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 6,
+    "depth": 4
+  },
+  {
+    "model": "SharedSession",
+    "check": "ProbeMeansRoomExists",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 6,
+    "depth": 4
+  },
+  {
+    "model": "SharedSession",
+    "check": "MissingStopsRetry",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 6,
+    "depth": 4
+  },
+  {
+    "model": "MailWithdrawal",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 6,
+    "depth": 5
+  },
+  {
+    "model": "MailWithdrawal",
+    "check": "WithdrawalNeverCreates",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 6,
+    "depth": 5
+  },
+  {
+    "model": "PersistenceBoot",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 6,
+    "depth": 3
+  },
+  {
+    "model": "PersistenceBoot",
+    "check": "BootFailureIsActionable",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 6,
+    "depth": 3
+  },
+  {
+    "model": "AdmissionJournal",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 6,
+    "depth": 5
+  },
+  {
+    "model": "AdmissionJournal",
+    "check": "RetrySameIntentOnce",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 6,
+    "depth": 5
+  },
+  {
+    "model": "AdmissionJournal",
+    "check": "ReportedHasJournal",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 6,
+    "depth": 5
+  },
+  {
+    "model": "ReferenceFetch",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 7,
+    "depth": 5
+  },
+  {
+    "model": "ReferenceFetch",
+    "check": "RecoveryScheduled",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 7,
+    "depth": 5
+  },
+  {
+    "model": "LeaseSettlement",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 104,
+    "distinct": 65,
+    "depth": 14
+  },
+  {
+    "model": "LeaseSettlement",
+    "check": "NoStaleCommit",
+    "exit": 0,
+    "status": "ok",
+    "generated": 104,
+    "distinct": 65,
+    "depth": 14
+  },
+  {
+    "model": "LeaseSettlement",
+    "check": "AppliedIsTerminal",
+    "exit": 0,
+    "status": "ok",
+    "generated": 104,
+    "distinct": 65,
+    "depth": 14
+  },
+  {
+    "model": "PageCommit",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 12,
+    "distinct": 8,
+    "depth": 5
+  },
+  {
+    "model": "PageCommit",
+    "check": "NoDanglingReference",
+    "exit": 0,
+    "status": "ok",
+    "generated": 12,
+    "distinct": 8,
+    "depth": 5
+  },
+  {
+    "model": "PageCommit",
+    "check": "ReceiptMatches",
+    "exit": 0,
+    "status": "ok",
+    "generated": 12,
+    "distinct": 8,
+    "depth": 5
+  },
+  {
+    "model": "CalendarSync",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 45,
+    "distinct": 30,
+    "depth": 6
+  },
+  {
+    "model": "CalendarSync",
+    "check": "ConflictPreservesBoth",
+    "exit": 0,
+    "status": "ok",
+    "generated": 45,
+    "distinct": 30,
+    "depth": 6
+  },
+  {
+    "model": "CalendarScan",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 29,
+    "distinct": 22,
+    "depth": 11
+  },
+  {
+    "model": "CalendarScan",
+    "check": "SweepAfterPages",
+    "exit": 0,
+    "status": "ok",
+    "generated": 29,
+    "distinct": 22,
+    "depth": 11
+  },
+  {
+    "model": "ConsentCursor",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 19,
+    "distinct": 13,
+    "depth": 9
+  },
+  {
+    "model": "ConsentCursor",
+    "check": "CleanupRecoverable",
+    "exit": 0,
+    "status": "ok",
+    "generated": 19,
+    "distinct": 13,
+    "depth": 9
+  },
+  {
+    "model": "ConsentCursor",
+    "check": "SingleUse",
+    "exit": 0,
+    "status": "ok",
+    "generated": 19,
+    "distinct": 13,
+    "depth": 9
+  },
+  {
+    "model": "ConsentCursor",
+    "check": "CleanupReleases",
+    "exit": 0,
+    "status": "ok",
+    "generated": 19,
+    "distinct": 13,
+    "depth": 9
+  },
+  {
+    "model": "MailCursor",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 64,
+    "distinct": 24,
+    "depth": 5
+  },
+  {
+    "model": "MailCursor",
+    "check": "DisabledHasNoQueuedMessage",
+    "exit": 0,
+    "status": "ok",
+    "generated": 64,
+    "distinct": 24,
+    "depth": 5
+  },
+  {
+    "model": "MailCursor",
+    "check": "CheckpointHasDelivery",
+    "exit": 0,
+    "status": "ok",
+    "generated": 64,
+    "distinct": 24,
+    "depth": 5
+  },
+  {
+    "model": "WorkoutSweep",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 16,
+    "distinct": 13,
+    "depth": 5
+  },
+  {
+    "model": "WorkoutSweep",
+    "check": "StageDoesNotWithdraw",
+    "exit": 0,
+    "status": "ok",
+    "generated": 16,
+    "distinct": 13,
+    "depth": 5
+  },
+  {
+    "model": "WorkoutSweep",
+    "check": "PublishedWithSnapshot",
+    "exit": 0,
+    "status": "ok",
+    "generated": 16,
+    "distinct": 13,
+    "depth": 5
+  },
+  {
+    "model": "InboxDecision",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 17,
+    "distinct": 12,
+    "depth": 4
+  },
+  {
+    "model": "InboxDecision",
+    "check": "OnlyApprovedApplies",
+    "exit": 0,
+    "status": "ok",
+    "generated": 17,
+    "distinct": 12,
+    "depth": 4
+  },
+  {
+    "model": "InboxDecision",
+    "check": "NoRejectedWork",
+    "exit": 0,
+    "status": "ok",
+    "generated": 17,
+    "distinct": 12,
+    "depth": 4
+  },
+  {
+    "model": "Occurrence",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 18,
+    "distinct": 9,
+    "depth": 6
+  },
+  {
+    "model": "Occurrence",
+    "check": "NoRepeatOriginal",
+    "exit": 0,
+    "status": "ok",
+    "generated": 18,
+    "distinct": 9,
+    "depth": 6
+  },
+  {
+    "model": "Occurrence",
+    "check": "NoCompletedSnooze",
+    "exit": 0,
+    "status": "ok",
+    "generated": 18,
+    "distinct": 9,
+    "depth": 6
+  },
+  {
+    "model": "RichTextRoundTrip",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 25,
+    "distinct": 16,
+    "depth": 5
+  },
+  {
+    "model": "RichTextRoundTrip",
+    "check": "SupportedMarkRoundTrips",
+    "exit": 0,
+    "status": "ok",
+    "generated": 25,
+    "distinct": 16,
+    "depth": 5
+  },
+  {
+    "model": "RichTextRoundTrip",
+    "check": "PlainAccepted",
+    "exit": 0,
+    "status": "ok",
+    "generated": 25,
+    "distinct": 16,
+    "depth": 5
+  },
+  {
+    "model": "SocketBootstrap",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 51,
+    "distinct": 22,
+    "depth": 8
+  },
+  {
+    "model": "SocketBootstrap",
+    "check": "OneSocketPerEditor",
+    "exit": 0,
+    "status": "ok",
+    "generated": 51,
+    "distinct": 22,
+    "depth": 8
+  },
+  {
+    "model": "SocketBootstrap",
+    "check": "UnmountReleasesAll",
+    "exit": 0,
+    "status": "ok",
+    "generated": 51,
+    "distinct": 22,
+    "depth": 8
+  },
+  {
+    "model": "ProposalDeadline",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 7,
+    "distinct": 7,
+    "depth": 3
+  },
+  {
+    "model": "ProposalDeadline",
+    "check": "ExpiredProposalCannotBeRevised",
+    "exit": 0,
+    "status": "ok",
+    "generated": 7,
+    "distinct": 7,
+    "depth": 3
+  },
+  {
+    "model": "DeviceAction",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 9,
+    "distinct": 7,
+    "depth": 5
+  },
+  {
+    "model": "DeviceAction",
+    "check": "ReportedIsTerminal",
+    "exit": 0,
+    "status": "ok",
+    "generated": 9,
+    "distinct": 7,
+    "depth": 5
+  },
+  {
+    "model": "DeviceAction",
+    "check": "AtMostOnce",
+    "exit": 0,
+    "status": "ok",
+    "generated": 9,
+    "distinct": 7,
+    "depth": 5
+  },
+  {
+    "model": "SharedMembership",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 49,
+    "distinct": 16,
+    "depth": 11
+  },
+  {
+    "model": "SharedMembership",
+    "check": "OpenSocketIsMember",
+    "exit": 0,
+    "status": "ok",
+    "generated": 49,
+    "distinct": 16,
+    "depth": 11
+  },
+  {
+    "model": "SharedMembership",
+    "check": "NoPostRevokeSuccess",
+    "exit": 0,
+    "status": "ok",
+    "generated": 49,
+    "distinct": 16,
+    "depth": 11
+  },
+  {
+    "model": "SharedReplay",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 52,
+    "distinct": 22,
+    "depth": 6
+  },
+  {
+    "model": "SharedReplay",
+    "check": "ConvergedAfterAck",
+    "exit": 0,
+    "status": "ok",
+    "generated": 52,
+    "distinct": 22,
+    "depth": 6
+  },
+  {
+    "model": "TaskGraph",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 469,
+    "distinct": 38,
+    "depth": 4
+  },
+  {
+    "model": "TaskGraph",
+    "check": "NoSelfEdges",
+    "exit": 0,
+    "status": "ok",
+    "generated": 469,
+    "distinct": 38,
+    "depth": 4
+  },
+  {
+    "model": "TaskGraph",
+    "check": "NoTwoCycle",
+    "exit": 0,
+    "status": "ok",
+    "generated": 469,
+    "distinct": 38,
+    "depth": 4
+  },
+  {
+    "model": "TaskGraph",
+    "check": "NoThreeCycle",
+    "exit": 0,
+    "status": "ok",
+    "generated": 469,
+    "distinct": 38,
+    "depth": 4
+  },
+  {
+    "model": "TaskGraph",
+    "check": "NoDangling",
+    "exit": 0,
+    "status": "ok",
+    "generated": 469,
+    "distinct": 38,
+    "depth": 4
+  },
+  {
+    "model": "GoalRevision",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 19,
+    "distinct": 13,
+    "depth": 5
+  },
+  {
+    "model": "GoalRevision",
+    "check": "NoStaleGoal",
+    "exit": 0,
+    "status": "ok",
+    "generated": 19,
+    "distinct": 13,
+    "depth": 5
+  },
+  {
+    "model": "CarryoverDay",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 21,
+    "distinct": 16,
+    "depth": 6
+  },
+  {
+    "model": "CarryoverDay",
+    "check": "NeverMoveTwicePerDay",
+    "exit": 0,
+    "status": "ok",
+    "generated": 21,
+    "distinct": 16,
+    "depth": 6
+  },
+  {
+    "model": "CarryoverDay",
+    "check": "UnfinishedFollows",
+    "exit": 0,
+    "status": "ok",
+    "generated": 21,
+    "distinct": 16,
+    "depth": 6
+  },
+  {
+    "model": "ReviewUndo",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 11,
+    "distinct": 9,
+    "depth": 4
+  },
+  {
+    "model": "ReviewUndo",
+    "check": "UndoPreservesOtherEdit",
+    "exit": 0,
+    "status": "ok",
+    "generated": 11,
+    "distinct": 9,
+    "depth": 4
+  },
+  {
+    "model": "WorkflowLifecycle",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 39,
+    "distinct": 22,
+    "depth": 9
+  },
+  {
+    "model": "WorkflowLifecycle",
+    "check": "NoDisabledJob",
+    "exit": 0,
+    "status": "ok",
+    "generated": 39,
+    "distinct": 22,
+    "depth": 9
+  },
+  {
+    "model": "WorkflowLifecycle",
+    "check": "OneCredit",
+    "exit": 0,
+    "status": "ok",
+    "generated": 39,
+    "distinct": 22,
+    "depth": 9
+  },
+  {
+    "model": "AgentFlight",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 9,
+    "distinct": 6,
+    "depth": 4
+  },
+  {
+    "model": "AgentFlight",
+    "check": "SettlementHasAdmission",
+    "exit": 0,
+    "status": "ok",
+    "generated": 9,
+    "distinct": 6,
+    "depth": 4
+  },
+  {
+    "model": "RecoveryFeed",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 11,
+    "distinct": 7,
+    "depth": 4
+  },
+  {
+    "model": "RecoveryFeed",
+    "check": "PartialPreservesPublished",
+    "exit": 0,
+    "status": "ok",
+    "generated": 11,
+    "distinct": 7,
+    "depth": 4
+  },
+  {
+    "model": "RecoveryFeed",
+    "check": "RevocationClears",
+    "exit": 0,
+    "status": "ok",
+    "generated": 11,
+    "distinct": 7,
+    "depth": 4
+  },
+  {
+    "model": "Migration",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 7,
+    "distinct": 5,
+    "depth": 5
+  },
+  {
+    "model": "Migration",
+    "check": "NoHalfMigratedSchema",
+    "exit": 0,
+    "status": "ok",
+    "generated": 7,
+    "distinct": 5,
+    "depth": 5
+  },
+  {
+    "model": "Migration",
+    "check": "LegacyAdopted",
+    "exit": 0,
+    "status": "ok",
+    "generated": 7,
+    "distinct": 5,
+    "depth": 5
+  },
+  {
+    "model": "VersionedForm",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 17,
+    "distinct": 12,
+    "depth": 6
+  },
+  {
+    "model": "VersionedForm",
+    "check": "ConflictKeepsLatest",
+    "exit": 0,
+    "status": "ok",
+    "generated": 17,
+    "distinct": 12,
+    "depth": 6
+  },
+  {
+    "model": "VersionedForm",
+    "check": "SavedApplied",
+    "exit": 0,
+    "status": "ok",
+    "generated": 17,
+    "distinct": 12,
+    "depth": 6
+  },
+  {
+    "model": "DraftLock",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 45,
+    "distinct": 16,
+    "depth": 8
+  },
+  {
+    "model": "DraftLock",
+    "check": "RestoredWasPersisted",
+    "exit": 0,
+    "status": "ok",
+    "generated": 45,
+    "distinct": 16,
+    "depth": 8
+  },
+  {
+    "model": "TaskTree",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 25,
+    "distinct": 7,
+    "depth": 4
+  },
+  {
+    "model": "TaskTree",
+    "check": "NoParentCycle",
+    "exit": 0,
+    "status": "ok",
+    "generated": 25,
+    "distinct": 7,
+    "depth": 4
+  },
+  {
+    "model": "TaskTree",
+    "check": "NoRemovedParent",
+    "exit": 0,
+    "status": "ok",
+    "generated": 25,
+    "distinct": 7,
+    "depth": 4
+  },
+  {
+    "model": "SubtaskOrder",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 5,
+    "depth": 3
+  },
+  {
+    "model": "SubtaskOrder",
+    "check": "NeverResurrect",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 5,
+    "depth": 3
+  },
+  {
+    "model": "CalendarDeletion",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 17,
+    "distinct": 12,
+    "depth": 5
+  },
+  {
+    "model": "CalendarDeletion",
+    "check": "ReservationFreezesRev",
+    "exit": 0,
+    "status": "ok",
+    "generated": 17,
+    "distinct": 12,
+    "depth": 5
+  },
+  {
+    "model": "CalendarDeletion",
+    "check": "LocalAfterProvider",
+    "exit": 0,
+    "status": "ok",
+    "generated": 17,
+    "distinct": 12,
+    "depth": 5
+  },
+  {
+    "model": "ReceiptGroup",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 13,
+    "distinct": 7,
+    "depth": 3
+  },
+  {
+    "model": "ReceiptGroup",
+    "check": "AllConfirmed",
+    "exit": 0,
+    "status": "ok",
+    "generated": 13,
+    "distinct": 7,
+    "depth": 3
+  },
+  {
+    "model": "ReceiptGroup",
+    "check": "NoDanglingEnd",
+    "exit": 0,
+    "status": "ok",
+    "generated": 13,
+    "distinct": 7,
+    "depth": 3
+  },
+  {
+    "model": "WatchRotation",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 5,
+    "depth": 3
+  },
+  {
+    "model": "WatchRotation",
+    "check": "FailureKeepsOld",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 5,
+    "depth": 3
+  },
+  {
+    "model": "WatchRotation",
+    "check": "RemovedOnDisable",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 5,
+    "depth": 3
+  },
+  {
+    "model": "WorkoutMatch",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 13,
+    "distinct": 11,
+    "depth": 5
+  },
+  {
+    "model": "WorkoutMatch",
+    "check": "KeepUserCompletion",
+    "exit": 0,
+    "status": "ok",
+    "generated": 13,
+    "distinct": 11,
+    "depth": 5
+  },
+  {
+    "model": "Elicitation",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 6,
+    "depth": 3
+  },
+  {
+    "model": "Elicitation",
+    "check": "AnsweredForResume",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 6,
+    "depth": 3
+  },
+  {
+    "model": "Elicitation",
+    "check": "NoStaleDelivery",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 6,
+    "depth": 3
+  },
+  {
+    "model": "ChatDirectory",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 18,
+    "distinct": 5,
+    "depth": 4
+  },
+  {
+    "model": "ChatDirectory",
+    "check": "ArchivedKeepsChat",
+    "exit": 0,
+    "status": "ok",
+    "generated": 18,
+    "distinct": 5,
+    "depth": 4
+  },
+  {
+    "model": "ChatDirectory",
+    "check": "HistoryHasOwner",
+    "exit": 0,
+    "status": "ok",
+    "generated": 18,
+    "distinct": 5,
+    "depth": 4
+  },
+  {
+    "model": "TurnScope",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 18,
+    "distinct": 8,
+    "depth": 4
+  },
+  {
+    "model": "TurnScope",
+    "check": "FrozenModel",
+    "exit": 0,
+    "status": "ok",
+    "generated": 18,
+    "distinct": 8,
+    "depth": 4
+  },
+  {
+    "model": "QueryPolling",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 17,
+    "distinct": 9,
+    "depth": 5
+  },
+  {
+    "model": "QueryPolling",
+    "check": "NoIdleTimerForSettledResponse",
+    "exit": 0,
+    "status": "ok",
+    "generated": 17,
+    "distinct": 9,
+    "depth": 5
+  },
+  {
+    "model": "PushScope",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 69,
+    "distinct": 17,
+    "depth": 4
+  },
+  {
+    "model": "PushScope",
+    "check": "DisplayMatchesReadMarker",
+    "exit": 0,
+    "status": "ok",
+    "generated": 69,
+    "distinct": 17,
+    "depth": 4
+  },
+  {
+    "model": "AssetUpload",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 10,
+    "distinct": 4,
+    "depth": 4
+  },
+  {
+    "model": "AssetUpload",
+    "check": "NoUnregisteredAttachment",
+    "exit": 0,
+    "status": "ok",
+    "generated": 10,
+    "distinct": 4,
+    "depth": 4
+  },
+  {
+    "model": "RoutineAdmission",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 39,
+    "distinct": 20,
+    "depth": 6
+  },
+  {
+    "model": "RoutineAdmission",
+    "check": "AdmissionWasAuthorized",
+    "exit": 0,
+    "status": "ok",
+    "generated": 39,
+    "distinct": 20,
+    "depth": 6
+  },
+  {
+    "model": "DraftApproval",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 7,
+    "distinct": 7,
+    "depth": 4
+  },
+  {
+    "model": "DraftApproval",
+    "check": "AppliedCurrentPreview",
+    "exit": 0,
+    "status": "ok",
+    "generated": 7,
+    "distinct": 7,
+    "depth": 4
+  },
+  {
+    "model": "Navigation",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 103,
+    "distinct": 24,
+    "depth": 6
+  },
+  {
+    "model": "Navigation",
+    "check": "AgentReturnIsPlanner",
+    "exit": 0,
+    "status": "ok",
+    "generated": 103,
+    "distinct": 24,
+    "depth": 6
+  },
+  {
+    "model": "EditorMode",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 23,
+    "distinct": 5,
+    "depth": 3
+  },
+  {
+    "model": "EditorMode",
+    "check": "SuggestionNeedsText",
+    "exit": 0,
+    "status": "ok",
+    "generated": 23,
+    "distinct": 5,
+    "depth": 3
+  },
+  {
+    "model": "PreferenceMerge",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 16,
+    "distinct": 7,
+    "depth": 4
+  },
+  {
+    "model": "PreferenceMerge",
+    "check": "IndependentEditsSurvive",
+    "exit": 0,
+    "status": "ok",
+    "generated": 16,
+    "distinct": 7,
+    "depth": 4
+  },
+  {
+    "model": "SideEffectPreview",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 5,
+    "depth": 3
+  },
+  {
+    "model": "SideEffectPreview",
+    "check": "PreviewIsNotCommit",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 5,
+    "depth": 3
+  },
+  {
+    "model": "PluginMetrics",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 19,
+    "distinct": 8,
+    "depth": 5
+  },
+  {
+    "model": "PluginMetrics",
+    "check": "HasFallback",
+    "exit": 0,
+    "status": "ok",
+    "generated": 19,
+    "distinct": 8,
+    "depth": 5
+  },
+  {
+    "model": "PluginMetrics",
+    "check": "OneLinkedSource",
+    "exit": 0,
+    "status": "ok",
+    "generated": 19,
+    "distinct": 8,
+    "depth": 5
+  },
+  {
+    "model": "UIFilter",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 4,
+    "depth": 3
+  },
+  {
+    "model": "UIFilter",
+    "check": "ClearRestoresAll",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 4,
+    "depth": 3
+  },
+  {
+    "model": "ClassifierAdapters",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 5,
+    "distinct": 5,
+    "depth": 3
+  },
+  {
+    "model": "ClassifierAdapters",
+    "check": "DecisionsRequireBatch",
+    "exit": 0,
+    "status": "ok",
+    "generated": 5,
+    "distinct": 5,
+    "depth": 3
+  },
+  {
+    "model": "TimeQuiet",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 32,
+    "distinct": 16,
+    "depth": 5
+  },
+  {
+    "model": "TimeQuiet",
+    "check": "DeferredOnlyFromQuiet",
+    "exit": 0,
+    "status": "ok",
+    "generated": 32,
+    "distinct": 16,
+    "depth": 5
+  },
+  {
+    "model": "TimeQuiet",
+    "check": "SentWhenEnabled",
+    "exit": 0,
+    "status": "ok",
+    "generated": 32,
+    "distinct": 16,
+    "depth": 5
+  },
+  {
+    "model": "CommandBuffer",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 30,
+    "distinct": 15,
+    "depth": 6
+  },
+  {
+    "model": "CommandBuffer",
+    "check": "SameKeySameMeaning",
+    "exit": 0,
+    "status": "ok",
+    "generated": 30,
+    "distinct": 15,
+    "depth": 6
+  },
+  {
+    "model": "SearchDebounce",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 12,
+    "distinct": 6,
+    "depth": 4
+  },
+  {
+    "model": "SearchDebounce",
+    "check": "SettledWhenQuiet",
+    "exit": 0,
+    "status": "ok",
+    "generated": 12,
+    "distinct": 6,
+    "depth": 4
+  },
+  {
+    "model": "LeaseProgress",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 10,
+    "distinct": 10,
+    "depth": 7
+  },
+  {
+    "model": "LeaseProgress",
+    "check": "BoundedAttempts",
+    "exit": 0,
+    "status": "ok",
+    "generated": 10,
+    "distinct": 10,
+    "depth": 7
+  },
+  {
+    "model": "LeaseProgress",
+    "check": "EventuallyTerminal",
+    "exit": 0,
+    "status": "ok",
+    "generated": 10,
+    "distinct": 10,
+    "depth": 7
+  },
+  {
+    "model": "ChatAbortDraft",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 5,
+    "depth": 4
+  },
+  {
+    "model": "ChatAbortDraft",
+    "check": "NextMessageSurvives",
+    "exit": 0,
+    "status": "ok",
+    "generated": 6,
+    "distinct": 5,
+    "depth": 4
+  },
+  {
+    "model": "WakeEligibility",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 7,
+    "distinct": 7,
+    "depth": 3
+  },
+  {
+    "model": "WakeEligibility",
+    "check": "WorkoutRearms",
+    "exit": 0,
+    "status": "ok",
+    "generated": 7,
+    "distinct": 7,
+    "depth": 3
+  },
+  {
+    "model": "WakeEligibility",
+    "check": "OwnerRearms",
+    "exit": 0,
+    "status": "ok",
+    "generated": 7,
+    "distinct": 7,
+    "depth": 3
+  },
+  {
+    "model": "WakeEligibility",
+    "check": "EarlyWakeRearms",
+    "exit": 0,
+    "status": "ok",
+    "generated": 7,
+    "distinct": 7,
+    "depth": 3
+  },
+  {
+    "model": "WorkspaceRetry",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 5,
+    "distinct": 4,
+    "depth": 4
+  },
+  {
+    "model": "WorkspaceRetry",
+    "check": "RetryDeadlineHonored",
+    "exit": 0,
+    "status": "ok",
+    "generated": 5,
+    "distinct": 4,
+    "depth": 4
+  },
+  {
+    "model": "ReviewedCalendarWake",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 5,
+    "distinct": 4,
+    "depth": 3
+  },
+  {
+    "model": "ReviewedCalendarWake",
+    "check": "AcceptedWakeIsPrompt",
+    "exit": 0,
+    "status": "ok",
+    "generated": 5,
+    "distinct": 4,
+    "depth": 3
+  },
+  {
+    "model": "DisconnectRecovery",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 29,
+    "distinct": 17,
+    "depth": 10
+  },
+  {
+    "model": "DisconnectRecovery",
+    "check": "ClosingCanRetry",
+    "exit": 0,
+    "status": "ok",
+    "generated": 29,
+    "distinct": 17,
+    "depth": 10
+  }
+]

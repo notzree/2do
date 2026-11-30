@@ -6,7 +6,12 @@ export default defineConfig(({ mode }) => ({
 	worker: {
 		name: "2do-web",
 		compatibilityDate: "2026-11-17",
-		observability: { enabled: true, traces: { enabled: true } },
+		observability: {
+			enabled: true,
+			// The API Worker records the requests forwarded by this proxy.
+			logs: { enabled: true, invocationLogs: false },
+			traces: { enabled: true, headSamplingRate: 0.1 },
+		},
 		entrypoint,
 		workersDev: false,
 		previewUrls: false,

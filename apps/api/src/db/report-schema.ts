@@ -96,3 +96,12 @@ export const connectedWorkoutMetrics = sqliteTable(
     index("workout_metric_period").on(t.metricId, t.metricVersion, t.day),
   ],
 );
+
+// Only incomplete provider scans are buffered. A failed page never publishes a
+// second copy of a session while its replacement ID is being reconciled.
+export const pendingWorkouts = sqliteTable("pending_workout", {
+  account: text().notNull(),
+  scan: text().notNull(),
+  id: text().notNull(),
+  record: text({ mode: "json" }).$type<import("../interfaces/connectors.ts").RecordedWorkout>().notNull(),
+}, (t) => [primaryKey({ columns: [t.account, t.scan, t.id] })]);

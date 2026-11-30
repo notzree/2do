@@ -1,3 +1,5 @@
+import { serveSharedPage } from "./routes/shared-session.ts";
+import { paragraphEdit } from "./interfaces/shared-day.ts";
 import { connectorOrigin } from "./connectors/auth.ts";
 import { MailAttention, type MailArrival } from "./core/mail-attention.ts";
 import { WorkoutTracking } from "./core/workout-tracking.ts";
@@ -46,6 +48,8 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/durable-sqlite";
 import { migratePlanner } from "./db/migrate.ts";
 import { ClefTaskClassifier } from "./classifiers/clef.ts";
+import { SharedDays } from "./core/shared-days.ts";
+import { sharedDayRoutes } from "./routes/shared-days.ts";
 import { Notebook } from "./core/notebook.ts";
 import { AgentCalendarReceipts, type CalendarExpectation } from "./core/agent-calendar-receipts.ts";
 import { fieldsFor, PlannerCalendars, type ExportResult } from "./core/calendar-sync.ts";
@@ -89,14 +93,10 @@ export class UserPlanner extends DurableObject<Env> {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       await migratePlanner(this.store);
+      this.sharedDays.migrate();
       this.reminders.migrate();
       installChangeCapture(this.ctx.storage);
-      this.plugins.workflows.migrate();
-      // A cold start may precede delivery of an existing alarm or its platform retry.
-      if ((await this.ctx.storage.getAlarm()) === null) {
-        const due = this.nextDue();
-        if (due !== null) await this.ctx.storage.setAlarm(due);
-      }
+      await this.commitTaskWrite(() => this.plugins.workflows.migrate());
     });
   }
   private readonly workspace = new AgentsWorkspace(this.ctx.storage.sql);
@@ -125,7 +125,7 @@ export class UserPlanner extends DurableObject<Env> {
     new TaskClassification(this.db, this.plugins, this.classifier, this.classificationBatchSize());
   private readonly planner = new Planner(
     this.db,
-    (task, previous, rawInput) => {
+    (task, previous, rawInput, classify) => {
       if (previous) this.guardCalendarDeletion(task.id);
       if(previous && previous.completed!==task.completed) this.ctx.storage.sql.exec("UPDATE workout_task_link SET completedHere=0 WHERE taskId=? AND completedHere=1",task.id);
       this.reminders.taskChanged(task);
@@ -140,6 +140,10 @@ export class UserPlanner extends DurableObject<Env> {
           .set({ currentInput: false })
           .where(eq(taskCaptures.taskId, task.id))
           .run();
+      if (classify === false) {
+        if (previous) this.pluginDb.cancelClassification(task.id);
+        return;
+      }
       if (this.classification) this.classification.enqueue(task, Date.now(), rawInput);
       else if (previous) this.pluginDb.supersedeCaptureInput(task.id);
     },
@@ -187,8 +191,13 @@ export class UserPlanner extends DurableObject<Env> {
     window?: WorkoutSweepWindow,
     trackSince?: number,
   ) {
-    return this.db.transaction(() => {
+    return this.commitTaskWrite(() => {
       if (this.fitnessImportEpoch() !== epoch) return false;
+      const completedScan = this.ctx.storage.kv.get<{ account: string; scan: string; epoch: string }>(
+        "workout-completed-scan",
+      );
+      if (completedScan?.account === account && completedScan.epoch === epoch && completedScan.scan === scan)
+        return true;
       const grant = this.ctx.storage.kv.get<{ account: string; since: number | null }>(
         "workout-tracking",
       );
@@ -211,12 +220,14 @@ export class UserPlanner extends DurableObject<Env> {
           this.pluginDb.reports.timeZone(),
           window,
           (row, day) => {
-            if (since !== undefined && Date.parse(row.start) >= since)
+            if (since !== undefined && (Date.parse(row.start) >= since || this.tracking.hasLink(row.id)))
               for (const sub of subs) this.tracking.project(row, day, sub, epoch);
           },
         )
       )
         this.db.advanceRevision();
+      if (fullSweepComplete || window?.complete)
+        this.ctx.storage.kv.put("workout-completed-scan", { account, epoch, scan });
       return true;
     });
   }
@@ -246,8 +257,9 @@ export class UserPlanner extends DurableObject<Env> {
     return this.fitnessImportEpoch() ? this.fitnessImports.recent() : [];
   }
   clearWearableWorkouts(account: string) {
-    this.db.transaction(() => {
+    return this.commitTaskWrite(() => {
       this.ctx.storage.kv.delete("workout-tracking");
+      this.ctx.storage.kv.delete("workout-completed-scan");
       if (this.fitnessImports.clear(account)) this.db.advanceRevision();
     });
   }
@@ -411,20 +423,25 @@ export class UserPlanner extends DurableObject<Env> {
       this.ctx.storage.kv.delete(calendarDeleteRequest + remoteId);
     });
   }
+  private readonly sharedDays = new SharedDays(this.ctx);
   private readonly commitTaskWrite: CommitTaskWrite = (write) => this.transaction(write);
+  private async scheduleNextAlarm(txn: DurableObjectTransaction, armed: number | null, previousDue?: number | null) {
+    const due = this.nextDue();
+    // Preserve a platform retry across unrelated edits. A successful alarm owns the next wake.
+    if (due === armed || (due !== null && due === previousDue)) return;
+    if (due === null) await txn.deleteAlarm();
+    else await txn.setAlarm(due);
+  }
   private async transaction<T>(write: () => T | Promise<T>): Promise<T> {
-    return this.ctx.storage.transaction(async (txn) => {
+    const result = await this.ctx.storage.transaction(async (txn) => {
       const armed = await txn.getAlarm();
-      const previousDue = armed === null ? null : this.nextDue();
+      const previousDue = armed === null ? undefined : this.nextDue();
       const result = await write();
-      const due = this.nextDue();
-      // An unrelated task edit must not pull forward a platform retry already in flight.
-      if (due !== armed && (armed === null || due === null || due !== previousDue)) {
-        if (due === null) await txn.deleteAlarm();
-        else await txn.setAlarm(due);
-      }
+      await this.scheduleNextAlarm(txn, armed, previousDue);
       return result;
     });
+    this.sharedDays.flush();
+    return result;
   }
   private readonly workspaceDelivery = new WorkspaceDelivery(this.workspace,this.ctx.storage,this.commitTaskWrite,this.env);
   private readonly carryover = new Carryover(this.store, this.planner, this.ctx.storage.kv, () =>
@@ -538,7 +555,7 @@ export class UserPlanner extends DurableObject<Env> {
       .route("/", agentsWorkspaceRoutes(this.workspace,this.store,this.inbox,commit,(id,owner)=>this.workspaceDelivery.requireMainMessage(id,owner)))
       .route("/", reminderRoutes(this.reminders, commit))
       .route("/", carryoverRoutes(this.carryover, commit))
-      .route("/", goalRoutes(this.goals))
+      .route("/", goalRoutes(this.goals, commit))
       .route(
         "/",
         reviewRoutes(
@@ -574,6 +591,7 @@ export class UserPlanner extends DurableObject<Env> {
           new Notebook(this.store, this.planner, commit, this.plugins, this.goals, extractor),
         ),
       )
+      .route("/", sharedDayRoutes(this.sharedDays, commit))
       .route("/", imageRoutes(this.images));
   }
   private readonly routes = this.buildRoutes(this.commitTaskWrite, this.extractor);
@@ -661,6 +679,18 @@ export class UserPlanner extends DurableObject<Env> {
       });
     }
     const { changes, taskTitles } = endChangeCapture(this.ctx.storage);
+    // The anchored command verifies the old text and writes exactly one paragraph.
+    // Compare that paragraph on approval even if a collaborator edited a different one.
+    if (command.operation === "editDayParagraph") {
+      const edit = paragraphEdit.parse(requestBody);
+      for (const change of changes) {
+        if (change.field === "day_page " + command.args.date + " · content") {
+          change.field = "day_page " + command.args.date + " · paragraph " + edit.anchor;
+          change.before = edit.expectedText;
+          change.after = edit.text;
+        }
+      }
+    }
     const after = settings() ?? null;
     if (JSON.stringify(before) !== JSON.stringify(after))
       changes.push({ field: command.operation, before, after });
@@ -848,7 +878,8 @@ export class UserPlanner extends DurableObject<Env> {
       const owner=plannerOwner(context.conversation);
       if (this.env.USER_PLANNER.idFromName(owner).toString() !== this.ctx.id.toString())
         return Response.json({error:"Conversation belongs to another planner."},{status:403});
-      if (this.ctx.storage.kv.get("agent:routing-owner") !== owner) this.ctx.storage.kv.put("agent:routing-owner",owner);
+      if (this.workspaceDelivery.owner() !== owner || !this.ctx.storage.kv.get("workspace:seeded"))
+        await this.commitTaskWrite(() => this.workspaceDelivery.remember(owner));
     }
     const mcp = plannerMcpHandler(
       async (req, operation, args) => {
@@ -969,21 +1000,26 @@ export class UserPlanner extends DurableObject<Env> {
   }
 
   async alarm() {
+    const now = Date.now();
+    const ready = (at: number | null | undefined) => at != null && at <= now;
     const work: Promise<void>[] = [];
-    if(this.mailAttention.nextDue()!==null) work.push(this.commitTaskWrite(()=>this.mailAttention.deliver()));
-    if(this.workspaceDelivery.nextDue()!==null) work.push(this.workspaceDelivery.process());
-    if (this.reminders.nextDue() !== null)
+    if (ready(this.mailAttention.nextDue()))
+      work.push(this.commitTaskWrite(() => this.mailAttention.deliver()));
+    if (ready(this.workspaceDelivery.nextDue())) work.push(this.workspaceDelivery.process());
+    if (ready(this.reminders.nextDue()))
       work.push(this.reminders.processDue(this.commitTaskWrite));
-    if (this.inbox.nextDue() !== null) work.push(this.inbox.processDue(this.commitTaskWrite));
-    if (this.carryover.nextDue() !== null)
+    if (ready(this.inbox.nextDue())) work.push(this.inbox.processDue(this.commitTaskWrite));
+    if (ready(this.carryover.nextDue()))
       work.push(this.commitTaskWrite(() => this.carryover.processDue()));
-    if (this.classification && this.pluginDb.nextDue() !== null)
+    if (this.classification && ready(this.pluginDb.nextDue()))
       work.push(this.classification.processDue(this.commitTaskWrite));
-    if (this.plugins.workflows.db.nextDue() !== null)
+    if (ready(this.plugins.workflows.db.nextDue()))
       work.push(this.plugins.workflows.processDue(this.commitTaskWrite));
-    if (this.extraction && this.extraction.queue.nextDue() !== null)
+    if (this.extraction && ready(this.extraction.queue.nextDue()))
       work.push(this.extraction.processDue(this.commitTaskWrite));
-    await Promise.all(work);
+    const failed = (await Promise.allSettled(work)).find((result) => result.status === "rejected");
+    if (failed) throw failed.reason;
+    await this.ctx.storage.transaction(async (txn) => this.scheduleNextAlarm(txn, await txn.getAlarm()));
   }
 
   async admitWorkspaceTurn(owner:string,chat:string,input:WorkspaceInput,scope:string[]=[],claim?:string) {
@@ -1050,8 +1086,30 @@ export class UserPlanner extends DurableObject<Env> {
       .get();
   }
 
+  webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+    this.sharedDays.message(ws, message);
+  }
+  webSocketClose(ws: WebSocket, code: number, reason: string) {
+    this.sharedDays.disconnect(ws);
+    ws.close(code === 1005 || code === 1006 ? 1000 : code, reason);
+  }
+  webSocketError(ws: WebSocket) {
+    ws.close(1011, "Connection lost");
+  }
+
   async fetch(request: Request) {
-    if (new URL(request.url).pathname === "/mcp") return this.agentFetch(request);
+    const path = new URL(request.url).pathname;
+    const shared = /^\/api\/shared-days\/(?:me|[a-f0-9]{64})\/(\d{4}-\d{2}-\d{2})\/([a-z]+)$/.exec(path);
+    if (shared) {
+      const viewer = request.headers.get("X-2do-Room-Viewer");
+      if (!viewer || !/^[a-f0-9]{64}$/.test(viewer)) return new Response(null, { status: 403 });
+      return serveSharedPage(
+        request, viewer, this.ctx.id.toString(), shared[1], shared[2], this.sharedDays,
+        () => new Notebook(this.store, this.planner, this.commitTaskWrite, this.plugins, this.goals, this.extractor),
+        id => this.routes.fetch(new Request(new URL("/api/images/" + encodeURIComponent(id), request.url))),
+      );
+    }
+    if (path === "/mcp") return this.agentFetch(request);
     const scope = this.ctx.id.toString();
     const expected = request.headers.get(plannerScopeHeader);
     if (expected !== null && expected !== scope) {

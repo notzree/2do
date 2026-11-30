@@ -152,6 +152,33 @@ Run `npm run eval:copilot -w @2do/api` with Wrangler authenticated to a Workers 
 - `routes/` owns HTTP parsing, response mapping and the OpenAPI contract. `core/` owns graph operations and transaction boundaries. `agents/` holds the Flue agent, mounted from `src/app.ts` behind the Access check.
 - `db/` contains the SQLite schema and task repositories. `user-planner.ts` connects the repository, planner and routes inside each object. `plugins/` contains plugin definitions, including Nutrition.
 
+## Auditing state machines with EveryState
+
+Use this workflow when a feature changes who owns state or when a write can race with a retry, acknowledgement, reconnect, alarm, or another editor. Start from the repository root with Node 24, `npm ci`, and Python 3. The [machine map](formal/everystate/MACHINES.md) links each protocol to its TLA+ model. The [audit report](formal/everystate/README.md) has the runtime witnesses and Chrome fixture instructions.
+
+### Rerun the existing checks
+
+```sh
+npm exec --yes --package=everystate@0.4.2 -c '
+  set -e
+  python3 formal/everystate/check.py
+  python3 formal/everystate/controls.py
+  python3 formal/everystate/progress.py
+  python3 formal/everystate/conformance.py
+  everystate -json formal/everystate/ui/Bindings.tla
+'
+```
+
+`check.py` checks each guarantee independently. The controls replay historical bugs to confirm the checks still catch them. The progress probes check whether work eventually finishes under their stated assumptions. Conformance replays recorded browser events. After changing the browser protocol, capture fresh events with the [Chrome fixture](formal/everystate/README.md#rerun) before running conformance.
+
+### Extend the audit for a new feature
+
+1. **Find the state and its writers.** Run `node formal/everystate/inventory.mjs` followed by `node formal/everystate/ui/map.mjs`. Review the changed rows in `inventory.tsv` and `state-sites.tsv` under `formal/everystate/`. Trace a user action across the browser, Worker, durable storage, and any provider it calls. If a new source directory falls outside the inventory script’s filters, extend them.
+2. **Model a promise that matters to a user.** For example, if a tab receives notebook revision 2 while its save is pending, the later acknowledgement of revision 1 must preserve revision 2. Write an action for each step that can interleave, including interrupts and retries. Record which writes commit together, the bounds on actors or retries, and any fairness assumption. The [notebook model](formal/everystate/models/NotebookReadOrdering.tla) shows this pattern.
+3. **Register and run the model.** Add or update the paired `.tla` and `.cfg` files in `formal/everystate/models/` and the source paths, invariants, and temporal properties in [catalog.json](formal/everystate/catalog.json). Run a single case with `npm exec --yes --package=everystate@0.4.2 -- everystate -json formal/everystate/models/NotebookReadOrdering.tla`, substituting your model name.
+4. **Replay a counterexample in the implementation.** Turn the shortest failing trace into a regression test using synthetic data. For the notebook example, delay the PUT response, deliver the newer GET, release the PUT, and assert the final revision in both the editor and its cache. If the runtime prevents a modeled interleaving, correct the model. For a confirmed bug, preserve the failing model and add a before/after case to the controls.
+5. **Verify the integrated tree.** When work is split among agents, assign each source file one owner. After all changes land locally, rerun the model checks, affected witnesses, `npm test`, `npm run typecheck`, `npm run openapi:check`, and `npm run build`. For an intentional catalog change, use `check.py --record` to write the new passing baseline, then rerun without the flag. Commit the source fix, regression test, models, and refreshed evidence together. Record the audited source hashes and bounds in the snapshot and update the machine map.
+
 ## Access and deployment
 
 Use a hostname in a Cloudflare-managed zone and enable [One-time PIN](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/) in the Zero Trust team. Anyone who verifies their email can open their own planner on first sign-in. Apply [the Access configuration](./infra/access/main.tf) first. It protects `/app`, `/api` and their children with a reusable Allow policy for the selected login methods. The landing page at `/` stays public. Both Workers disable workers.dev and preview URLs.

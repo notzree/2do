@@ -10,6 +10,7 @@ export const connectorLabels: Record<ConnectorKind, string> = {
 };
 
 export interface RecordedWorkout {
+  updatedAt?: string;
   id: string;
   activity: string;
   start: string;

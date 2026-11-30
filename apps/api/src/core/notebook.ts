@@ -47,7 +47,7 @@ export class Notebook {
 			this.db.select().from(taskCaptures).where(eq(taskCaptures.taskId, id)).get()?.document ?? null
 		);
 	}
-	async saveDay(day: string, draft: WritePage): Promise<DayPage> {
+	async saveDay(day: string, draft: WritePage, onCommit?: () => void): Promise<DayPage> {
 		// Zod has already normalized object keys and defaults. Hash before opening storage transactions.
 		const digest = await crypto.subtle.digest(
 			"SHA-256",
@@ -122,6 +122,7 @@ export class Notebook {
 					if (node.type === "image" && !ownsImage(this.db, node.attrs.id))
 						throw new PlannerError(404, "Image unavailable");
 				}
+				onCommit?.();
 				const next = { revision: revision + 1, document: draft.doc, commandHash };
 				this.db
 					.insert(days)

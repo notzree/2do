@@ -1,3 +1,4 @@
+import { googleExercise } from "../plugins/exercise-catalog.ts";
 import { health, type health_v4 } from "@googleapis/health";
 import type { OAuth2Client } from "google-auth-library";
 import type { RecordedWorkout, WorkoutSource } from "../interfaces/connectors.ts";
@@ -36,7 +37,8 @@ function workout(point: health_v4.Schema$ReconciledDataPoint, now: number): Reco
     elapsedMinutes,
     minutes,
     km: distance == null ? null : distance / 1_000_000,
-    running: exercise.exerciseType === "RUNNING",
+    running: googleExercise(exercise.exerciseType).family === "run",
+    updatedAt: exercise.updateTime ?? undefined,
   };
 }
 
@@ -52,7 +54,7 @@ export function googleHealth(auth: OAuth2Client): WorkoutSource {
         pageSize: 50,
         pageToken,
         fields:
-          "nextPageToken,dataPoints(dataPointName,exercise(exerciseType,interval(startTime,endTime),activeDuration,metricsSummary(distanceMillimeters)))",
+          "nextPageToken,dataPoints(dataPointName,exercise(exerciseType,updateTime,interval(startTime,endTime),activeDuration,metricsSummary(distanceMillimeters)))",
       });
       const now = Date.now();
       return {

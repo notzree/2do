@@ -1,9 +1,16 @@
-import { and, desc, eq, gte, lt, ne, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, lt, ne, sql, type SQL } from "drizzle-orm";
 import type { RecordedWorkout, WorkoutSweepWindow } from "../interfaces/connectors.ts";
+import { reconciledSessions, replacementIds } from "../connectors/workout-reconciliation.ts";
 import { reportingDay } from "../interfaces/plugin-reports.ts";
 import { activityObservations } from "../plugins/fitness.ts";
 import type { PlannerStore } from "./planner.ts";
-import { connectedWorkouts, connectedWorkoutMetrics, metricObservations, workoutLinks } from "./report-schema.ts";
+import {
+  connectedWorkouts,
+  connectedWorkoutMetrics,
+  metricObservations,
+  pendingWorkouts,
+  workoutLinks,
+} from "./report-schema.ts";
 
 // A linked session contributes the selected measurements once, including after a manual correction.
 export function reportObservations(store: PlannerStore) {
@@ -56,11 +63,61 @@ export class FitnessImports {
     onRecord?: (row: RecordedWorkout, day: string) => void,
   ) {
     return this.store.transaction(() => {
+      const pending = pendingWorkouts;
+      const accountPending = eq(pending.account, account);
+      this.store
+        .delete(pending)
+        .where(and(accountPending, ne(pending.scan, scan)))
+        .run();
+      if (!fullSweepComplete && !window?.complete) {
+        for (const record of rows) {
+          this.store
+            .insert(pending)
+            .values({ account, scan, id: record.id, record })
+            .onConflictDoUpdate({
+              target: [pending.account, pending.scan, pending.id],
+              set: { record },
+            })
+            .run();
+        }
+        return false;
+      }
+
+      const table = connectedWorkouts;
+      const covered = this.store
+        .select()
+        .from(table)
+        .where(
+          and(
+            eq(table.account, account),
+            window && gte(table.start, window.from),
+            window && lt(table.start, window.to),
+          ),
+        )
+        .all();
+      const byId = new Map(covered.map((row) => [row.id, row]));
+      // Includes pages committed by the old importer and completed-page RPC retries.
+      const snapshot = new Map<string, RecordedWorkout>(
+        covered.filter((row) => row.scan === scan).map((row) => [row.id, row]),
+      );
+      for (const { record } of this.store.select().from(pending).where(accountPending).all())
+        snapshot.set(record.id, record);
+      for (const row of rows) snapshot.set(row.id, row);
+      const sessions = reconciledSessions(snapshot.values());
+      const live = new Set(sessions.map((row) => row.id));
+      const withdrawn = covered.filter((row) => !live.has(row.id));
+      const replacements = replacementIds(
+        withdrawn,
+        sessions.filter(
+          (row) =>
+            !byId.has(row.id) && (!window || (row.start >= window.from && row.start < window.to)),
+        ),
+      );
       let changed = false;
-      for (const row of rows) {
+      for (const row of sessions) {
         const day = reportingDay(zone, new Date(row.start));
-        const table = connectedWorkouts;
-        const previous = this.store.select().from(table).where(eq(table.id, row.id)).get();
+        const previous =
+          byId.get(row.id) ?? this.store.select().from(table).where(eq(table.id, row.id)).get();
         if (previous && previous.account !== account) throw new Error("Workout account changed");
         if (
           previous &&
@@ -74,10 +131,21 @@ export class FitnessImports {
         ) {
           if (!window?.singlePage && previous.scan !== scan)
             this.store.update(table).set({ scan }).where(eq(table.id, row.id)).run();
-          onRecord?.(row, day);
           continue;
         }
-        const values = { ...row, account, scan, day };
+        const { id, start, activity, elapsedMinutes, minutes, km, running } = row;
+        const values = {
+          id,
+          start,
+          activity,
+          elapsedMinutes,
+          minutes,
+          km,
+          running,
+          account,
+          scan,
+          day,
+        };
         this.store
           .insert(table)
           .values(values)
@@ -92,26 +160,22 @@ export class FitnessImports {
           .insert(connectedWorkoutMetrics)
           .values(observations.map(({ sourceKey, ...value }) => ({ workoutId: row.id, ...value })))
           .run();
-        onRecord?.(row, day);
+        const predecessor = replacements.get(row.id);
+        if (predecessor)
+          this.store
+            .update(workoutLinks)
+            .set({ workoutId: row.id })
+            .where(eq(workoutLinks.workoutId, predecessor))
+            .run();
         changed = true;
       }
-      // A partial or failed scan can never retract a previously imported workout.
-      if (fullSweepComplete || window?.complete) {
-        const removed = this.remove(
-          and(
-            eq(connectedWorkouts.account, account),
-            window && gte(connectedWorkouts.start, window.from),
-            window && lt(connectedWorkouts.start, window.to),
-            window?.singlePage
-              ? notInArray(
-                  connectedWorkouts.id,
-                  rows.map((row) => row.id),
-                )
-              : ne(connectedWorkouts.scan, scan),
-          )!,
-        );
-        changed ||= removed;
+      for (const { id } of withdrawn) {
+        this.onRemove?.(id);
+        this.store.delete(table).where(eq(table.id, id)).run();
+        changed = true;
       }
+      for (const row of sessions) onRecord?.(row, reportingDay(zone, new Date(row.start)));
+      this.store.delete(pending).where(accountPending).run();
       return changed;
     });
   }
@@ -129,6 +193,7 @@ export class FitnessImports {
   }
 
   clear(account: string) {
+    this.store.delete(pendingWorkouts).where(eq(pendingWorkouts.account, account)).run();
     return this.remove(eq(connectedWorkouts.account, account));
   }
 

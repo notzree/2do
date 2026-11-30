@@ -1,0 +1,58 @@
+.shared-day {
+  max-width: 48rem;
+  margin: 3rem auto;
+  padding: 0 1.25rem;
+}
+.shared-day header,
+.shared-day form,
+.shared-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.shared-day header {
+  justify-content: space-between;
+}
+.shared-day h1 {
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+  margin: 1.5rem 0;
+}
+.shared-day label {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.65rem 0;
+}
+.shared-day input,
+.shared-day button {
+  font: inherit;
+}
+.shared-day .ProseMirror {
+  min-height: 12rem;
+  padding: 1rem 0;
+  outline: none;
+}
+.shared-day .ProseMirror img {
+  max-width: 100%;
+}
+.shared-reference {
+  padding: 0.3rem 0.5rem;
+  border-inline-start: 2px solid currentColor;
+}
+.collaboration-cursor__caret {
+  border-left: 2px solid #947299;
+  position: relative;
+  pointer-events: none;
+}
+.collaboration-cursor__label {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  font-size: 0.7rem;
+  background: #65466a;
+  color: white;
+  padding: 0.1rem 0.25rem;
+}
+.shared-selection {
+  background: #94729935;
+}

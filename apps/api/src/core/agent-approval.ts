@@ -7,6 +7,7 @@ const effects: Record<string, InboxEffect> = {
   deleteTask: "local-delete",
   addDependency: "local-edit",
   removeDependency: "local-edit",
+  editDayParagraph: "local-edit",
   writePage: "local-edit",
   createPlannerGoal: "local-create",
   editPlannerGoal: "local-edit",

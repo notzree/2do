@@ -220,10 +220,12 @@ export async function followDeviceSubmission(
   originUrl: string,
   client: FlueClient,
   draft?: DraftSelection,
+  acknowledged?: () => void,
 ) {
   const j = await openJournal(scope);
   j.entries[receipt.submissionId] ??= { chat, receipt, prefs, originUrl };
   persist();
+  acknowledged?.();
   return follow(j, j.entries[receipt.submissionId], client, draft);
 }
 export async function recoverDeviceSubmissions(

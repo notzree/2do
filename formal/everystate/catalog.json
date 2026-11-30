@@ -1,0 +1,791 @@
+{
+  "RoomInitialization": {
+    "sources": [
+      "apps/api/src/core/shared-days.ts",
+      "apps/api/src/routes/shared-days.ts",
+      "apps/api/src/routes/shared-session.ts"
+    ],
+    "invariants": [
+      "OpenWorks",
+      "RoomHasSchema"
+    ],
+    "properties": []
+  },
+  "HistoryAlarm": {
+    "sources": [
+      "apps/api/src/core/workspace-delivery.ts",
+      "apps/api/src/user-planner.ts"
+    ],
+    "invariants": [
+      "RetryHasWakeup",
+      "CompletionConsumed"
+    ],
+    "properties": []
+  },
+  "DevicePush": {
+    "sources": [
+      "apps/api/src/core/reminders.ts",
+      "apps/api/src/db/reminders.ts"
+    ],
+    "invariants": [
+      "PendingStillDeliverable",
+      "DeliveredHasNoJob"
+    ],
+    "properties": []
+  },
+  "SharedTaskComposer": {
+    "sources": [
+      "apps/web/client/shared-day.tsx"
+    ],
+    "invariants": [
+      "KeepNewerDraft"
+    ],
+    "properties": []
+  },
+  "CursorPresence": {
+    "sources": [
+      "apps/web/client/shared-day-connection.ts",
+      "apps/api/src/core/shared-presence.ts"
+    ],
+    "invariants": [
+      "ConnectedCursorRemains"
+    ],
+    "properties": []
+  },
+  "RefLabels": {
+    "sources": [
+      "apps/web/client/shared-day.tsx",
+      "apps/api/src/core/shared-days.ts",
+      "apps/api/src/core/planner.ts"
+    ],
+    "invariants": [
+      "VisibleLabelCurrent"
+    ],
+    "properties": []
+  },
+  "HealthTracking": {
+    "sources": [
+      "apps/api/src/connectors/connection.ts",
+      "apps/api/src/user-planner.ts",
+      "apps/api/src/interfaces/connectors.ts"
+    ],
+    "invariants": [
+      "EnabledHasActivity",
+      "CompletedSyncHasTrackingEpoch"
+    ],
+    "properties": []
+  },
+  "NotebookReadOrdering": {
+    "sources": [
+      "apps/web/client/day-buffer.ts",
+      "apps/api/src/core/notebook.ts"
+    ],
+    "invariants": [
+      "ObservedRevisionRetained"
+    ],
+    "properties": []
+  },
+  "SharedSession": {
+    "sources": [
+      "apps/api/src/routes/shared-session.ts",
+      "apps/api/src/core/shared-days.ts",
+      "apps/web/client/shared-day-connection.ts"
+    ],
+    "invariants": [
+      "ProbeMeansRoomExists",
+      "MissingStopsRetry"
+    ],
+    "properties": []
+  },
+  "MailWithdrawal": {
+    "sources": [
+      "apps/api/src/core/mail-attention.ts",
+      "apps/api/src/core/agent-inbox.ts"
+    ],
+    "invariants": [
+      "WithdrawalNeverCreates"
+    ],
+    "properties": []
+  },
+  "PersistenceBoot": {
+    "sources": [
+      "apps/web/client/shared-day-connection.ts",
+      "apps/web/client/shared-day.tsx"
+    ],
+    "invariants": [
+      "BootFailureIsActionable"
+    ],
+    "properties": []
+  },
+  "AdmissionJournal": {
+    "sources": [
+      "apps/web/client/chats.ts",
+      "apps/web/client/device-delivery.ts",
+      "apps/api/src/core/workspace-delivery.ts"
+    ],
+    "invariants": [
+      "RetrySameIntentOnce",
+      "ReportedHasJournal"
+    ],
+    "properties": []
+  },
+  "ReferenceFetch": {
+    "sources": [
+      "apps/web/client/shared-day.tsx"
+    ],
+    "invariants": [
+      "RecoveryScheduled"
+    ],
+    "properties": []
+  },
+  "LeaseSettlement": {
+    "sources": [
+      "apps/api/src/core/task-classification.ts",
+      "apps/api/src/core/subtype-extraction.ts",
+      "apps/api/src/core/plugin-workflows.ts",
+      "apps/api/src/db/task-plugins.ts",
+      "apps/api/src/db/subtype-extraction.ts",
+      "apps/api/src/db/plugin-workflows.ts"
+    ],
+    "invariants": [
+      "NoStaleCommit",
+      "AppliedIsTerminal"
+    ],
+    "properties": []
+  },
+  "PageCommit": {
+    "sources": [
+      "apps/api/src/core/notebook.ts",
+      "apps/api/src/db/planner.ts",
+      "apps/web/client/day-buffer.ts"
+    ],
+    "invariants": [
+      "NoDanglingReference",
+      "ReceiptMatches"
+    ],
+    "properties": []
+  },
+  "CalendarSync": {
+    "sources": [
+      "apps/api/src/core/calendar-sync.ts",
+      "apps/api/src/connectors/connection.ts"
+    ],
+    "invariants": [
+      "ConflictPreservesBoth"
+    ],
+    "properties": []
+  },
+  "CalendarScan": {
+    "sources": [
+      "apps/api/src/connectors/connection.ts",
+      "apps/api/src/core/calendar-sync.ts",
+      "apps/api/src/connectors/calendar-watches.ts"
+    ],
+    "invariants": [
+      "SweepAfterPages"
+    ],
+    "properties": []
+  },
+  "ConsentCursor": {
+    "sources": [
+      "apps/api/src/connectors/connection.ts",
+      "apps/api/src/connectors/auth.ts",
+      "apps/api/src/connectors/router.ts"
+    ],
+    "invariants": [
+      "CleanupRecoverable",
+      "SingleUse",
+      "CleanupReleases"
+    ],
+    "properties": []
+  },
+  "MailCursor": {
+    "sources": [
+      "apps/api/src/connectors/mail-intake.ts",
+      "apps/api/src/connectors/mail-suggestions.ts",
+      "apps/api/src/connectors/connection.ts"
+    ],
+    "invariants": [
+      "DisabledHasNoQueuedMessage",
+      "CheckpointHasDelivery"
+    ],
+    "properties": []
+  },
+  "WorkoutSweep": {
+    "sources": [
+      "apps/api/src/connectors/workout-intake.ts",
+      "apps/api/src/db/fitness-import.ts",
+      "apps/api/src/core/workout-tracking.ts",
+      "apps/api/src/user-planner.ts"
+    ],
+    "invariants": [
+      "StageDoesNotWithdraw",
+      "PublishedWithSnapshot"
+    ],
+    "properties": []
+  },
+  "InboxDecision": {
+    "sources": [
+      "apps/api/src/core/agent-inbox.ts",
+      "apps/api/src/core/agent-approval.ts",
+      "apps/api/src/core/review.ts",
+      "apps/api/src/core/agent-calendar-receipts.ts"
+    ],
+    "invariants": [
+      "OnlyApprovedApplies",
+      "NoRejectedWork"
+    ],
+    "properties": []
+  },
+  "Occurrence": {
+    "sources": [
+      "apps/api/src/core/reminders.ts",
+      "apps/api/src/db/reminders.ts",
+      "apps/api/src/core/reminder-push.ts"
+    ],
+    "invariants": [
+      "NoRepeatOriginal",
+      "NoCompletedSnooze"
+    ],
+    "properties": []
+  },
+  "RichTextRoundTrip": {
+    "sources": [
+      "apps/api/src/core/shared-day-document.ts",
+      "apps/api/src/interfaces/notebook.ts",
+      "apps/api/src/core/shared-days.ts",
+      "apps/web/client/shared-day.tsx"
+    ],
+    "invariants": [
+      "SupportedMarkRoundTrips",
+      "PlainAccepted"
+    ],
+    "properties": []
+  },
+  "SocketBootstrap": {
+    "sources": [
+      "apps/web/client/shared-day-connection.ts"
+    ],
+    "invariants": [
+      "OneSocketPerEditor",
+      "UnmountReleasesAll"
+    ],
+    "properties": []
+  },
+  "ProposalDeadline": {
+    "sources": [
+      "apps/api/src/core/agent-inbox.ts",
+      "apps/api/src/routes/agent-inbox.ts"
+    ],
+    "invariants": [
+      "ExpiredProposalCannotBeRevised"
+    ],
+    "properties": []
+  },
+  "DeviceAction": {
+    "sources": [
+      "apps/web/client/agent-workspace.ts",
+      "apps/web/client/device-delivery.ts",
+      "apps/api/src/agents/device-receipt.ts",
+      "apps/api/src/core/agent-inbox.ts"
+    ],
+    "invariants": [
+      "ReportedIsTerminal",
+      "AtMostOnce"
+    ],
+    "properties": []
+  },
+  "SharedMembership": {
+    "sources": [
+      "apps/api/src/routes/shared-session.ts",
+      "apps/api/src/routes/shared-day-gateway.ts",
+      "apps/api/src/core/shared-days.ts",
+      "apps/api/src/access.ts"
+    ],
+    "invariants": [
+      "OpenSocketIsMember",
+      "NoPostRevokeSuccess"
+    ],
+    "properties": []
+  },
+  "SharedReplay": {
+    "sources": [
+      "apps/web/client/shared-day-connection.ts",
+      "apps/api/src/core/shared-days.ts"
+    ],
+    "invariants": [
+      "ConvergedAfterAck"
+    ],
+    "properties": []
+  },
+  "TaskGraph": {
+    "sources": [
+      "apps/api/src/core/planner.ts",
+      "apps/api/src/db/planner.ts"
+    ],
+    "invariants": [
+      "NoSelfEdges",
+      "NoTwoCycle",
+      "NoThreeCycle",
+      "NoDangling"
+    ],
+    "properties": []
+  },
+  "GoalRevision": {
+    "sources": [
+      "apps/api/src/core/goals.ts",
+      "apps/api/src/db/goals.ts",
+      "apps/web/client/planner-goals.tsx",
+      "apps/web/client/goal-settings.tsx"
+    ],
+    "invariants": [
+      "NoStaleGoal"
+    ],
+    "properties": []
+  },
+  "CarryoverDay": {
+    "sources": [
+      "apps/api/src/core/carryover.ts",
+      "apps/api/src/core/task-days.ts",
+      "apps/web/client/carryover.tsx"
+    ],
+    "invariants": [
+      "NeverMoveTwicePerDay",
+      "UnfinishedFollows"
+    ],
+    "properties": []
+  },
+  "ReviewUndo": {
+    "sources": [
+      "apps/api/src/core/review.ts",
+      "apps/api/src/routes/review.ts",
+      "apps/web/client/review-inbox.tsx"
+    ],
+    "invariants": [
+      "UndoPreservesOtherEdit"
+    ],
+    "properties": []
+  },
+  "WorkflowLifecycle": {
+    "sources": [
+      "apps/api/src/core/task-plugins.ts",
+      "apps/api/src/core/plugin-workflows.ts",
+      "apps/api/src/plugins/meal-workflow.ts",
+      "apps/api/src/plugins/session-log.ts",
+      "apps/api/src/plugins/recorded-activity.ts"
+    ],
+    "invariants": [
+      "NoDisabledJob",
+      "OneCredit"
+    ],
+    "properties": []
+  },
+  "AgentFlight": {
+    "sources": [
+      "apps/api/src/core/workspace-delivery.ts",
+      "apps/api/src/core/agents-workspace.ts",
+      "apps/api/src/agents/workspace-runtime.ts"
+    ],
+    "invariants": [
+      "SettlementHasAdmission"
+    ],
+    "properties": []
+  },
+  "RecoveryFeed": {
+    "sources": [
+      "apps/api/src/connectors/recovery.ts",
+      "apps/api/src/connectors/connection.ts",
+      "apps/web/client/recovery.tsx"
+    ],
+    "invariants": [
+      "PartialPreservesPublished",
+      "RevocationClears"
+    ],
+    "properties": []
+  },
+  "Migration": {
+    "sources": [
+      "apps/api/src/db/migrate.ts",
+      "apps/api/drizzle/migrations.js",
+      "apps/api/src/core/plugin-workflows.ts"
+    ],
+    "invariants": [
+      "NoHalfMigratedSchema",
+      "LegacyAdopted"
+    ],
+    "properties": []
+  },
+  "VersionedForm": {
+    "sources": [
+      "apps/web/client/task-edits.ts",
+      "apps/web/client/task-title.tsx",
+      "apps/web/client/task-dialog.tsx"
+    ],
+    "invariants": [
+      "ConflictKeepsLatest",
+      "SavedApplied"
+    ],
+    "properties": []
+  },
+  "DraftLock": {
+    "sources": [
+      "apps/web/client/notebook-drafts.ts",
+      "apps/web/client/day-buffer.ts",
+      "apps/web/client/device-delivery.ts"
+    ],
+    "invariants": [
+      "RestoredWasPersisted"
+    ],
+    "properties": []
+  },
+  "TaskTree": {
+    "sources": [
+      "apps/api/src/core/planner.ts",
+      "apps/api/src/db/planner.ts",
+      "apps/web/client/graph.tsx",
+      "apps/web/client/agenda.tsx"
+    ],
+    "invariants": [
+      "NoParentCycle",
+      "NoRemovedParent"
+    ],
+    "properties": []
+  },
+  "SubtaskOrder": {
+    "sources": [
+      "apps/api/src/core/planner.ts",
+      "apps/web/client/agenda.tsx"
+    ],
+    "invariants": [
+      "NeverResurrect"
+    ],
+    "properties": []
+  },
+  "CalendarDeletion": {
+    "sources": [
+      "apps/api/src/core/calendar-sync.ts",
+      "apps/api/src/user-planner.ts",
+      "apps/api/src/connectors/connection.ts"
+    ],
+    "invariants": [
+      "ReservationFreezesRev",
+      "LocalAfterProvider"
+    ],
+    "properties": []
+  },
+  "ReceiptGroup": {
+    "sources": [
+      "apps/api/src/core/agent-calendar-receipts.ts",
+      "apps/api/src/connectors/inbox-actions.ts"
+    ],
+    "invariants": [
+      "AllConfirmed",
+      "NoDanglingEnd"
+    ],
+    "properties": []
+  },
+  "WatchRotation": {
+    "sources": [
+      "apps/api/src/connectors/calendar-watches.ts",
+      "apps/api/src/connectors/router.ts"
+    ],
+    "invariants": [
+      "FailureKeepsOld",
+      "RemovedOnDisable"
+    ],
+    "properties": []
+  },
+  "WorkoutMatch": {
+    "sources": [
+      "apps/api/src/core/workout-tracking.ts",
+      "apps/api/src/db/fitness-import.ts",
+      "apps/api/src/connectors/workout-reconciliation.ts",
+      "apps/api/src/user-planner.ts"
+    ],
+    "invariants": [
+      "KeepUserCompletion"
+    ],
+    "properties": []
+  },
+  "Elicitation": {
+    "sources": [
+      "apps/api/src/mcp/elicitation-client.ts",
+      "apps/api/src/core/agent-inbox.ts",
+      "apps/web/client/provider-question.tsx"
+    ],
+    "invariants": [
+      "AnsweredForResume",
+      "NoStaleDelivery"
+    ],
+    "properties": []
+  },
+  "ChatDirectory": {
+    "sources": [
+      "apps/api/src/core/agents-workspace.ts",
+      "apps/api/src/routes/chats.ts",
+      "apps/web/client/chats.ts",
+      "apps/web/client/conversation-controls.tsx"
+    ],
+    "invariants": [
+      "ArchivedKeepsChat",
+      "HistoryHasOwner"
+    ],
+    "properties": []
+  },
+  "TurnScope": {
+    "sources": [
+      "apps/api/src/core/agents-workspace.ts",
+      "apps/api/src/agents/chat-provider.ts",
+      "apps/api/src/agents/gmail-history.ts",
+      "apps/web/client/chat-model-settings.ts"
+    ],
+    "invariants": [
+      "FrozenModel"
+    ],
+    "properties": []
+  },
+  "QueryPolling": {
+    "sources": [
+      "apps/web/client/task-summary-api.ts",
+      "apps/web/client/task-subtypes.tsx",
+      "apps/api/src/core/task-summaries.ts",
+      "apps/api/src/db/task-plugins.ts"
+    ],
+    "invariants": [
+      "NoIdleTimerForSettledResponse"
+    ],
+    "properties": []
+  },
+  "PushScope": {
+    "sources": [
+      "apps/web/public/agent-worker.js",
+      "apps/web/client/push-scope.ts",
+      "apps/web/client/agent-settings.tsx"
+    ],
+    "invariants": [
+      "DisplayMatchesReadMarker"
+    ],
+    "properties": []
+  },
+  "AssetUpload": {
+    "sources": [
+      "apps/api/src/db/planner-images.ts",
+      "apps/api/src/routes/images.ts",
+      "apps/web/client/upload-image.ts"
+    ],
+    "invariants": [
+      "NoUnregisteredAttachment"
+    ],
+    "properties": []
+  },
+  "RoutineAdmission": {
+    "sources": [
+      "apps/api/src/core/reminders.ts",
+      "apps/api/src/agents/dispatch-routine.ts",
+      "apps/api/src/agents/scheduled-routine.ts",
+      "apps/api/src/agents/dispatch-reminder-brief.ts"
+    ],
+    "invariants": [
+      "AdmissionWasAuthorized"
+    ],
+    "properties": []
+  },
+  "DraftApproval": {
+    "sources": [
+      "apps/web/client/agent-editor.ts",
+      "apps/web/client/agent-workspace.ts",
+      "apps/web/client/workspace-commands.tsx"
+    ],
+    "invariants": [
+      "AppliedCurrentPreview"
+    ],
+    "properties": []
+  },
+  "Navigation": {
+    "sources": [
+      "apps/web/client/main.tsx",
+      "apps/web/client/agents-navigation.ts",
+      "apps/web/client/workspace-panels.ts",
+      "apps/web/client/settings.tsx"
+    ],
+    "invariants": [
+      "AgentReturnIsPlanner"
+    ],
+    "properties": []
+  },
+  "EditorMode": {
+    "sources": [
+      "apps/web/client/editor-navigation.ts",
+      "apps/web/client/slash-editor.ts",
+      "apps/web/client/day-editor.tsx",
+      "apps/web/client/commands.ts"
+    ],
+    "invariants": [
+      "SuggestionNeedsText"
+    ],
+    "properties": []
+  },
+  "PreferenceMerge": {
+    "sources": [
+      "apps/web/client/preference-store.ts",
+      "apps/web/client/preferences.ts",
+      "apps/web/client/settings.tsx"
+    ],
+    "invariants": [
+      "IndependentEditsSurvive"
+    ],
+    "properties": []
+  },
+  "SideEffectPreview": {
+    "sources": [
+      "apps/api/src/db/agent-diff.ts",
+      "apps/api/src/core/agent-inbox.ts",
+      "apps/api/src/user-planner.ts",
+      "apps/web/client/proposal-changes.tsx"
+    ],
+    "invariants": [
+      "PreviewIsNotCommit"
+    ],
+    "properties": []
+  },
+  "PluginMetrics": {
+    "sources": [
+      "apps/api/src/core/plugin-reports.ts",
+      "apps/api/src/db/plugin-reports.ts",
+      "apps/api/src/db/fitness-import.ts",
+      "apps/api/src/plugins/session-log.ts",
+      "apps/api/src/plugins/fitness.ts"
+    ],
+    "invariants": [
+      "HasFallback",
+      "OneLinkedSource"
+    ],
+    "properties": []
+  },
+  "UIFilter": {
+    "sources": [
+      "apps/web/client/planner-task-filter.ts",
+      "apps/web/client/task-summary-api.ts",
+      "apps/web/client/subtype-filter-menu.tsx",
+      "apps/web/client/filtered-notebook-days.tsx"
+    ],
+    "invariants": [
+      "ClearRestoresAll"
+    ],
+    "properties": []
+  },
+  "ClassifierAdapters": {
+    "sources": [
+      "apps/api/src/classifiers/clef.ts",
+      "apps/api/src/core/task-classification.ts",
+      "apps/api/src/extractors/clairic.ts",
+      "apps/api/src/extractors/task-time.ts",
+      "apps/api/src/extractors/subtasks.ts",
+      "apps/api/src/workers-ai.ts"
+    ],
+    "invariants": [
+      "DecisionsRequireBatch"
+    ],
+    "properties": []
+  },
+  "TimeQuiet": {
+    "sources": [
+      "apps/api/src/core/reminders.ts",
+      "apps/web/client/agent-settings.tsx"
+    ],
+    "invariants": [
+      "DeferredOnlyFromQuiet",
+      "SentWhenEnabled"
+    ],
+    "properties": []
+  },
+  "CommandBuffer": {
+    "sources": [
+      "apps/web/client/workflow-actions.tsx",
+      "apps/web/client/inline-task-properties.tsx",
+      "apps/api/src/core/plugin-workflows.ts",
+      "apps/api/src/db/plugin-workflows.ts"
+    ],
+    "invariants": [
+      "SameKeySameMeaning"
+    ],
+    "properties": []
+  },
+  "SearchDebounce": {
+    "sources": [
+      "apps/web/client/use-search-term.ts",
+      "apps/web/client/conversation-controls.tsx",
+      "apps/web/client/agents-workspace.tsx"
+    ],
+    "invariants": [
+      "SettledWhenQuiet"
+    ],
+    "properties": []
+  },
+  "LeaseProgress": {
+    "sources": [
+      "apps/api/src/core/subtype-extraction.ts",
+      "apps/api/src/core/task-classification.ts",
+      "apps/api/src/core/plugin-workflows.ts"
+    ],
+    "invariants": [
+      "BoundedAttempts"
+    ],
+    "properties": [
+      "EventuallyTerminal"
+    ]
+  },
+  "ChatAbortDraft": {
+    "sources": [
+      "apps/web/client/chatbar.tsx",
+      "apps/web/client/chats.ts"
+    ],
+    "invariants": [
+      "NextMessageSurvives"
+    ],
+    "properties": []
+  },
+  "WakeEligibility": {
+    "sources": [
+      "apps/api/src/user-planner.ts",
+      "apps/api/src/core/reminders.ts",
+      "apps/api/src/core/mail-attention.ts",
+      "apps/api/src/core/workout-tracking.ts"
+    ],
+    "invariants": [
+      "WorkoutRearms",
+      "OwnerRearms",
+      "EarlyWakeRearms"
+    ],
+    "properties": []
+  },
+  "WorkspaceRetry": {
+    "sources": [
+      "apps/api/src/core/workspace-delivery.ts",
+      "apps/api/src/user-planner.ts"
+    ],
+    "invariants": [
+      "RetryDeadlineHonored"
+    ],
+    "properties": []
+  },
+  "ReviewedCalendarWake": {
+    "sources": [
+      "apps/api/src/connectors/connection.ts",
+      "apps/api/src/core/agent-calendar-receipts.ts"
+    ],
+    "invariants": [
+      "AcceptedWakeIsPrompt"
+    ],
+    "properties": []
+  },
+  "DisconnectRecovery": {
+    "sources": [
+      "apps/api/src/connectors/connection.ts"
+    ],
+    "invariants": [
+      "ClosingCanRetry"
+    ],
+    "properties": []
+  }
+}

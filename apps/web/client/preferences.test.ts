@@ -89,5 +89,5 @@ it("rehydrates flat preferences, saves compatible JSON, and restores defaults af
   values.clear();
   await usePreferences.persist.rehydrate();
   expect(usePreferences.getState()).toEqual(defaults);
-  expect(setItem).toHaveBeenCalledTimes(1);
+  expect(setItem).toHaveBeenCalledTimes(2);
 });

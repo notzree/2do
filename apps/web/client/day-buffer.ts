@@ -38,6 +38,7 @@ export class DayBuffer {
 	private revision = 0;
 	private dirty = false;
 	private running?: Promise<void>;
+	private observedWhileSaving?: DayPage;
 	private savedDoc?: NotebookDoc;
 	private deferredFlush = false;
 	private readonly deletionListeners = new Set<(id: string) => void>();
@@ -98,8 +99,13 @@ export class DayBuffer {
 		}
 		if (page.plannerScope && this.scope && this.scope !== page.plannerScope) return;
 		if (this.opening) return this.opening.then(() => this.receive(page, discard));
+		if (this.running) {
+			if (page.revision > (this.observedWhileSaving?.revision ?? this.revision))
+				this.observedWhileSaving = page;
+			return;
+		}
 		if (
-			this.running || this.heldByDeletion() ||
+			this.heldByDeletion() ||
 			(!discard && (this.dirty || page.revision < this.revision ||
 				(this.state.page && page.revision === this.revision)))
 		)
@@ -174,7 +180,11 @@ export class DayBuffer {
 		clearTimeout(this.timer);
 		if (this.running) return this.running;
 		if (!this.dirty || this.state.status === "Conflict") return;
-		this.running = this.save(captureId).finally(() => { this.running = undefined; });
+		this.running = this.save(captureId).finally(() => {
+			this.running = undefined;
+			if (!this.dirty && this.observedWhileSaving) this.receive(this.observedWhileSaving);
+			if (!this.dirty) this.observedWhileSaving = undefined;
+		});
 		return this.running;
 	}
 	private async save(captureId?: string) {
@@ -202,12 +212,29 @@ export class DayBuffer {
 				for (const t of body.newTasks) this.pending.delete(t.id);
 				for (const goal of body.newGoals ?? []) this.pendingGoals.delete(goal.id);
 				if(body.newGoals?.length) void queryClient.invalidateQueries({queryKey:["planner","reports","planner-goals"]});
+				const key = pageQuery(this.date).queryKey;
+				const cached = queryClient.getQueryData<DayPage & { plannerScope?: string }>(key);
+				let latest = saved;
+				if (this.observedWhileSaving && this.observedWhileSaving.revision > latest.revision)
+					latest = this.observedWhileSaving;
+				if (cached && cached.plannerScope === this.scope && cached.revision > latest.revision)
+					latest = cached;
+				this.observedWhileSaving = undefined;
+				queryClient.setQueryData(key, { ...latest, plannerScope: this.scope });
+				if (body.newTasks.length) void queryClient.invalidateQueries({ queryKey: planKey });
+				if (latest.revision > saved.revision) {
+					if (this.dirty) {
+						this.publish({ page: { ...this.state.page, revision: saved.revision }, status: "Conflict",
+							error: "This day changed in another editor. Your draft is still open." });
+					} else {
+						this.replacePage(latest);
+					}
+					break;
+				}
 				this.publish({
 					page: { ...this.state.page, revision: this.revision },
 					status: this.dirty ? "Saving" : "Saved",
 				});
-				queryClient.setQueryData(pageQuery(this.date).queryKey, { ...saved, plannerScope: this.scope });
-				if (body.newTasks.length) void queryClient.invalidateQueries({ queryKey: planKey });
 				if (captureId && !this.pending.has(captureId)) {
 					this.deferredFlush = this.dirty;
 					break;

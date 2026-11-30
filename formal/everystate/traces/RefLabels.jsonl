@@ -1,0 +1,5 @@
+{"action":"Attach","state":{"attached":true}}
+{"action":"Fetch","state":{"label":0,"fetched":true}}
+{"action":"RenameTask","state":{"title":1}}
+{"action":"DeliverHint","state":{"hint":false}}
+{"action":"Fetch","state":{"title":1,"label":1,"fetched":true}}

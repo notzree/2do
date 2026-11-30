@@ -56,6 +56,7 @@ export class WorkspaceDelivery {
     );
   }
   nextDue() {
+    if (!this.owner()) return null;
     return this.sql
       .exec<{
         n: number | null;
@@ -176,17 +177,14 @@ export class WorkspaceDelivery {
     const owner = this.owner();
     if (!owner) return;
     const now = Date.now();
-    const job = this.sql
-      .exec<Delivery>("SELECT * FROM agent_delivery WHERE due<=? ORDER BY due LIMIT 1", now)
-      .toArray()[0];
+    const token = crypto.randomUUID();
+    const job = await this.commit(() => this.sql.exec<Delivery>(
+      `UPDATE agent_delivery SET token=?,due=?,attempts=attempts+1
+       WHERE id=(SELECT id FROM agent_delivery WHERE due<=? ORDER BY due,id LIMIT 1)
+       RETURNING *`,
+      token, now + 60_000, now,
+    ).toArray()[0]);
     if (job) {
-      const token = crypto.randomUUID();
-      this.sql.exec(
-        "UPDATE agent_delivery SET token=?,due=?,attempts=attempts+1 WHERE id=?",
-        token,
-        now + 60_000,
-        job.id,
-      );
       try {
         const receipt = await this.admit(
           owner,
@@ -202,46 +200,45 @@ export class WorkspaceDelivery {
           },
           job.type === "side_milestone" || job.type==="gmail_attention",
         );
-        this.sql.exec(
-          "UPDATE agent_delivery SET receipt=?,due=NULL WHERE id=? AND token=?",
-          receipt.submissionId,
-          job.id,
-          token,
-        );
+        await this.commit(() => {
+          this.sql.exec(
+            "UPDATE agent_delivery SET receipt=?,due=NULL WHERE id=? AND token=?",
+            receipt.submissionId, job.id, token,
+          );
+        });
       } catch {
-        this.sql.exec(
-          "UPDATE agent_delivery SET due=? WHERE id=? AND token=?",
-          Date.now() +
-            Math.min(job.type === "side_milestone" ? 10_000 : 300_000, retryDelay(job.attempts)),
-          job.id,
-          token,
-        );
+        const delay = Math.min(job.type === "side_milestone" ? 10_000 : 300_000, retryDelay(job.attempts - 1));
+        await this.commit(() => {
+          this.sql.exec(
+            "UPDATE agent_delivery SET due=? WHERE id=? AND token=?",
+            Date.now() + delay, job.id, token,
+          );
+        });
       }
     }
-    const flight = this.sql
+    const flight = await this.commit(() => this.sql
       .exec<{ chat: string; key: string; report: number; payload: string }>(
-        "SELECT * FROM agent_flight WHERE due<=? ORDER BY due LIMIT 1",
-        now,
+        `UPDATE agent_flight SET due=? WHERE (chat,key)=(
+           SELECT chat,key FROM agent_flight WHERE due<=? ORDER BY due,chat,key LIMIT 1)
+         RETURNING chat,key,report,payload`,
+        Date.now() + 60_000, now,
       )
-      .toArray()[0];
+      .toArray()[0]);
     if (flight) {
-      this.sql.exec(
-        "UPDATE agent_flight SET due=? WHERE chat=? AND key=?",
-        now + 60_000,
-        flight.chat,
-        flight.key,
-      );
       try {
         await this.admit(owner, flight.chat, JSON.parse(flight.payload), !!flight.report);
       } catch {
         /* The original admission key is safe to replay. */
       }
     }
-    const history = this.sql
-      .exec<HistoryJob>("SELECT * FROM agent_history_job WHERE due<=? ORDER BY due LIMIT 1", now)
-      .toArray()[0];
-    if (history) await this.project(owner, history);
-    await this.commit(() => {});
+    const historyToken = crypto.randomUUID();
+    const history = await this.commit(() => this.sql.exec<HistoryJob>(
+      `UPDATE agent_history_job SET token=?,due=?,again=CASE WHEN beforeCursor IS NULL THEN 0 ELSE again END
+       WHERE chat=(SELECT chat FROM agent_history_job WHERE due<=? ORDER BY due,chat LIMIT 1)
+       RETURNING *`,
+      historyToken, Date.now() + 60_000, now,
+    ).toArray()[0]);
+    if (history) await this.project(owner, history, historyToken);
   }
   async requireMainMessage(id: string, owner?: string) {
     if (!owner) throw new PlannerError(404, "Source conversation unavailable.");
@@ -271,30 +268,22 @@ export class WorkspaceDelivery {
     } while (cursor);
     throw new PlannerError(404, "The source message is unavailable.");
   }
-  private async project(owner: string, job: HistoryJob) {
-    const token = crypto.randomUUID();
-    this.sql.exec(
-      "UPDATE agent_history_job SET token=?,due=?,again=CASE WHEN beforeCursor IS NULL THEN 0 ELSE again END WHERE chat=?",
-      token,
-      Date.now() + 60_000,
-      job.chat,
-    );
+  private async project(owner: string, job: HistoryJob, token: string) {
     try {
       const { readWorkspaceHistory } = await import("../agents/workspace-runtime.ts");
       const response = await readWorkspaceHistory(this.env, owner, job.chat, job.beforeCursor);
       if (response.status === 404 || response.status === 410) {
-        const active = this.sql
-          .exec("SELECT 1 FROM agent_flight WHERE chat=? LIMIT 1", job.chat)
-          .toArray().length;
-        if (response.status === 404)
-          this.sql.exec("DELETE FROM agent_message WHERE chat=?", job.chat);
-        this.sql.exec(
-          "UPDATE agent_history_job SET beforeCursor=NULL,due=CASE WHEN again=1 THEN ? ELSE ? END WHERE chat=? AND token=?",
-          Date.now(),
-          response.status === 410 || active ? Date.now() + 2000 : null,
-          job.chat,
-          token,
-        );
+        await this.commit(() => {
+          const active = this.sql
+            .exec("SELECT 1 FROM agent_flight WHERE chat=? LIMIT 1", job.chat)
+            .toArray().length;
+          const updated = this.sql.exec(
+            "UPDATE agent_history_job SET beforeCursor=NULL,due=CASE WHEN again=1 THEN ? ELSE ? END WHERE chat=? AND token=?",
+            Date.now(), response.status === 410 || active ? Date.now() + 2000 : null, job.chat, token,
+          );
+          if (updated.rowsWritten && response.status === 404)
+            this.sql.exec("DELETE FROM agent_message WHERE chat=?", job.chat);
+        });
         return;
       }
       if (!response.ok) throw new Error("History unavailable");
@@ -431,12 +420,12 @@ export class WorkspaceDelivery {
         );
       });
     } catch {
-      this.sql.exec(
-        "UPDATE agent_history_job SET due=?,attempts=attempts+1 WHERE chat=? AND token=?",
-        Date.now() + retryDelay(job.attempts),
-        job.chat,
-        token,
-      );
+      await this.commit(() => {
+        this.sql.exec(
+          "UPDATE agent_history_job SET due=?,attempts=attempts+1 WHERE chat=? AND token=?",
+          Date.now() + retryDelay(job.attempts), job.chat, token,
+        );
+      });
     }
   }
 }

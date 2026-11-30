@@ -1,5 +1,6 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { PlannerGoals } from "../core/goals.ts";
+import type { CommitTaskWrite } from "../interfaces/database.ts";
 import { goalProgress, editPlannerGoal, newPlannerGoal, plannerGoal } from "../interfaces/goals.ts";
 import { jsonLimits } from "./json-body.ts";
 import {
@@ -52,17 +53,17 @@ export const goalOperations = {
     responses: { 200: result, 404: missing, 409: conflict, ...jsonErrors, ...accessErrors },
   }),
 };
-export function goalRoutes(goals: PlannerGoals) {
+export function goalRoutes(goals: PlannerGoals, commit: CommitTaskWrite) {
   const app = new OpenAPIHono();
   app.openapi(goalOperations.listPlannerGoals, (c) => c.json(goals.list(), 200));
-  app.openapi(goalOperations.createPlannerGoal, (c) =>
-    c.json(goals.create(c.req.valid("json")), 201),
+  app.openapi(goalOperations.createPlannerGoal, async (c) =>
+    c.json(await commit(() => goals.create(c.req.valid("json"))), 201),
   );
   app.openapi(goalOperations.readGoalProgress, (c) =>
     c.json(goals.progress(c.req.valid("param").id, c.req.valid("query").day), 200),
   );
-  app.openapi(goalOperations.editPlannerGoal, (c) =>
-    c.json(goals.edit(c.req.valid("param").id, c.req.valid("json")), 200),
+  app.openapi(goalOperations.editPlannerGoal, async (c) =>
+    c.json(await commit(() => goals.edit(c.req.valid("param").id, c.req.valid("json"))), 200),
   );
   return app;
 }

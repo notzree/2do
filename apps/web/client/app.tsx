@@ -32,7 +32,9 @@ function mount(Page: Page) {
   root.render(<StrictMode><App Page={Page} /></StrictMode>);
 }
 const path = location.pathname.replace(/\/$/, "");
-if (currentAgents() || ["/app", "/app/day", "/app/week", "/app/calendar", "/app/settings"].includes(path)) {
+if (/^\/app\/shared\/[a-f0-9]{64}\/\d{4}-\d{2}-\d{2}$/.test(path)) {
+  void import("./shared-day.tsx").then(({default:SharedDay})=>mount(SharedDay)).catch(()=>root.render(<p role="alert">Could not load the shared editor.</p>));
+} else if (currentAgents() || ["/app", "/app/day", "/app/week", "/app/calendar", "/app/settings"].includes(path)) {
   void import("./main.tsx").then(({ default: Planner }) => mount(Planner)).catch(() => {
     root.render(<main role="alert">Couldn’t load the planner. <button type="button" onClick={() => location.reload()}>Reload</button></main>);
   });

@@ -183,8 +183,8 @@ export function TaskHints({
               key={t.typeId}
               className="hint-chip"
               onClick={inspect}
-              aria-label={[`Inspect ${t.label}`, t.status, t.source === "automatic" ? "Inferred" : "User-selected"].filter(Boolean).join(" · ")}
-              title={t.source === "automatic" ? "Inferred type" : "User-selected type"}
+              aria-label={[`Inspect ${t.label}`, t.status, t.status === "Recorded" ? "Fitbit" : t.source === "automatic" ? "Inferred" : "User-selected"].filter(Boolean).join(" · ")}
+              title={t.status === "Recorded" ? "Recorded by Fitbit" : t.source === "automatic" ? "Inferred type" : "User-selected type"}
             >
               <TaskTypeIcon icon={t.icon} />
               {t.label}

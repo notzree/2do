@@ -1,3 +1,4 @@
+import { sharedDayGateway } from "./routes/shared-day-gateway.ts";
 import type { FlueConversationMessage } from "@flue/sdk";
 import { hasWorkspaceCall } from "./agents/device-receipt.ts";
 import { connectors } from "./connectors/router.ts";
@@ -32,6 +33,7 @@ app.use(async (c, next) => {
   c.header("Cache-Control", "no-store");
 });
 app.route("/", connectors);
+app.route("/", sharedDayGateway);
 app.openapi(publicOperations.health, (c) => c.json({ status: "ok" } as const, 200));
 app.all(publicOperations.health.path, (c) => {
   c.header("Allow", "GET");

@@ -481,6 +481,8 @@ export class AgentInbox {
           throw new PlannerError(409, "This item changed. Reopen it before deciding.");
         const doc = { ...row.document };
         if(doc.source==="device")throw new PlannerError(403,"Review this preview in the originating browser tab.");
+        if (row.status === "pending" && doc.expiresAt && Date.parse(doc.expiresAt) <= Date.now())
+          throw new PlannerError(409, doc.elicitation ? "This question expired." : "This item expired.");
         if (input.decision === "revise") {
           if (row.kind !== "proposal" || !input.answer)
             throw new HTTPException(400, { message: "Describe your requested change." });
@@ -520,8 +522,6 @@ export class AgentInbox {
               return publicInboxItem(row);
             throw new PlannerError(409, "This connector question is already resolved.");
           }
-          if (doc.expiresAt && Date.parse(doc.expiresAt) <= Date.now())
-            throw new PlannerError(409, "This question expired.");
           return publicInboxItem(
             this.db
               .update(inboxRows)
@@ -555,8 +555,6 @@ export class AgentInbox {
           return publicInboxItem(row);
         }
         if (row.status !== "pending") throw new PlannerError(409, "This item is already resolved.");
-        if (doc.expiresAt && Date.parse(doc.expiresAt) <= Date.now())
-          throw new PlannerError(409, "This item expired.");
         if (input.decision === "answer" && (row.kind !== "question" || !input.answer))
           throw new HTTPException(400, { message: "Provide an answer to a pending question." });
         if (input.decision === "approve" && row.kind !== "proposal")

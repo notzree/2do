@@ -24,6 +24,8 @@ const surfaces: Record<string, string[]> = {
   "Notebook and carryover": [
     "readPage",
     "writePage",
+    "readDayParagraphs",
+    "editDayParagraph",
     "carryOverTasks",
     "readCarryoverSettings",
     "setCarryoverSettings",
@@ -75,6 +77,15 @@ const surfaces: Record<string, string[]> = {
   "Connected accounts": [...connectorAgentToolNames],
 };
 const nonToolPaths: Record<string, string> = {
+  openSharedDay: "focused day editor",
+  inviteSharedDay: "owner's invitation control",
+  revokeSharedDay: "owner's revoke access control",
+  joinSharedDay: "redeem an invitation as a user",
+  readSharedDaySession: "authenticate an editor tab",
+  readSharedDayReferences: "show only the embedded labels",
+  readSharedDayImage: "render a shared image",
+  addSharedDayTask: "shared editor task form",
+  connectSharedDay: "live editor connection",
   getChatModelSettings: "chat composer and Agent settings",
   setChatModel: "manual model selection in chat or settings",
   getAgentInboxCounts: "notebook sidebar attention badge",

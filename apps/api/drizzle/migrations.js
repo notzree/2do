@@ -16,6 +16,7 @@ import m0013 from './0013_workspace_records.sql';
 import m0014 from './0014_connected_workouts.sql';
 import m0015 from './0015_chat_model_settings.sql';
 import m0016 from './0016_connector_activity.sql';
+import m0017 from './0017_workout_reconciliation.sql';
 
   export default {
     journal,
@@ -36,7 +37,8 @@ m0012,
 m0013,
 m0014,
 m0015,
-m0016
+m0016,
+m0017
     }
   }
   

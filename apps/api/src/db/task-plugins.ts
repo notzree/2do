@@ -2,6 +2,7 @@ import { and, eq, exists, gte, inArray, isNotNull, isNull, lte, min, or, sql, ty
 import { alias } from "drizzle-orm/sqlite-core";
 import { taskSubtype, type TaskDetails, type TaskSubtype } from "../interfaces/task-plugins.ts";
 import type { PlannerStore } from "./planner.ts";
+import { connectedWorkouts, workoutLinks } from "./report-schema.ts";
 import { WorkflowDatabase } from "./plugin-workflows.ts";
 import { SqlitePluginReportDatabase } from "./plugin-reports.ts";
 import {
@@ -48,8 +49,17 @@ function classificationStatus(due: number | null | undefined): TaskDetails["clas
 }
 
 export class SqliteTaskPluginDatabase {
-  wearable(taskId:string) {
-    return this.db.get<{activity:string;start:string;minutes:number;elapsedMinutes:number;km:number|null}>(sql`SELECT w.activity,w.start,w.minutes,w.elapsedMinutes,w.km FROM connected_workout w JOIN workout_task_link l ON l.workoutId=w.id WHERE l.taskId=${taskId}`);
+  wearables(ids: string[]) {
+    const w = connectedWorkouts, link = workoutLinks;
+    const rows = this.db.select({
+      taskId: link.taskId, activity: w.activity, start: w.start, minutes: w.minutes,
+      elapsedMinutes: w.elapsedMinutes, km: w.km, state: link.state, metricSource: link.metricSource,
+    }).from(link).innerJoin(w, eq(w.id, link.workoutId)).where(inArray(link.taskId, ids)).all();
+    return new Map(rows.map(({ taskId, state, metricSource, ...workout }) => [taskId, {
+      ...workout,
+      origin: state === "created" ? "created" as const : "matched" as const,
+      metricSource: metricSource === "manual" ? "manual" as const : "wearable" as const,
+    }]));
   }
 	readonly workflows: WorkflowDatabase;
 	readonly reports: SqlitePluginReportDatabase;
@@ -240,6 +250,9 @@ export class SqliteTaskPluginDatabase {
 				),
 			)
 			.run();
+	}
+	cancelClassification(taskId: string) {
+		this.db.delete(jobs).where(eq(jobs.taskId, taskId)).run();
 	}
 	enqueue(taskId: string, due: number, rawInput?: string) {
 		const changes = { token: crypto.randomUUID(), due, attempts: 0, rawInput: rawInput ?? null };

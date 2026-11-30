@@ -14,14 +14,14 @@ function signingKeys(issuer: string) {
 	return cachedKeys.keys;
 }
 
-export async function identify(
+export async function identifySession(
 	request: Request,
 	config: AccessConfig,
 	getKeys = signingKeys,
-): Promise<string | Response> {
+): Promise<{ identity: string; expires: number | null } | Response> {
 	const host = new URL(request.url).hostname;
 	if (config.LOCAL_PLANNER === "enabled" && ["localhost", "127.0.0.1", "[::1]"].includes(host))
-		return "dev:local";
+		return { identity: "dev:local", expires: null };
 	const issuer = config.ACCESS_ISSUER;
 	if (!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer) || !config.ACCESS_AUD) {
 		return Response.json({ error: "Cloudflare Access is not configured" }, { status: 503 });
@@ -36,7 +36,7 @@ export async function identify(
 				requiredClaims: ["sub", "exp"],
 			});
 			if (typeof payload.sub === "string" && payload.sub.length > 0)
-				return issuer + "/" + payload.sub;
+				return { identity: issuer + "/" + payload.sub, expires: payload.exp! * 1000 };
 		} catch (error) {
 			if (
 				!(error instanceof errors.JOSEError) ||
@@ -48,4 +48,13 @@ export async function identify(
 		}
 	}
 	return Response.json({ error: "Sign in with Cloudflare Access" }, { status: 401 });
+}
+
+export async function identify(
+	request: Request,
+	config: AccessConfig,
+	getKeys = signingKeys,
+): Promise<string | Response> {
+	const session = await identifySession(request, config, getKeys);
+	return session instanceof Response ? session : session.identity;
 }

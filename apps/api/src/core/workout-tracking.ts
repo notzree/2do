@@ -33,6 +33,9 @@ export class WorkoutTracking {
       .exec<Link>("SELECT * FROM workout_task_link WHERE workoutId=?", id)
       .toArray()[0];
   }
+  hasLink(id: string) {
+    return !!this.link(id);
+  }
   private candidates(row: RecordedWorkout, day: string, sub: ConnectorSubscription) {
     const description = sub.describe(row);
     const start = Date.parse(row.start),
@@ -92,13 +95,18 @@ export class WorkoutTracking {
       ? target.completed
         ? target
         : this.planner.update(target.id, { completed: true, revision: target.revision })
-      : this.planner.create({
-          title: info.title,
-          kind: "task",
-          completed: true,
-          parentId: null,
-          schedule: { type: "day", date: day },
-        });
+      : this.planner.create(
+          {
+            title: info.title,
+            kind: "task",
+            completed: true,
+            parentId: null,
+            schedule: { type: "day", date: day },
+          },
+          undefined,
+          undefined,
+          { classify: info.classify },
+        );
     const subtype = this.plugins.details(task.id).subtypes.find((s) => s.typeId === sub.subtypeId);
     const attached =
       subtype ?? this.plugins.write(task.id, sub.subtypeId, { revision: null, data: info.data });
@@ -117,22 +125,47 @@ export class WorkoutTracking {
     const link = this.link(row.id);
     if (link && link.state !== "review") {
       if (link.state === "created" && link.taskId) {
-        const t = this.db.task(link.taskId);
+        const task = this.db.task(link.taskId);
+        if (!task) return false;
+        const info = sub.describe(row);
         if (
-          t?.revision === link.revision &&
-          t &&
-          (t.currentDay !== day || t.title !== sub.describe(row).title)
+          task.revision === link.revision &&
+          (task.currentDay !== day || task.title !== info.title)
         ) {
-          const next = this.planner.update(t.id, {
-            revision: t.revision,
-            title: sub.describe(row).title,
-            schedule: { type: "day", date: day },
-          });
+          const next = this.planner.update(
+            task.id,
+            {
+              revision: task.revision,
+              title: info.title,
+              schedule: { type: "day", date: day },
+            },
+            {},
+            { classify: info.classify },
+          );
           this.sql.exec(
             "UPDATE workout_task_link SET revision=? WHERE workoutId=?",
             next.revision,
             row.id,
           );
+        }
+        const subtype = this.plugins.db
+          .subtypes(task.id, info.title)
+          .find((s) => s.typeId === sub.subtypeId);
+        if (
+          subtype?.data &&
+          subtype.revision === link.subtypeRevision &&
+          Object.entries(info.data).some(([key, value]) => subtype.data?.[key] !== value)
+        ) {
+          const next = this.plugins.write(task.id, sub.subtypeId, {
+            revision: subtype.revision,
+            data: info.data,
+          });
+          this.sql.exec(
+            "UPDATE workout_task_link SET subtypeRevision=? WHERE workoutId=?",
+            next.revision,
+            row.id,
+          );
+          this.db.advanceRevision();
         }
       }
       return false;
@@ -241,7 +274,7 @@ export class WorkoutTracking {
       if (task.revision !== link.revision) return;
       const meta = this.sql
         .exec<{ edited: number }>(
-          `SELECT EXISTS(SELECT 1 FROM task_subtype WHERE taskId=? AND (typeId!='fitness.activity' OR revision!=?)) OR
+          `SELECT EXISTS(SELECT 1 FROM task_subtype WHERE taskId=? AND source!='automatic' AND (typeId!='fitness.activity' OR revision!=?)) OR
         EXISTS(SELECT 1 FROM plugin_metric_observation WHERE taskId=?) OR EXISTS(SELECT 1 FROM dependency WHERE prerequisite=? OR dependent=?) OR EXISTS(SELECT 1 FROM task WHERE parentId=?) OR EXISTS(SELECT 1 FROM day_page WHERE instr(document,?)>0) OR EXISTS(SELECT 1 FROM goal_task_link WHERE taskId=?) OR EXISTS(SELECT 1 FROM reminder_rule WHERE taskId=?) AS edited`,
           task.id,
           link.subtypeRevision,

@@ -1,3 +1,4 @@
+import { reconciledSessions, replacementIds } from "../src/connectors/workout-reconciliation.ts";
 import { importWorkoutPage } from "../src/connectors/workout-intake.ts";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { env, runInDurableObject } from "cloudflare:test";
@@ -52,6 +53,7 @@ it("imports wearable workouts through the Google connection and reconciles Fitne
       exercise: {
         exerciseType: "RUNNING",
         activeDuration: "1680s",
+        updateTime: new Date(installed).toISOString(),
         interval: {
           startTime: start.toISOString(),
           endTime: new Date(+start + elapsed * 60_000).toISOString(),
@@ -305,4 +307,28 @@ it("resumes a pre-upgrade full cursor and keeps recent cursors separate for roll
       expect.objectContaining({ complete: true, singlePage: false }),
     );
   });
+});
+
+it("uses the newest exercise revision and keeps ambiguous simultaneous recordings separate", () => {
+  const walk = {
+    id: "walk",
+    activity: "walking",
+    start: "2026-11-28T10:00:00Z",
+    minutes: 20,
+    elapsedMinutes: 20,
+    km: null,
+    running: false,
+    updatedAt: "2026-11-28T12:00:00Z",
+  };
+  const earlierEdit = {
+    ...walk,
+    id: "treadmill",
+    activity: "treadmill walk",
+    updatedAt: "2026-11-28T11:00:00Z",
+  };
+  expect(reconciledSessions([earlierEdit, walk])).toEqual([walk]);
+  const simultaneous = { ...walk, id: "second" };
+  expect(reconciledSessions([walk, simultaneous, earlierEdit])).toHaveLength(3);
+  expect(replacementIds([walk, simultaneous], [earlierEdit]).size).toBe(0);
+  expect(replacementIds([walk], [earlierEdit, simultaneous]).size).toBe(0);
 });

@@ -1,0 +1,1014 @@
+[
+  {
+    "model": "RoomInitialization",
+    "check": "OpenWorks",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 4,
+    "distinct": 4,
+    "depth": 3,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "room": "FALSE",
+          "openFailed": "FALSE",
+          "schema": "FALSE",
+          "memo": "FALSE"
+        }
+      },
+      {
+        "action": "ReadMissing",
+        "state": {
+          "room": "FALSE",
+          "openFailed": "FALSE",
+          "schema": "FALSE",
+          "memo": "TRUE"
+        }
+      },
+      {
+        "action": "OpenAfterRollback",
+        "state": {
+          "room": "FALSE",
+          "openFailed": "TRUE",
+          "schema": "FALSE",
+          "memo": "TRUE"
+        }
+      }
+    ]
+  },
+  {
+    "model": "DevicePush",
+    "check": "PendingStillDeliverable",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 5,
+    "distinct": 5,
+    "depth": 4,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "device": "\"absent\"",
+          "queued": "FALSE",
+          "notice": "\"none\""
+        }
+      },
+      {
+        "action": "Subscribe",
+        "state": {
+          "device": "\"original\"",
+          "queued": "FALSE",
+          "notice": "\"none\""
+        }
+      },
+      {
+        "action": "Publish",
+        "state": {
+          "device": "\"original\"",
+          "queued": "TRUE",
+          "notice": "\"due\""
+        }
+      },
+      {
+        "action": "RenewKeys",
+        "state": {
+          "device": "\"rotated\"",
+          "queued": "FALSE",
+          "notice": "\"due\""
+        }
+      }
+    ]
+  },
+  {
+    "model": "SharedTaskComposer",
+    "check": "KeepNewerDraft",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 7,
+    "distinct": 6,
+    "depth": 5,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "draft": "\"empty\"",
+          "sending": "FALSE",
+          "saved": "FALSE",
+          "newer": "FALSE"
+        }
+      },
+      {
+        "action": "EnterFirst",
+        "state": {
+          "draft": "\"first\"",
+          "sending": "FALSE",
+          "saved": "FALSE",
+          "newer": "FALSE"
+        }
+      },
+      {
+        "action": "Submit",
+        "state": {
+          "draft": "\"first\"",
+          "sending": "TRUE",
+          "saved": "FALSE",
+          "newer": "FALSE"
+        }
+      },
+      {
+        "action": "EnterSecond",
+        "state": {
+          "draft": "\"second\"",
+          "sending": "TRUE",
+          "saved": "FALSE",
+          "newer": "TRUE"
+        }
+      },
+      {
+        "action": "Acknowledge",
+        "state": {
+          "draft": "\"empty\"",
+          "sending": "FALSE",
+          "saved": "TRUE",
+          "newer": "TRUE"
+        }
+      }
+    ]
+  },
+  {
+    "model": "CursorPresence",
+    "check": "ConnectedCursorRemains",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 9,
+    "distinct": 7,
+    "depth": 5,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "connected": "FALSE",
+          "moved": "FALSE",
+          "age": "0",
+          "visible": "FALSE"
+        }
+      },
+      {
+        "action": "Join",
+        "state": {
+          "connected": "TRUE",
+          "moved": "FALSE",
+          "age": "0",
+          "visible": "TRUE"
+        }
+      },
+      {
+        "action": "KeepAlive",
+        "state": {
+          "connected": "TRUE",
+          "moved": "FALSE",
+          "age": "1",
+          "visible": "TRUE"
+        }
+      },
+      {
+        "action": "KeepAlive",
+        "state": {
+          "connected": "TRUE",
+          "moved": "FALSE",
+          "age": "2",
+          "visible": "TRUE"
+        }
+      },
+      {
+        "action": "Expire",
+        "state": {
+          "connected": "TRUE",
+          "moved": "FALSE",
+          "age": "2",
+          "visible": "FALSE"
+        }
+      }
+    ]
+  },
+  {
+    "model": "RefLabels",
+    "check": "VisibleLabelCurrent",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 5,
+    "distinct": 5,
+    "depth": 4,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "attached": "FALSE",
+          "title": "0",
+          "label": "0",
+          "fetched": "FALSE"
+        }
+      },
+      {
+        "action": "Attach",
+        "state": {
+          "attached": "TRUE",
+          "title": "0",
+          "label": "0",
+          "fetched": "FALSE"
+        }
+      },
+      {
+        "action": "Fetch",
+        "state": {
+          "attached": "TRUE",
+          "title": "0",
+          "label": "0",
+          "fetched": "TRUE"
+        }
+      },
+      {
+        "action": "RenameTask",
+        "state": {
+          "attached": "TRUE",
+          "title": "1",
+          "label": "0",
+          "fetched": "TRUE"
+        }
+      }
+    ]
+  },
+  {
+    "model": "HealthTracking",
+    "check": "EnabledHasActivity",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 3,
+    "distinct": 3,
+    "depth": 2,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "timer": "FALSE",
+          "track": "FALSE",
+          "step": "\"start\"",
+          "scanned": "FALSE",
+          "grant": "\"none\"",
+          "planner": "FALSE"
+        }
+      },
+      {
+        "action": "AcceptSleepOnly",
+        "state": {
+          "timer": "TRUE",
+          "track": "TRUE",
+          "step": "\"persisted\"",
+          "scanned": "FALSE",
+          "grant": "\"sleepOnly\"",
+          "planner": "FALSE"
+        }
+      }
+    ]
+  },
+  {
+    "model": "HealthTracking",
+    "check": "CompletedSyncHasTrackingEpoch",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 10,
+    "distinct": 10,
+    "depth": 4,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "timer": "FALSE",
+          "track": "FALSE",
+          "step": "\"start\"",
+          "scanned": "FALSE",
+          "grant": "\"none\"",
+          "planner": "FALSE"
+        }
+      },
+      {
+        "action": "AcceptActivity",
+        "state": {
+          "timer": "TRUE",
+          "track": "TRUE",
+          "step": "\"persisted\"",
+          "scanned": "FALSE",
+          "grant": "\"activity\"",
+          "planner": "FALSE"
+        }
+      },
+      {
+        "action": "Interrupt",
+        "state": {
+          "timer": "TRUE",
+          "track": "TRUE",
+          "step": "\"interrupted\"",
+          "scanned": "FALSE",
+          "grant": "\"activity\"",
+          "planner": "FALSE"
+        }
+      },
+      {
+        "action": "Alarm",
+        "state": {
+          "timer": "TRUE",
+          "track": "TRUE",
+          "step": "\"interrupted\"",
+          "scanned": "TRUE",
+          "grant": "\"activity\"",
+          "planner": "FALSE"
+        }
+      }
+    ]
+  },
+  {
+    "model": "NotebookReadOrdering",
+    "check": "ObservedRevisionRetained",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 13,
+    "distinct": 11,
+    "depth": 6,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "pending": "FALSE",
+          "seen": "0",
+          "sent": "FALSE",
+          "server": "0",
+          "local": "0",
+          "saving": "FALSE"
+        }
+      },
+      {
+        "action": "Put",
+        "state": {
+          "pending": "FALSE",
+          "seen": "0",
+          "sent": "TRUE",
+          "server": "0",
+          "local": "0",
+          "saving": "TRUE"
+        }
+      },
+      {
+        "action": "Commit",
+        "state": {
+          "pending": "TRUE",
+          "seen": "0",
+          "sent": "TRUE",
+          "server": "1",
+          "local": "0",
+          "saving": "TRUE"
+        }
+      },
+      {
+        "action": "OtherEdit",
+        "state": {
+          "pending": "TRUE",
+          "seen": "0",
+          "sent": "TRUE",
+          "server": "2",
+          "local": "0",
+          "saving": "TRUE"
+        }
+      },
+      {
+        "action": "Receive",
+        "state": {
+          "pending": "TRUE",
+          "seen": "2",
+          "sent": "TRUE",
+          "server": "2",
+          "local": "0",
+          "saving": "TRUE"
+        }
+      },
+      {
+        "action": "PutAck",
+        "state": {
+          "pending": "FALSE",
+          "seen": "2",
+          "sent": "TRUE",
+          "server": "2",
+          "local": "1",
+          "saving": "FALSE"
+        }
+      }
+    ]
+  },
+  {
+    "model": "SharedSession",
+    "check": "ProbeMeansRoomExists",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 3,
+    "distinct": 3,
+    "depth": 2,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "tries": "0",
+          "owned": "TRUE",
+          "session": "\"unchecked\"",
+          "socket": "\"idle\"",
+          "created": "FALSE"
+        }
+      },
+      {
+        "action": "GetSession",
+        "state": {
+          "tries": "0",
+          "owned": "TRUE",
+          "session": "\"ok\"",
+          "socket": "\"idle\"",
+          "created": "FALSE"
+        }
+      }
+    ]
+  },
+  {
+    "model": "SharedSession",
+    "check": "MissingStopsRetry",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 18,
+    "distinct": 15,
+    "depth": 7,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "tries": "0",
+          "owned": "TRUE",
+          "session": "\"unchecked\"",
+          "socket": "\"idle\"",
+          "created": "FALSE"
+        }
+      },
+      {
+        "action": "GetSession",
+        "state": {
+          "tries": "0",
+          "owned": "TRUE",
+          "session": "\"ok\"",
+          "socket": "\"idle\"",
+          "created": "FALSE"
+        }
+      },
+      {
+        "action": "Upgrade",
+        "state": {
+          "tries": "0",
+          "owned": "TRUE",
+          "session": "\"ok\"",
+          "socket": "\"failed\"",
+          "created": "FALSE"
+        }
+      },
+      {
+        "action": "Retry",
+        "state": {
+          "tries": "1",
+          "owned": "TRUE",
+          "session": "\"unchecked\"",
+          "socket": "\"idle\"",
+          "created": "FALSE"
+        }
+      },
+      {
+        "action": "GetSession",
+        "state": {
+          "tries": "1",
+          "owned": "TRUE",
+          "session": "\"ok\"",
+          "socket": "\"idle\"",
+          "created": "FALSE"
+        }
+      },
+      {
+        "action": "Upgrade",
+        "state": {
+          "tries": "1",
+          "owned": "TRUE",
+          "session": "\"ok\"",
+          "socket": "\"failed\"",
+          "created": "FALSE"
+        }
+      },
+      {
+        "action": "Retry",
+        "state": {
+          "tries": "2",
+          "owned": "TRUE",
+          "session": "\"unchecked\"",
+          "socket": "\"idle\"",
+          "created": "FALSE"
+        }
+      }
+    ]
+  },
+  {
+    "model": "MailWithdrawal",
+    "check": "WithdrawalNeverCreates",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 6,
+    "distinct": 6,
+    "depth": 5,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "task": "FALSE",
+          "command": "\"none\"",
+          "withdrawn": "FALSE",
+          "item": "\"absent\""
+        }
+      },
+      {
+        "action": "Propose",
+        "state": {
+          "task": "FALSE",
+          "command": "\"none\"",
+          "withdrawn": "FALSE",
+          "item": "\"pending\""
+        }
+      },
+      {
+        "action": "Approve",
+        "state": {
+          "task": "TRUE",
+          "command": "\"none\"",
+          "withdrawn": "FALSE",
+          "item": "\"applied\""
+        }
+      },
+      {
+        "action": "UserDeletesTask",
+        "state": {
+          "task": "FALSE",
+          "command": "\"none\"",
+          "withdrawn": "FALSE",
+          "item": "\"applied\""
+        }
+      },
+      {
+        "action": "Withdraw",
+        "state": {
+          "task": "FALSE",
+          "command": "\"create\"",
+          "withdrawn": "TRUE",
+          "item": "\"applied\""
+        }
+      }
+    ]
+  },
+  {
+    "model": "PersistenceBoot",
+    "check": "BootFailureIsActionable",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 3,
+    "distinct": 3,
+    "depth": 2,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "network": "TRUE",
+          "wire": "FALSE",
+          "reported": "FALSE",
+          "disk": "\"opening\""
+        }
+      },
+      {
+        "action": "DatabaseDenied",
+        "state": {
+          "network": "TRUE",
+          "wire": "FALSE",
+          "reported": "FALSE",
+          "disk": "\"error\""
+        }
+      }
+    ]
+  },
+  {
+    "model": "AdmissionJournal",
+    "check": "RetrySameIntentOnce",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 6,
+    "distinct": 6,
+    "depth": 5,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "first": "\"empty\"",
+          "reloaded": "FALSE",
+          "key": "0",
+          "journal": "FALSE",
+          "sent": "0",
+          "accepted": "0"
+        }
+      },
+      {
+        "action": "FirstSend",
+        "state": {
+          "first": "\"empty\"",
+          "reloaded": "FALSE",
+          "key": "0",
+          "journal": "FALSE",
+          "sent": "1",
+          "accepted": "0"
+        }
+      },
+      {
+        "action": "Admit",
+        "state": {
+          "first": "\"accepted\"",
+          "reloaded": "FALSE",
+          "key": "0",
+          "journal": "FALSE",
+          "sent": "1",
+          "accepted": "1"
+        }
+      },
+      {
+        "action": "LoseReceiptAndReload",
+        "state": {
+          "first": "\"accepted\"",
+          "reloaded": "TRUE",
+          "key": "1",
+          "journal": "FALSE",
+          "sent": "1",
+          "accepted": "1"
+        }
+      },
+      {
+        "action": "RepeatIntent",
+        "state": {
+          "first": "\"accepted\"",
+          "reloaded": "TRUE",
+          "key": "1",
+          "journal": "FALSE",
+          "sent": "2",
+          "accepted": "2"
+        }
+      }
+    ]
+  },
+  {
+    "model": "ReferenceFetch",
+    "check": "RecoveryScheduled",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 5,
+    "distinct": 5,
+    "depth": 4,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "changed": "FALSE",
+          "state": "\"noRef\"",
+          "online": "TRUE"
+        }
+      },
+      {
+        "action": "Embed",
+        "state": {
+          "changed": "FALSE",
+          "state": "\"fetching\"",
+          "online": "TRUE"
+        }
+      },
+      {
+        "action": "TransientFailure",
+        "state": {
+          "changed": "FALSE",
+          "state": "\"failed\"",
+          "online": "FALSE"
+        }
+      },
+      {
+        "action": "NetworkReturns",
+        "state": {
+          "changed": "FALSE",
+          "state": "\"failed\"",
+          "online": "TRUE"
+        }
+      }
+    ]
+  },
+  {
+    "model": "RichTextRoundTrip",
+    "check": "SupportedMarkRoundTrips",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 19,
+    "distinct": 10,
+    "depth": 4,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "mark": "\"plain\"",
+          "extraAttrs": "FALSE",
+          "phase": "\"start\""
+        }
+      },
+      {
+        "action": "Bold",
+        "state": {
+          "mark": "\"strong\"",
+          "extraAttrs": "FALSE",
+          "phase": "\"start\""
+        }
+      },
+      {
+        "action": "Encode",
+        "state": {
+          "mark": "\"strong\"",
+          "extraAttrs": "TRUE",
+          "phase": "\"wire\""
+        }
+      },
+      {
+        "action": "Validate",
+        "state": {
+          "mark": "\"strong\"",
+          "extraAttrs": "TRUE",
+          "phase": "\"rejected\""
+        }
+      }
+    ]
+  },
+  {
+    "model": "SocketBootstrap",
+    "check": "OneSocketPerEditor",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 9,
+    "distinct": 9,
+    "depth": 4,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "probe": "FALSE",
+          "firstAlive": "FALSE",
+          "secondAlive": "FALSE",
+          "closed": "FALSE",
+          "current": "0",
+          "disk": "FALSE"
+        }
+      },
+      {
+        "action": "OnlineEvent",
+        "state": {
+          "probe": "TRUE",
+          "firstAlive": "FALSE",
+          "secondAlive": "FALSE",
+          "closed": "FALSE",
+          "current": "0",
+          "disk": "FALSE"
+        }
+      },
+      {
+        "action": "ProbeReturns",
+        "state": {
+          "probe": "FALSE",
+          "firstAlive": "TRUE",
+          "secondAlive": "FALSE",
+          "closed": "FALSE",
+          "current": "1",
+          "disk": "FALSE"
+        }
+      },
+      {
+        "action": "DiskReady",
+        "state": {
+          "probe": "FALSE",
+          "firstAlive": "TRUE",
+          "secondAlive": "TRUE",
+          "closed": "FALSE",
+          "current": "2",
+          "disk": "TRUE"
+        }
+      }
+    ]
+  },
+  {
+    "model": "SocketBootstrap",
+    "check": "UnmountReleasesAll",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 12,
+    "distinct": 12,
+    "depth": 5,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "probe": "FALSE",
+          "firstAlive": "FALSE",
+          "secondAlive": "FALSE",
+          "closed": "FALSE",
+          "current": "0",
+          "disk": "FALSE"
+        }
+      },
+      {
+        "action": "OnlineEvent",
+        "state": {
+          "probe": "TRUE",
+          "firstAlive": "FALSE",
+          "secondAlive": "FALSE",
+          "closed": "FALSE",
+          "current": "0",
+          "disk": "FALSE"
+        }
+      },
+      {
+        "action": "ProbeReturns",
+        "state": {
+          "probe": "FALSE",
+          "firstAlive": "TRUE",
+          "secondAlive": "FALSE",
+          "closed": "FALSE",
+          "current": "1",
+          "disk": "FALSE"
+        }
+      },
+      {
+        "action": "DiskReady",
+        "state": {
+          "probe": "FALSE",
+          "firstAlive": "TRUE",
+          "secondAlive": "TRUE",
+          "closed": "FALSE",
+          "current": "2",
+          "disk": "TRUE"
+        }
+      },
+      {
+        "action": "Unmount",
+        "state": {
+          "probe": "FALSE",
+          "firstAlive": "TRUE",
+          "secondAlive": "FALSE",
+          "closed": "TRUE",
+          "current": "2",
+          "disk": "TRUE"
+        }
+      }
+    ]
+  },
+  {
+    "model": "ProposalDeadline",
+    "check": "ExpiredProposalCannotBeRevised",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 6,
+    "distinct": 6,
+    "depth": 3,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "state": "\"pending\"",
+          "expired": "FALSE",
+          "late": "FALSE"
+        }
+      },
+      {
+        "action": "Clock",
+        "state": {
+          "state": "\"pending\"",
+          "expired": "TRUE",
+          "late": "FALSE"
+        }
+      },
+      {
+        "action": "Revise",
+        "state": {
+          "state": "\"revised\"",
+          "expired": "TRUE",
+          "late": "TRUE"
+        }
+      }
+    ]
+  },
+  {
+    "model": "PreferenceMerge",
+    "check": "IndependentEditsSurvive",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 12,
+    "distinct": 8,
+    "depth": 4,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "refreshed": "FALSE",
+          "storedMode": "0",
+          "bMode": "0",
+          "storedKeys": "0",
+          "editedA": "FALSE",
+          "editedB": "FALSE"
+        }
+      },
+      {
+        "action": "ChangeModeA",
+        "state": {
+          "refreshed": "FALSE",
+          "storedMode": "1",
+          "bMode": "0",
+          "storedKeys": "0",
+          "editedA": "TRUE",
+          "editedB": "FALSE"
+        }
+      },
+      {
+        "action": "ChangeKeysB",
+        "state": {
+          "refreshed": "FALSE",
+          "storedMode": "0",
+          "bMode": "0",
+          "storedKeys": "1",
+          "editedA": "TRUE",
+          "editedB": "TRUE"
+        }
+      },
+      {
+        "action": "Settle",
+        "state": {
+          "refreshed": "TRUE",
+          "storedMode": "0",
+          "bMode": "0",
+          "storedKeys": "1",
+          "editedA": "TRUE",
+          "editedB": "TRUE"
+        }
+      }
+    ]
+  },
+  {
+    "model": "ChatAbortDraft",
+    "check": "NextMessageSurvives",
+    "exit": 12,
+    "status": "invariant",
+    "generated": 6,
+    "distinct": 5,
+    "depth": 4,
+    "trace": [
+      {
+        "action": null,
+        "state": {
+          "pending": "FALSE",
+          "draft": "\"stop\"",
+          "newer": "FALSE",
+          "acked": "FALSE"
+        }
+      },
+      {
+        "action": "SubmitStop",
+        "state": {
+          "pending": "TRUE",
+          "draft": "\"stop\"",
+          "newer": "FALSE",
+          "acked": "FALSE"
+        }
+      },
+      {
+        "action": "TypeNext",
+        "state": {
+          "pending": "TRUE",
+          "draft": "\"next\"",
+          "newer": "TRUE",
+          "acked": "FALSE"
+        }
+      },
+      {
+        "action": "AbortAck",
+        "state": {
+          "pending": "FALSE",
+          "draft": "\"empty\"",
+          "newer": "TRUE",
+          "acked": "TRUE"
+        }
+      }
+    ]
+  }
+]

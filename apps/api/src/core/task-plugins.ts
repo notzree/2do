@@ -280,14 +280,15 @@ export class TaskPlugins {
 			this.enabledTypes().map(({ definition, epoch }) => [definition.id, epoch]),
 		);
 		const subtypes = this.db.subtypes(id, task.title).filter(({ typeId }) => enabled.has(typeId));
+		const wearable = enabled.has("fitness.activity") ? this.db.wearables([id]).get(id) : undefined;
 		const workflows = subtypes.flatMap(
-			(s) => this.workflows.describe(task, s, enabled.get(s.typeId)!) ?? [],
+			(s) => this.workflows.describe(task, s, enabled.get(s.typeId)!, wearable) ?? [],
 		);
 		return {
 			task,
 			subtypes,
 			...(workflows.length ? { workflows } : {}),
-      ...(this.db.installations().has("fitness") && {wearable:this.db.wearable(id)}),
+      ...(wearable && { wearable }),
 			classification: this.db.classification(id),
 			...(this.db.extracting([id]).has(id) && { extracting: true }),
 			lastClassification: this.db.lastResult(id, task.title, enabled),

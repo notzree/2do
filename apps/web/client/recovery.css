@@ -1,22 +1,78 @@
 .recovery-summary {
-  margin: 0.25rem 0 0.65rem;
-  color: var(--muted, currentColor);
-  font-size: 0.85rem;
+  color: var(--ink);
+  margin: 0.45rem 0 0.85rem;
+  font-variant-numeric: tabular-nums;
 }
-.recovery-summary summary {
-  cursor: pointer;
-  width: fit-content;
-}
-.recovery-summary dl {
-  display: grid;
-  gap: 0.25rem;
-  margin: 0.6rem 0;
-}
-.recovery-summary dl > div {
+.recovery-stats {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-}
-.recovery-summary dd {
   margin: 0;
+}
+.recovery-stat {
+  min-width: 6.65rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  border-radius: 0.45rem;
+}
+.recovery-stat dt,
+.recovery-baseline summary {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.recovery-stat dt svg {
+  color: var(--accent);
+}
+.recovery-stat dd {
+  margin: 0.2rem 0 0;
+}
+.recovery-stat strong {
+  font-size: 1.2rem;
+  line-height: 1.2;
+  font-weight: 650;
+}
+.recovery-stat dd span {
+  margin-inline-start: 0.18rem;
+  font-size: 0.8rem;
+}
+.recovery-stat .recovery-usual,
+.recovery-baseline {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.recovery-baseline {
+  margin-top: 0.25rem;
+}
+.recovery-baseline summary {
+  cursor: pointer;
+  width: fit-content;
+  min-height: 1.5rem;
+  list-style: none;
+}
+.recovery-baseline summary::-webkit-details-marker {
+  display: none;
+}
+.recovery-baseline[open] summary svg {
+  transform: rotate(180deg);
+}
+.recovery-baseline p {
+  margin: 0.3rem 0;
+}
+.recovery-baseline dl {
+  display: flex;
+  gap: 0.45rem 1rem;
+  flex-wrap: wrap;
+  margin: 0.35rem 0;
+}
+.recovery-baseline dl div {
+  display: flex;
+  gap: 0.35rem;
+}
+.recovery-baseline dd {
+  margin: 0;
+  color: var(--ink);
 }

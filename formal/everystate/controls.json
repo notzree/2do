@@ -1,0 +1,558 @@
+[
+  {
+    "model": "RoomInitialization",
+    "check": "OpenWorks",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "ReadMissing",
+      "OpenAfterRollback"
+    ]
+  },
+  {
+    "model": "RoomInitialization",
+    "check": "OpenWorks",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "DevicePush",
+    "check": "PendingStillDeliverable",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "Subscribe",
+      "Publish",
+      "RenewKeys"
+    ]
+  },
+  {
+    "model": "DevicePush",
+    "check": "PendingStillDeliverable",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "SharedTaskComposer",
+    "check": "KeepNewerDraft",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "EnterFirst",
+      "Submit",
+      "EnterSecond",
+      "Acknowledge"
+    ]
+  },
+  {
+    "model": "SharedTaskComposer",
+    "check": "KeepNewerDraft",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "CursorPresence",
+    "check": "ConnectedCursorRemains",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "Join",
+      "KeepAlive",
+      "KeepAlive",
+      "Expire"
+    ]
+  },
+  {
+    "model": "CursorPresence",
+    "check": "ConnectedCursorRemains",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "RefLabels",
+    "check": "VisibleLabelCurrent",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "Attach",
+      "Fetch",
+      "RenameTask"
+    ]
+  },
+  {
+    "model": "RefLabels",
+    "check": "VisibleLabelCurrent",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "HealthTracking",
+    "check": "EnabledHasActivity",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "AcceptSleepOnly"
+    ]
+  },
+  {
+    "model": "HealthTracking",
+    "check": "EnabledHasActivity",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "HealthTracking",
+    "check": "CompletedSyncHasTrackingEpoch",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "AcceptActivity",
+      "Interrupt",
+      "Alarm"
+    ]
+  },
+  {
+    "model": "HealthTracking",
+    "check": "CompletedSyncHasTrackingEpoch",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "NotebookReadOrdering",
+    "check": "ObservedRevisionRetained",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "Put",
+      "Commit",
+      "OtherEdit",
+      "Receive",
+      "PutAck"
+    ]
+  },
+  {
+    "model": "NotebookReadOrdering",
+    "check": "ObservedRevisionRetained",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "SharedSession",
+    "check": "ProbeMeansRoomExists",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "GetSession"
+    ]
+  },
+  {
+    "model": "SharedSession",
+    "check": "ProbeMeansRoomExists",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "SharedSession",
+    "check": "MissingStopsRetry",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "GetSession",
+      "Upgrade",
+      "Retry",
+      "GetSession",
+      "Upgrade",
+      "Retry"
+    ]
+  },
+  {
+    "model": "SharedSession",
+    "check": "MissingStopsRetry",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "MailWithdrawal",
+    "check": "WithdrawalNeverCreates",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "Propose",
+      "Approve",
+      "UserDeletesTask",
+      "Withdraw"
+    ]
+  },
+  {
+    "model": "MailWithdrawal",
+    "check": "WithdrawalNeverCreates",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "PersistenceBoot",
+    "check": "BootFailureIsActionable",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "DatabaseDenied"
+    ]
+  },
+  {
+    "model": "PersistenceBoot",
+    "check": "BootFailureIsActionable",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "AdmissionJournal",
+    "check": "RetrySameIntentOnce",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "FirstSend",
+      "Admit",
+      "LoseReceiptAndReload",
+      "RepeatIntent"
+    ]
+  },
+  {
+    "model": "AdmissionJournal",
+    "check": "RetrySameIntentOnce",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "ReferenceFetch",
+    "check": "RecoveryScheduled",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "Embed",
+      "TransientFailure",
+      "NetworkReturns"
+    ]
+  },
+  {
+    "model": "ReferenceFetch",
+    "check": "RecoveryScheduled",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "RichTextRoundTrip",
+    "check": "SupportedMarkRoundTrips",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "Bold",
+      "Encode",
+      "Validate"
+    ]
+  },
+  {
+    "model": "RichTextRoundTrip",
+    "check": "SupportedMarkRoundTrips",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "SocketBootstrap",
+    "check": "OneSocketPerEditor",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "OnlineEvent",
+      "ProbeReturns",
+      "DiskReady"
+    ]
+  },
+  {
+    "model": "SocketBootstrap",
+    "check": "OneSocketPerEditor",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "SocketBootstrap",
+    "check": "UnmountReleasesAll",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "OnlineEvent",
+      "ProbeReturns",
+      "DiskReady",
+      "Unmount"
+    ]
+  },
+  {
+    "model": "SocketBootstrap",
+    "check": "UnmountReleasesAll",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "ProposalDeadline",
+    "check": "ExpiredProposalCannotBeRevised",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "Clock",
+      "Revise"
+    ]
+  },
+  {
+    "model": "ProposalDeadline",
+    "check": "ExpiredProposalCannotBeRevised",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "PreferenceMerge",
+    "check": "IndependentEditsSurvive",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "ChangeModeA",
+      "ChangeKeysB",
+      "Settle"
+    ]
+  },
+  {
+    "model": "PreferenceMerge",
+    "check": "IndependentEditsSurvive",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "ChatAbortDraft",
+    "check": "NextMessageSurvives",
+    "configuration": "pre-fix counterexample",
+    "exit": 12,
+    "trace": [
+      null,
+      "SubmitStop",
+      "TypeNext",
+      "AbortAck"
+    ]
+  },
+  {
+    "model": "ChatAbortDraft",
+    "check": "NextMessageSurvives",
+    "configuration": "fixed implementation",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "WakeEligibility",
+    "check": "WorkoutRearms",
+    "configuration": "prior scheduler",
+    "exit": 12,
+    "trace": [
+      null,
+      "MatchedWorkout",
+      "DisconnectWorkout"
+    ]
+  },
+  {
+    "model": "WakeEligibility",
+    "check": "WorkoutRearms",
+    "configuration": "audited scheduler",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "WakeEligibility",
+    "check": "OwnerRearms",
+    "configuration": "prior scheduler",
+    "exit": 12,
+    "trace": [
+      null,
+      "OwnerlessMail",
+      "McpLearnsOwner"
+    ]
+  },
+  {
+    "model": "WakeEligibility",
+    "check": "OwnerRearms",
+    "configuration": "audited scheduler",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "WakeEligibility",
+    "check": "EarlyWakeRearms",
+    "configuration": "prior scheduler",
+    "exit": 12,
+    "trace": [
+      null,
+      "FutureReminder",
+      "EarlyWake"
+    ]
+  },
+  {
+    "model": "WakeEligibility",
+    "check": "EarlyWakeRearms",
+    "configuration": "audited scheduler",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "WorkspaceRetry",
+    "check": "RetryDeadlineHonored",
+    "configuration": "prior scheduler",
+    "exit": 12,
+    "trace": [
+      null,
+      "Claim",
+      "InterveningCommit",
+      "BusyMain",
+      "FinalCommit"
+    ]
+  },
+  {
+    "model": "WorkspaceRetry",
+    "check": "RetryDeadlineHonored",
+    "configuration": "audited scheduler",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "ReviewedCalendarWake",
+    "check": "AcceptedWakeIsPrompt",
+    "configuration": "prior scheduler",
+    "exit": 12,
+    "trace": [
+      null,
+      "AdmitPlanner",
+      "Interrupt",
+      "Replay"
+    ]
+  },
+  {
+    "model": "ReviewedCalendarWake",
+    "check": "AcceptedWakeIsPrompt",
+    "configuration": "audited scheduler",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "DisconnectRecovery",
+    "check": "ClosingCanRetry",
+    "configuration": "prior scheduler",
+    "exit": 12,
+    "trace": [
+      null,
+      "Disconnect",
+      "FailCleanupAlarm",
+      "FailCleanupAlarm",
+      "FailCleanupAlarm",
+      "FailCleanupAlarm",
+      "FailCleanupAlarm",
+      "FailCleanupAlarm",
+      "FailCleanupAlarm"
+    ]
+  },
+  {
+    "model": "DisconnectRecovery",
+    "check": "ClosingCanRetry",
+    "configuration": "audited scheduler",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "TaskGraph",
+    "check": "NoTwoCycle",
+    "configuration": "original guard",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "TaskGraph",
+    "check": "NoTwoCycle",
+    "configuration": "guard mutation",
+    "exit": 12,
+    "trace": [
+      null,
+      "Next",
+      "Next"
+    ]
+  },
+  {
+    "model": "LeaseSettlement",
+    "check": "NoStaleCommit",
+    "configuration": "original guard",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "LeaseSettlement",
+    "check": "NoStaleCommit",
+    "configuration": "guard mutation",
+    "exit": 12,
+    "trace": [
+      null,
+      "Claim",
+      "CaptureReply",
+      "RenameOrRotateEpoch",
+      "Claim",
+      "Settle"
+    ]
+  },
+  {
+    "model": "MailCursor",
+    "check": "DisabledHasNoQueuedMessage",
+    "configuration": "original guard",
+    "exit": 0,
+    "trace": []
+  },
+  {
+    "model": "MailCursor",
+    "check": "DisabledHasNoQueuedMessage",
+    "configuration": "guard mutation",
+    "exit": 12,
+    "trace": [
+      null,
+      "ObserveID",
+      "Disable"
+    ]
+  }
+]

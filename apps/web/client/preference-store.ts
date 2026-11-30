@@ -1,19 +1,31 @@
 import { create } from "zustand";
 import { persist, type PersistStorage } from "zustand/middleware";
-import { defaults, readPreferences, storageKey, type Preferences } from "./preferences.ts";
+import { defaults, preferenceFieldKey, preferenceFields, readPreferences, storageKey, type Preferences } from "./preferences.ts";
 
-// Keep the existing flat JSON format readable by tabs running the previous client.
+// One storage key per preference makes simultaneous edits to different fields independent.
+let localSnapshot = defaults;
 const storage: PersistStorage<Preferences> = {
-  getItem: () => ({ state: readPreferences() }),
+  getItem: () => {
+    localSnapshot = readPreferences();
+    return { state: localSnapshot };
+  },
   setItem(name, { state }) {
     try {
-      localStorage.setItem(name, JSON.stringify(state));
+      for (const field of preferenceFields) {
+        if (JSON.stringify(state[field]) !== JSON.stringify(localSnapshot[field]))
+          localStorage.setItem(preferenceFieldKey(field), JSON.stringify(state[field]));
+      }
+      // Older clients still read the original flat snapshot.
+      localStorage.setItem(name, JSON.stringify(readPreferences()));
     } catch {
       // Keep the in-memory change when browser storage is unavailable.
+    } finally {
+      localSnapshot = state;
     }
   },
   removeItem(name) {
     try {
+      for (const field of preferenceFields) localStorage.removeItem(preferenceFieldKey(field));
       localStorage.removeItem(name);
     } catch {
       // Browser storage can be disabled.
@@ -27,7 +39,7 @@ export const usePreferences = create<Preferences>()(
 
 export function subscribePreferenceChanges() {
   const sync = (event: StorageEvent) => {
-    if (event.key === storageKey || event.key === null) void usePreferences.persist.rehydrate();
+    if (event.key === null || event.key === storageKey || event.key.startsWith(storageKey + ".")) void usePreferences.persist.rehydrate();
   };
   window.addEventListener("storage", sync);
   return () => window.removeEventListener("storage", sync);

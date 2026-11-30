@@ -128,13 +128,6 @@ export class MailAttention {
           mail.source,
         );
       };
-      if (!action || (action.withdraw && prior?.status !== "applied")) {
-        await this.commit(() => {
-          this.inbox.publish("notification", { id: item, title, body, source: mail.source }, owner);
-          publish();
-        });
-        continue;
-      }
       let taskId = digestUuid(key);
       if (prior && old) {
         const previous = this.sql
@@ -145,9 +138,16 @@ export class MailAttention {
           .one();
         if (previous.id) taskId = previous.id;
       }
-      const saved = this.sql
+      const saved = action && this.sql
         .exec<{ document: string }>("SELECT document FROM task WHERE id=?", taskId)
         .toArray()[0];
+      if (!action || (action.withdraw && (prior?.status !== "applied" || !saved))) {
+        await this.commit(() => {
+          this.inbox.publish("notification", { id: item, title, body, source: mail.source }, owner);
+          publish();
+        });
+        continue;
+      }
       const due = action.due ? { type: "day", date: action.due } : undefined;
       const command = saved
         ? {

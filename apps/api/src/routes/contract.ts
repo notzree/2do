@@ -1,3 +1,5 @@
+import { sharedSessionOperations } from "./shared-session-operations.ts";
+import { sharedDayOperations } from "./shared-days.ts";
 import { workspaceOperations } from './agents-workspace.ts';
 import { deviceReceiptOperation } from "../agents/device-receipt.ts";
 import { inboxOperations } from "./agent-inbox.ts";
@@ -37,6 +39,7 @@ export const publicOperations = {
 
 export const plannerOperations = {
   ...workspaceOperations,
+  ...sharedDayOperations,
   ...inboxOperations,
   ...reminderOperations,
   ...reportOperations,
@@ -59,6 +62,7 @@ export function openApiDocument() {
   });
   for (const route of Object.values({
     ...publicOperations,
+    ...sharedSessionOperations,
     ...plannerOperations,
     ...connectionOperations,
   })) {

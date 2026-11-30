@@ -1,5 +1,6 @@
 import { reportingDay } from "../interfaces/plugin-reports.ts";
-import type { TaskSubtype, TaskSubtypeDefinition } from "../interfaces/task-plugins.ts";
+import { recordedActivity, usesRecording } from "../plugins/recorded-activity.ts";
+import type { TaskDetails, TaskSubtype, TaskSubtypeDefinition } from "../interfaces/task-plugins.ts";
 import {
   actionInputSchema,
   type PluginData,
@@ -88,6 +89,7 @@ export class PluginWorkflows {
     task: Task,
     subtype: TaskSubtype,
     installationEpoch: string,
+    wearable?: TaskDetails["wearable"],
   ): WorkflowDetails | undefined {
     const definition = this.types.get(subtype.typeId)?.definition;
     if (!definition?.workflow) return;
@@ -103,6 +105,11 @@ export class PluginWorkflows {
       pending,
       this.effectIds,
     );
+    if (definition.id === "fitness.activity" && wearable && usesRecording(wearable, view.status)) {
+      view.status = "Recorded";
+      view.properties = recordedActivity(wearable).properties(current.timeZone);
+      view.actions = [];
+    }
     return {
       typeId: definition.id,
       installationEpoch,
@@ -312,7 +319,8 @@ export class PluginWorkflows {
           return { commandId: command.commandId, workflowRevision: receipt.workflowRevision };
         }
         const subtype = this.subtypes.subtypes(taskId, task.title).find((s) => s.typeId === typeId);
-        const view = subtype && this.describe(task, subtype, epoch);
+        const wearable = typeId === "fitness.activity" ? this.subtypes.wearables([taskId]).get(taskId) : undefined;
+        const view = subtype && this.describe(task, subtype, epoch, wearable);
         if (
           !view ||
           view.installationEpoch !== command.installationEpoch ||

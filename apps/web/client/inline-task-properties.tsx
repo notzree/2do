@@ -12,11 +12,13 @@ import { WorkflowActions } from "./workflow-actions.tsx";
 function TypePicker({
   definitions,
   records,
+  recording,
   save,
   refresh,
 }: {
   definitions: Subtype[];
   records: TaskSubtype[];
+  recording?: TaskDetails["wearable"];
   save: (id: string, input: WriteTaskSubtype) => Promise<void>;
   refresh: () => void;
 }) {
@@ -39,7 +41,7 @@ function TypePicker({
             <span
               key={type.id}
               className="property-chip"
-              title={record.source === "automatic" ? "Inferred by Clef" : "User-confirmed"}
+              title={recording?.origin === "created" && type.id === "fitness.activity" ? "Recorded by Fitbit" : record.source === "automatic" ? "Inferred by Clef" : "User-confirmed"}
             >
               {type.label}
               <button
@@ -195,6 +197,7 @@ export function InlineTaskProperties({
       <TypePicker
         definitions={definitions}
         records={details.subtypes}
+        recording={details.wearable}
         save={save}
         refresh={refresh}
       />
@@ -206,6 +209,7 @@ export function InlineTaskProperties({
             {record?.data && attached.length > 1 && <h4>{definition.label}</h4>}
             <SubtypeCard
               definition={definition}
+              recorded={definition.id === "fitness.activity" && details.wearable?.origin === "created"}
               subtype={record}
               layout="properties"
               refresh={refresh}

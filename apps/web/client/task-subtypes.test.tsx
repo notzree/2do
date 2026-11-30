@@ -248,3 +248,35 @@ it.each(["manual", "automatic"] as const)(
     expect(markup).toContain(source === "manual" ? "User-confirmed" : "Inferred by Clef");
   },
 );
+
+it("shows Fitbit actuals in the notebook and inspector for an imported activity", () => {
+  const client = new QueryClient();
+  const typeId = "fitness.activity";
+  client.setQueryData(["planner", "plugins"], [{
+    id: "fitness", label: "Fitness", enabled: true, subtypes: [{
+      id: typeId, label: "Activity", schemaVersion: 1,
+      editor: [{ fields: [{ key: "distanceKm", kind: "number", label: "Planned distance (km)", min: 0 }] }],
+    }],
+  }]);
+  client.setQueryData(["planner", "details", task.id], {
+    task, classification: "idle",
+    wearable: { origin: "created", activity: "treadmill walk", minutes: 28.5, km: 2.45 },
+    subtypes: [{ typeId, schemaVersion: 1, revision: crypto.randomUUID(), source: "manual", data: { activity: "Treadmill walk" } }],
+    workflows: [{ typeId, status: "Recorded", actions: [], properties: [
+      { label: "Active time", value: "28.5 min" }, { label: "Distance", value: "2.45 km" },
+    ] }],
+  });
+  for (const layout of ["inline", "inspector"]) {
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        {layout === "inline" ? <InlineTaskProperties task={task} active inspect={() => {}} /> :
+          <TaskSubtypes task={task} active openPlugins={() => {}} />}
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("Recorded");
+    expect(html).toContain("28.5 min");
+    expect(html).toContain("2.45 km");
+    expect(html).not.toContain("Planned distance");
+    expect(html).not.toContain("Log activity");
+  }
+});

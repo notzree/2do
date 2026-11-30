@@ -4,7 +4,7 @@ import type { Task } from "@2do/api/plan";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { slashKeyDown, slashPlugin, type SlashActions } from "./slash-editor.ts";
-import { pageQuery } from "./query.ts";
+import { api, getVerifiedScope, pageQuery } from "./query.ts";
 import { SlashSuggestions } from "./slash-suggestions.tsx";
 import { newSideChat, selectChat, sendChat, useChats } from "./chats.ts";
 import {
@@ -117,6 +117,7 @@ export function DayEditor({
 				<CarryoverShadow key={task.id} task={task} day={date} />
 			)}
 			{scheduled.length > 0 && <TaskList day={day} tasks={scheduled} {...actions} />}
+			{focused && <OpenSharedDay buffer={buffer} date={date} />}
 			{focused && <h2 className="day-section-title" data-contents-label="Notes" tabIndex={-1}>Notes</h2>}
 			{state.generation !== null ? (
 				<WritingSurface
@@ -157,6 +158,32 @@ export function DayEditor({
 			)}
 			{state.backupWarning && <div className="page-error" role="status">{state.backupWarning}</div>}
 		</article>
+	);
+}
+
+function OpenSharedDay({ buffer, date }: { buffer: DayBuffer; date: string }) {
+	const [error, setError] = useState("");
+	async function open() {
+		try {
+			const scope = getVerifiedScope();
+			if (!scope) throw new Error("Reload to verify the active planner.");
+			const { data } = await api.POST("/api/shared-days/{owner}/{day}/open", {
+				params: { path: { owner: "me", day: date } },
+				headers: { "X-Planner-Scope": scope },
+			});
+			await buffer.flush();
+			if (buffer.hasChanges || buffer.getState().status !== "Saved")
+				throw new Error("Save this draft before opening the shared editor.");
+			if (data) location.assign("/app/shared/" + data.owner + "/" + date);
+		} catch (reason) {
+			setError(reason instanceof Error ? reason.message : "Could not open the shared editor.");
+		}
+	}
+	return (
+		<>
+			<button type="button" onClick={() => void open()}>Open shared editor</button>
+			{error && <p role="alert">{error}</p>}
+		</>
 	);
 }
 

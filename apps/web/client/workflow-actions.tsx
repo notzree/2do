@@ -307,6 +307,9 @@ export function WorkflowActions({
   return (
     <div className={compact ? "property-actions" : "plugin-workflow"}>
       {!compact && <p role="status">{workflow.status}</p>}
+      {!compact && !!workflow.properties?.length && <dl className="type-values">
+        {workflow.properties.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value ?? "Not logged"}</dd></div>)}
+      </dl>}
       {workflow.actions.map((action) => (
         <ActionForm
           key={action.id}

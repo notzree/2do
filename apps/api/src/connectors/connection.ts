@@ -44,6 +44,18 @@ export type ConnectorEnv = GoogleSecrets & {
 const disabled = { importEvents: false, exportEvents: false };
 const minute = 60_000;
 const day = 86_400_000;
+const healthPlannerTracking = "health-planner-tracking";
+
+function grantedHealth(requested: HealthOptions, permissions: string[]): HealthOptions {
+  const recovery = requested.recovery && permissions.some(s => s === sleepScope || s === vitalsScope);
+  const activity = scopes("google-health", disabled).every(s => permissions.includes(s));
+  return {
+    recovery,
+    chatRecovery: recovery && requested.chatRecovery,
+    trackWorkouts: activity && requested.trackWorkouts,
+  };
+}
+
 interface Pending {
   state: string;
   codeVerifier: string;
@@ -106,7 +118,11 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
     return this.ctx.id.toString();
   }
   private grant() {
-    return this.kv.get<Grant>("grant");
+    const grant = this.kv.get<Grant>("grant");
+    if (grant?.kind !== "google-health") return grant;
+    // Existing grants may have recorded requested options after only partial consent.
+    const health = grantedHealth(grant.health ?? defaultHealthOptions, grant.permissions);
+    return { ...grant, health, trackSince: health.trackWorkouts ? grant.trackSince : undefined };
   }
   private readonly watches = new CalendarWatches(this.ctx.storage.kv, this.ctx.id.toString());
   private tail: Promise<unknown> = Promise.resolve();
@@ -179,7 +195,10 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
       if (previous && previous.sub !== identity.sub)
         return "Disconnect the current account before choosing another.";
       const permissions = (tokens.scope ?? "").split(" ");
-      if (!(p.health?.recovery && permissions.some(s=>s===sleepScope || s===vitalsScope)) && !scopes(p.kind, p.options).every((s) => permissions.includes(s)))
+      const health = p.kind === "google-health"
+        ? grantedHealth(p.health ?? defaultHealthOptions, permissions)
+        : undefined;
+      if (!health?.recovery && !scopes(p.kind, p.options).every(s => permissions.includes(s)))
         return "The selected feature permissions were not granted.";
       const token = tokens.refresh_token
         ? await seal(tokens.refresh_token, this.env.GOOGLE_TOKEN_KEY!, this.id)
@@ -197,8 +216,8 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
         generation: crypto.randomUUID(),
         token,
         permissions,
-        agentClient:p.agentClient, health:p.health,
-        trackSince:p.health?.trackWorkouts ? previous?.trackSince ?? Date.now() : undefined,
+        agentClient:p.agentClient, health,
+        trackSince:health?.trackWorkouts ? previous?.trackSince ?? Date.now() : undefined,
         mailSuggestionsSince:p.kind==='gmail' && (!previous || (previous.reconnectRequired && previous.mailSuggestionsSince!==undefined)) ? Date.now() : previous?.mailSuggestionsSince,
         options: p.kind === "google-calendar" ? p.options : disabled,
         error: undefined,
@@ -218,14 +237,17 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
           }
           this.kv.delete("mail-next-read");
         }
-        if(p.kind==='google-health') this.recovery().restrict(p.health?.recovery ? permissions : []);
+        if (health) {
+          this.kv.delete(healthPlannerTracking);
+          this.recovery().restrict(health.recovery ? permissions : []);
+        }
         this.kv.put("grant", grant);
         this.kv.delete("scan");
         resetWorkoutScan(this.kv);
         await tx.setAlarm(Date.now());
       });
       if(grant.kind==="gmail") await this.plannerFor(grant).setMailConsent(grant.mailSuggestionsSince ?? null,grant.agentClient ? grant.generation : null);
-      if(grant.kind==='google-health') await this.env.USER_PLANNER.get(this.env.USER_PLANNER.idFromString(grant.planner)).setWorkoutTracking(grant.sub,grant.trackSince ?? null);
+      if (grant.kind === "google-health") await this.syncWorkoutTracking(grant);
       await this.reportExportPermission(grant, grant.options.exportEvents);
       return null;
     });
@@ -253,6 +275,15 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
   }
   private recovery() {
     return new RecoveryStore(this.ctx.storage);
+  }
+  private async syncWorkoutTracking(grant: Grant) {
+    const since = grant.trackSince ?? null;
+    const confirmed = this.kv.get<{ account: string; since: number | null }>(healthPlannerTracking);
+    if (confirmed?.account === grant.sub && confirmed.since === since) return;
+    await this.plannerFor(grant).setWorkoutTracking(grant.sub, since);
+    // The grant and its alarm already exist. A lost reply or restart replays this
+    // idempotent RPC before another workout page is imported.
+    this.kv.put(healthPlannerTracking, { account: grant.sub, since });
   }
   recoveryDays(from: string, to: string, chat = false) {
     recoveryRange.parse({ from, to });
@@ -285,23 +316,18 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
       const g = this.grant();
       if (g?.kind !== "google-health" || this.kv.get("closing") || g.reconnectRequired)
         return false;
-      if (options.recovery && !g.permissions.some((s) => s === sleepScope || s === vitalsScope))
+      const health = grantedHealth(options, g.permissions);
+      if (options.recovery !== health.recovery || options.trackWorkouts !== health.trackWorkouts)
         return false;
-      if (
-        options.trackWorkouts &&
-        !scopes(g.kind, g.options).every((s) => g.permissions.includes(s))
-      )
-        return false;
-      g.trackSince = options.trackWorkouts ? (g.trackSince ?? Date.now()) : undefined;
-      g.health = { ...options, chatRecovery: options.recovery && options.chatRecovery };
-      await this.env.USER_PLANNER.get(
-        this.env.USER_PLANNER.idFromString(g.planner),
-      ).setWorkoutTracking(g.sub, g.trackSince ?? null);
+      g.trackSince = health.trackWorkouts ? (g.trackSince ?? Date.now()) : undefined;
+      g.health = health;
       await this.ctx.storage.transaction(async (tx) => {
+        this.kv.delete(healthPlannerTracking);
         this.kv.put("grant", g);
-        this.recovery().restrict(options.recovery ? g.permissions : []);
+        this.recovery().restrict(health.recovery ? g.permissions : []);
         await tx.setAlarm(Date.now());
       });
+      await this.syncWorkoutTracking(g);
       return true;
     });
   }
@@ -331,12 +357,17 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
     return this.run(() => this.closeConnection());
   }
   private async closeConnection() {
+    await this.scheduleDisconnectRetry();
+    await this.finishDisconnect();
+  }
+  private async scheduleDisconnectRetry() {
     await this.ctx.storage.transaction(async (tx) => {
+      const attempts = this.kv.get<number>("close-attempts") ?? 0;
+      this.kv.put("close-attempts", attempts + 1);
       this.kv.put("closing", true);
       this.kv.delete("pending");
-      await tx.setAlarm(Date.now() + minute);
+      await tx.setAlarm(Date.now() + Math.min(60, 2 ** Math.min(attempts, 6)) * minute);
     });
-    await this.finishDisconnect();
   }
   private async finishDisconnect() {
     const g = this.grant();
@@ -372,6 +403,7 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
     this.cachedAuth = undefined;
     this.mailJobs = undefined;
     await this.ctx.storage.deleteAll();
+    await this.ctx.storage.deleteAlarm();
   }
   async calendarNotice(channel: string, secret: string, resource: string) {
     if (
@@ -660,7 +692,13 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
   async alarm() {
     await this.run(async () => {
       if (this.kv.get("closing")) {
-        await this.finishDisconnect();
+        await this.scheduleDisconnectRetry();
+        try {
+          await this.finishDisconnect();
+        } catch {
+          // The persisted alarm owns cleanup backoff, including across object restarts.
+          console.warn("Google connector disconnect cleanup will retry");
+        }
         return;
       }
       const g = this.grant();
@@ -681,9 +719,8 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
             delay = await this.calendars(g, googleCalendar(auth));
             break;
           case "google-health": {
-            const planner = this.env.USER_PLANNER.get(
-              this.env.USER_PLANNER.idFromString(g.planner),
-            );
+            await this.syncWorkoutTracking(g);
+            const planner = this.plannerFor(g);
             const summary = g.health?.recovery
               ? await this.recovery().sync(auth, g.permissions, Date.now())
               : undefined;
@@ -825,7 +862,13 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
       if (awaitsProvider) {
         const g = this.grant()!;
         const planner = this.env.USER_PLANNER.get(this.env.USER_PLANNER.idFromString(g.planner));
-        if (await planner.calendarActionReceipt(receiptId)) return "awaiting-provider" as const;
+        const receipt = await planner.calendarActionReceipt(receiptId);
+        if (receipt) {
+          if (receipt === "awaiting-provider") await this.wake();
+          // The planner owns the final inbox outcome, including a callback that already arrived.
+          this.kv.put(key, "awaiting-provider");
+          return "awaiting-provider" as const;
+        }
       }
       if (action.op === "calendarSyncDirections") {
         const same = (a: Directions, b: Directions) =>

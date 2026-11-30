@@ -21,7 +21,7 @@ export { PlannerError } from "./planner-error.ts";
 export class Planner implements PlanReader {
 	constructor(
 		private readonly db: PlannerDatabase,
-		private readonly onTaskChanged?: (task: Task, previous?: Task, rawInput?: string) => void,
+		private readonly onTaskChanged?: (task: Task, previous?: Task, rawInput?: string, classify?: boolean) => void,
 		readonly titleZone: (id?: string) => string = () => "UTC",
 		private readonly beforeTaskRemoved?: (id: string) => void,
 	) {}
@@ -108,7 +108,7 @@ export class Planner implements PlanReader {
 			return parent;
 		});
 	}
-	create(input: CreateTask, rawInput?: string, timing: TaskTiming = {}, { siblingOrder, capturedOn }: { siblingOrder?: number; capturedOn?: string } = {}): Task {
+	create(input: CreateTask, rawInput?: string, timing: TaskTiming = {}, { siblingOrder, capturedOn, classify }: { siblingOrder?: number; capturedOn?: string; classify?: boolean } = {}): Task {
 		return this.db.transaction(() => {
 			const { placement, titleContext: context, id = crypto.randomUUID(), ...fields } = input;
 			if (this.db.task(id)) throw new PlannerError(409, "Task ID already exists");
@@ -142,11 +142,11 @@ export class Planner implements PlanReader {
 				this.db.link(before ? { from: id, to: anchor } : { from: anchor, to: id });
 			}
 			this.db.advanceRevision();
-			this.onTaskChanged?.(task, undefined, rawInput);
+			this.onTaskChanged?.(task, undefined, rawInput, classify);
 			return task;
 		});
 	}
-	update(id: string, patch: PatchTask, timing: TaskTiming = {}) {
+	update(id: string, patch: PatchTask, timing: TaskTiming = {}, { classify }: { classify?: boolean } = {}) {
 		return this.db.transaction(() => {
 			const previous = this.get(id);
 			if (patch.revision !== previous.revision)
@@ -172,7 +172,7 @@ export class Planner implements PlanReader {
 			if (patch.parentId !== undefined) this.checkParent(id, updated.parentId);
 			this.db.update(updated);
 			this.db.advanceRevision();
-			this.onTaskChanged?.(updated, previous);
+			this.onTaskChanged?.(updated, previous, undefined, classify);
 			return updated;
 		});
 	}

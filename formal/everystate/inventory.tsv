@@ -1,0 +1,257 @@
+File	SHA256	Direct models	Detected sites	Source responsibility
+.github/workflows/workers.yml	03dd0ded1e3a91917f27eed57cf1961f48d494e0cb5201d12ecdc776ce4d08e6	—	0	build, configuration or schema
+apps/api/drizzle.config.ts	9d71f596aaf1f5162d81c75ee7ae842222d8f8a17d67725cbdd4f6871c50a6fd	—	0	build, configuration or schema
+apps/api/drizzle/0000_planner.sql	663093b02bc6e20160c238b004a8f1e55533f498b2a5a8ff0a5cee1b0a0f763f	—	0	build, configuration or schema
+apps/api/drizzle/0001_notebook_capture.sql	daf0e7681a4e06fa7b726f3ee8be674e82d0a10940b5d8b842933eba3848a1b7	—	0	build, configuration or schema
+apps/api/drizzle/0002_classification_input.sql	f09d88cc260e4cf03befc41ef9bda535f59732ff83c3ccaf3667fec52524c460	—	0	build, configuration or schema
+apps/api/drizzle/0003_classification_result.sql	34ccc7864eaff01bd3d2ea639c53a3d7f414a2f5fec4e8e2ae171d8bf4f11fc0	—	0	build, configuration or schema
+apps/api/drizzle/0004_time_proposals.sql	c659e1a34362bfeb1876153fffc8ba9f786454fbd6097271b8c6ab826b5ae217	—	0	build, configuration or schema
+apps/api/drizzle/0005_capture_classification_source.sql	3353e26fe6f8cc5f3474a6339a7cd4fc59d34890ffca785be595a2274d14e83b	—	0	build, configuration or schema
+apps/api/drizzle/0006_plugin_workflows.sql	9ccfc12b31b0fad2f8c9f1b8d4e82d9ea229065cbda1644d44187d6863bd6938	—	0	build, configuration or schema
+apps/api/drizzle/0007_subtype_extraction.sql	b707bcde494cbec4e800c99d031e27c9f29431115311fd6fa80b2020666b0929	—	0	build, configuration or schema
+apps/api/drizzle/0008_calendar_links.sql	abb7af8a6ff308f79049a9810f9e5e5b630c4cc799242546a140646a9e24f197	—	0	build, configuration or schema
+apps/api/drizzle/0009_planner_goals.sql	9f029b71dab0c37ff6fe2fbf48509e383aa4c50f87c5e8f894168d5c50735e39	—	0	build, configuration or schema
+apps/api/drizzle/0010_preserve_confirmed_logs.sql	97aca845a08947a338bc791f1361227e9cd51dfdb6268a9fd4065cb736a46904	—	0	build, configuration or schema
+apps/api/drizzle/0011_agent_inbox.sql	64055794728584f02043e94445e14c739d747e950296f5fc7170b7cd7e88e513	—	0	build, configuration or schema
+apps/api/drizzle/0012_agents_workspace.sql	caed6110165cc96cfd0b58ea58fc5d209785de3ab35175d18c54e4d3543c92e0	—	0	build, configuration or schema
+apps/api/drizzle/0013_workspace_records.sql	756b8ac24580f86373653ed6a8a31748a60fa490f62d560de2235f69fb77357f	—	0	build, configuration or schema
+apps/api/drizzle/0014_connected_workouts.sql	4acf5d7c50d280bcef14f42f9102893c11b5ed30e28cc219c02ded0ad806a921	—	0	build, configuration or schema
+apps/api/drizzle/0015_chat_model_settings.sql	560dd3f8b86678c4092cf8af910938675d446238d1fbc72269e00252b47a9df7	—	0	build, configuration or schema
+apps/api/drizzle/0016_connector_activity.sql	fd819d34caaa735118177a7f05177e40f54a53e74b4d0dae4fdfcb68346af755	—	0	build, configuration or schema
+apps/api/drizzle/0017_workout_reconciliation.sql	8f74ad1656d378fa69118508ed3cc0c3b0c92e8d87c7b621ddcbac10e6914be6	—	0	build, configuration or schema
+apps/api/drizzle/migrations.js	787cb6512654b1c048fa6597df06cb4dac360b12a46ca0d06d85f1059c09fff9	Migration	0	source-linked protocol (model abstracts this file)
+apps/api/flue.config.ts	55b0e717bd9c335e46ce2808319899378f38663b5c8797b94d1d1ee09867c02d	—	0	build, configuration or schema
+apps/api/src/access.ts	9c88b72e9d21a5b48046384ffb874f31fc47f6094572f16c7d75fb3f941350e6	SharedMembership	1	source-linked protocol (model abstracts this file)
+apps/api/src/agents/chat-calendar.ts	84bdde2c7068f9f86a0174b098810f0379fff2ad155d05d2322420436f228207	—	0	projection, wrapper, or no detected storage
+apps/api/src/agents/chat-identity.ts	03cbf7581f3470596e6078161fdc9772a41a4951c1714c23f2513a891cac428a	—	0	projection, wrapper, or no detected storage
+apps/api/src/agents/chat-provider.ts	7bdc4b71c1a24c6e1c1f34ec1e7dca943fb9c4b1225ab3ab1b1795acf5b17329	TurnScope	0	source-linked protocol (model abstracts this file)
+apps/api/src/agents/copilot.ts	cf257cc52f882037f68a5d40092de50adf0c913add713e24c86711c0bf3ae3d8	—	7	implementation or UI state: see sites and audit map
+apps/api/src/agents/device-receipt.ts	a1511f053c36523c7f69b0846341e4f2528e3c65d3b959bc2c17e2cf9355a7c4	DeviceAction	0	source-linked protocol (model abstracts this file)
+apps/api/src/agents/dispatch-reminder-brief.ts	fa88611ae5a7f8d1785e78d80d7a11396dcc2ffa3a478883de377ddffc76ec5b	RoutineAdmission	0	source-linked protocol (model abstracts this file)
+apps/api/src/agents/dispatch-routine.ts	b6768acfeea7c1dbc5572a8c374f65677b5026b1d2733d63332b6a02ac42801a	RoutineAdmission	0	source-linked protocol (model abstracts this file)
+apps/api/src/agents/gmail-history.ts	3e8bc17970114f707295ba97b3a5504f5a290742b354ff30ea8ddf4fe89d15e4	TurnScope	3	source-linked protocol (model abstracts this file)
+apps/api/src/agents/inbox-resume.ts	b3971649cc7e10f58347629069155b770ce4bfc7172668741cab1e6b077a4016	—	0	projection, wrapper, or no detected storage
+apps/api/src/agents/reminder-brief.ts	99303d2d27fb62d7cad1fd5fb62108634b3d76bb4a57953fd6c40d00723c2ad7	—	0	projection, wrapper, or no detected storage
+apps/api/src/agents/report-milestone.ts	91ba04dd022b9146a7c60d791ed2842b6eabc9163f8d8991d312203d6efe83bd	—	0	projection, wrapper, or no detected storage
+apps/api/src/agents/scheduled-routine.ts	7d80cd4d4bbe7d560583063f6252be75c956796c1223fa763072d475e9ec1a86	RoutineAdmission	3	source-linked protocol (model abstracts this file)
+apps/api/src/agents/workspace-command.ts	422bb5cbdf5672ac2f67fa6d7a7aa98e554ef068391e7e10cb562066e39668c9	—	0	projection, wrapper, or no detected storage
+apps/api/src/agents/workspace-runtime.ts	216daef2f0c75e40c694b409ccaafa07a831e803fe18b57659b6a956ba0e211e	AgentFlight	3	source-linked protocol (model abstracts this file)
+apps/api/src/app.ts	14f51e6c50825b4cf7c370a93ca158f4434c639f13c70b129180895b85af46a2	—	11	implementation or UI state: see sites and audit map
+apps/api/src/classifiers/clef.ts	a7476987d5c8844a10f4df172c533c0cd9b973575dd338165827d05ee31140e9	ClassifierAdapters	3	source-linked protocol (model abstracts this file)
+apps/api/src/cloudflare.ts	ee0a4079c4d06aa982eda7ac0cf850597ac66ec6fe6f2e2cc6cc56564273aab5	—	0	projection, wrapper, or no detected storage
+apps/api/src/connectors/agent-connection.ts	cf5c47ac87113e93a972bd103674aa434badc9c6b2ebbb52cde943b3516d05dd	—	4	implementation or UI state: see sites and audit map
+apps/api/src/connectors/auth.ts	7d1aaaeaafcbeb1881da07b4492485e357d4bdec5ac7c6e92a97c9ce98c8952d	ConsentCursor	0	source-linked protocol (model abstracts this file)
+apps/api/src/connectors/calendar-watches.ts	2dc648e524a80b0b2a40a47ff322224a6df5b6605c5f3f8a203f0c4d3f621591	CalendarScan,WatchRotation	7	source-linked protocol (model abstracts this file)
+apps/api/src/connectors/connection-guide.ts	263fcc179ac5f484d6eac0fd9e4bdae62fc0ff5f1f187b8f930e4068928ed20b	—	4	implementation or UI state: see sites and audit map
+apps/api/src/connectors/connection.ts	9e7c0b581f6f0f2f76535b29de2d04b81937f13611bfa4877874996cd30d18a9	HealthTracking,CalendarSync,CalendarScan,ConsentCursor,MailCursor,RecoveryFeed,CalendarDeletion,ReviewedCalendarWake,DisconnectRecovery	109	source-linked protocol (model abstracts this file)
+apps/api/src/connectors/gmail-history.ts	b24675113339b65114a7f92799697f46825c7ac9c2a295a90cac7d7f0e211197	—	2	implementation or UI state: see sites and audit map
+apps/api/src/connectors/google-health.ts	4cfe202d0d3ea3fcc3730d2f66a4bcdd4bc079c33e8cbad0f4458b64b686a837	—	0	projection, wrapper, or no detected storage
+apps/api/src/connectors/google.ts	e00f6efa5746834866f3ed878f69de1efe0cb164f2e1486329e44685a3fc1a15	—	5	implementation or UI state: see sites and audit map
+apps/api/src/connectors/inbox-actions.ts	8cec251c62ed15a213453ac45fee733b4591263f6141137b9087acb259576b4c	ReceiptGroup	0	source-linked protocol (model abstracts this file)
+apps/api/src/connectors/mail-candidate.ts	37bd8a433e78e9435884543bbc0c2cf06bb1e0117831e2bedc643a01988ab798	—	2	implementation or UI state: see sites and audit map
+apps/api/src/connectors/mail-intake.ts	b5bd48a46bf8a8fc54ac37accbe918ee0edd6ffce2eb3c274cd463ebc0ffdf01	MailCursor	2	source-linked protocol (model abstracts this file)
+apps/api/src/connectors/mail-suggestions.ts	eb1553c4c93263a0d35eb544fd1c8058c369cca3666daacaea1e2c7c318fd111	MailCursor	6	source-linked protocol (model abstracts this file)
+apps/api/src/connectors/mail-triage.ts	fb3ed4ca229ebdca18564c03c3f194673b2f78e2614210e106b43f899baac71e	—	0	projection, wrapper, or no detected storage
+apps/api/src/connectors/recovery.ts	cd8723b4d95803885b97114607aef2e89cf899ca0d7818124e43534c9ea1e6d4	RecoveryFeed	19	source-linked protocol (model abstracts this file)
+apps/api/src/connectors/router.ts	12a16081bd73ace75bd1f906a6f4bdfa512faf1274e48d02164d8df59265fdbd	ConsentCursor,WatchRotation	6	source-linked protocol (model abstracts this file)
+apps/api/src/connectors/workout-intake.ts	66000b8d43dbc1e674f8b7f64107d038b658eb0649a8c9f014d6a60c3537d664	WorkoutSweep	10	source-linked protocol (model abstracts this file)
+apps/api/src/connectors/workout-reconciliation.ts	769ebd1b53cd11229bde49efe3eb0de2327b4cb46b9cda21a3ed33fd1efe908f	WorkoutMatch	4	source-linked protocol (model abstracts this file)
+apps/api/src/core/agent-approval.ts	350d7081ef13115b35831758dbf3506b1bd36758c54f5fac9b2585cd2aa1ed22	InboxDecision	6	source-linked protocol (model abstracts this file)
+apps/api/src/core/agent-calendar-receipts.ts	6086cf42c9e6cb411d7c40f7907c113204cc33f01cde302fd354680395a32230	InboxDecision,ReceiptGroup,ReviewedCalendarWake	7	source-linked protocol (model abstracts this file)
+apps/api/src/core/agent-inbox.ts	aa5952db2ec9ab5ce437112e9e0115d3c54517384693b1e8cd12675127a35a98	MailWithdrawal,InboxDecision,ProposalDeadline,DeviceAction,Elicitation,SideEffectPreview	53	source-linked protocol (model abstracts this file)
+apps/api/src/core/agent-keys.ts	ea4e3513be9f6dca288fb53dbc39346a6c2d2f78c31bd49e7f0b9f4bcc6862e8	—	0	projection, wrapper, or no detected storage
+apps/api/src/core/agents-workspace.ts	f91a7321dedfc8743436d392e1411e423e7e440398d62f0aaf25425c7bb1688e	AgentFlight,ChatDirectory,TurnScope	9	source-linked protocol (model abstracts this file)
+apps/api/src/core/calendar-sync.ts	942e35379d9aca390c113eed6f22caa8c17e150ab31d4000a7e1dad44bff5967	CalendarSync,CalendarScan,CalendarDeletion	24	source-linked protocol (model abstracts this file)
+apps/api/src/core/carryover.ts	7693c64665d4ff97c67baae53127cb227286b930f0abd0c53ce994ba8cd6fdf4	CarryoverDay	5	source-linked protocol (model abstracts this file)
+apps/api/src/core/goals.ts	397295ac2a7219eae4fec78998cb27e49a1e8563e0762a5ef4b44cc339fd570d	GoalRevision	11	source-linked protocol (model abstracts this file)
+apps/api/src/core/mail-attention.ts	fc4612c41bf7dcdbc39f48972578537e961e72fbfb15270f21acffd83d10e377	MailWithdrawal,WakeEligibility	12	source-linked protocol (model abstracts this file)
+apps/api/src/core/notebook.ts	ff1d678611a2300e1e23b2163774be0f64b57419ccd0cef81a9d339b6f622c7a	NotebookReadOrdering,PageCommit	4	source-linked protocol (model abstracts this file)
+apps/api/src/core/planner-error.ts	b485e82bd9c5a10b42f93b071d76f0e50cf30eda18d1cde5e76003a5d6751ae6	—	1	implementation or UI state: see sites and audit map
+apps/api/src/core/planner.ts	eedfcd3388777aec277334ae0b49f6f39fd14b057b7c72cae2fbc4d2b83e2c15	RefLabels,TaskGraph,TaskTree,SubtaskOrder	15	source-linked protocol (model abstracts this file)
+apps/api/src/core/plugin-reports.ts	4a484d43c2ed0ef25eaaec9be10bd28c1b1316980a375d8f260583bdaee690db	PluginMetrics	7	source-linked protocol (model abstracts this file)
+apps/api/src/core/plugin-workflows.ts	e5b68b38cc37d6745df94d752468b40502925ef570a5df6124a6600916709545	LeaseSettlement,WorkflowLifecycle,Migration,CommandBuffer,LeaseProgress	11	source-linked protocol (model abstracts this file)
+apps/api/src/core/reminder-push.ts	e3a8d60e8387e5d162195186a42dbb728a6f3ea188f80e98364942d0e96375f2	Occurrence	1	source-linked protocol (model abstracts this file)
+apps/api/src/core/reminders.ts	6de69e41ab65e9391c0aeae98c1239a2060d10c235a60bb0465a26286e8f1bb3	DevicePush,Occurrence,RoutineAdmission,TimeQuiet,WakeEligibility	54	source-linked protocol (model abstracts this file)
+apps/api/src/core/review.ts	33c9c8dda4a32874c0aa42424d4fe443197108cb7d5fa596ccfa9c49fdf13242	InboxDecision,ReviewUndo	11	source-linked protocol (model abstracts this file)
+apps/api/src/core/shared-day-document.ts	3c61015a5713c931ddc8e5cbf535b47676198ff69e00070fd089fc87cf3fafe6	RichTextRoundTrip	1	source-linked protocol (model abstracts this file)
+apps/api/src/core/shared-days.ts	d2f41fdfefb3573683a8028e7f48b246f43a920385b77c541fa00bd7af4c8a19	RoomInitialization,RefLabels,SharedSession,RichTextRoundTrip,SharedMembership,SharedReplay	30	source-linked protocol (model abstracts this file)
+apps/api/src/core/shared-presence.ts	6c1f3f311b30b5c65efc46829105a55d327961756fdd7eb65149d1947e4d5c11	CursorPresence	0	source-linked protocol (model abstracts this file)
+apps/api/src/core/subtype-extraction.ts	624b02f083fa2cdf4b3ce983399dcd2dc4a1cfcb60ae0c8562cb78093e95ed55	LeaseSettlement,LeaseProgress	3	source-linked protocol (model abstracts this file)
+apps/api/src/core/task-classification.ts	ab564c038a02e1639d2b5971a728f79665a54958b1f006fb56c0da19e841a0fe	LeaseSettlement,ClassifierAdapters,LeaseProgress	4	source-linked protocol (model abstracts this file)
+apps/api/src/core/task-days.ts	7d240ee2c6b476943033159ab8661321d03a51c0d4f1f3be7b8911913aca4d36	CarryoverDay	3	source-linked protocol (model abstracts this file)
+apps/api/src/core/task-plugins.ts	c46e292bcd7f6c4757535ed06ffeabec2d49b2d9e6cf11d4b02f315ecd1156f5	WorkflowLifecycle	10	source-linked protocol (model abstracts this file)
+apps/api/src/core/task-summaries.ts	0d992380f512f01316444d8c8a09310fcc8c18eb6c054a867378ce1cffc68f8f	QueryPolling	1	source-linked protocol (model abstracts this file)
+apps/api/src/core/workout-tracking.ts	5ef579e12efcf57afd26f6f802a8b8c0934749098a3262dfa3a00b408d89205b	WorkoutSweep,WorkoutMatch,WakeEligibility	13	source-linked protocol (model abstracts this file)
+apps/api/src/core/workspace-delivery.ts	0f72806433b3d3900550b1bced5527af94121b01f61c8e07efa3582d4edf4433	HistoryAlarm,AdmissionJournal,AgentFlight,WorkspaceRetry	25	source-linked protocol (model abstracts this file)
+apps/api/src/db/agent-diff.ts	45aec68ee2bd5b30ebc620686822094672d3668d07654330361ed43060af8e92	SideEffectPreview	10	source-linked protocol (model abstracts this file)
+apps/api/src/db/fitness-import.ts	86ae65c9d547c6452dfd2ec789d5335b76f3625e18e1b9ce3ef4e21f57289b35	WorkoutSweep,WorkoutMatch,PluginMetrics	18	source-linked protocol (model abstracts this file)
+apps/api/src/db/goals.ts	8a70fda305658332786322cf1756b4d89f0e8055234d43dc175492ffaa852b4d	GoalRevision	8	source-linked protocol (model abstracts this file)
+apps/api/src/db/migrate.ts	20a20bb3386040784c512018badffe778ee862387ec97b74012676b231a2a51c	Migration	0	source-linked protocol (model abstracts this file)
+apps/api/src/db/planner-images.ts	8fac08b8e6f0b0da69f6f6039f501694031e1f4c0768a35fdd6f62d1d55689e7	AssetUpload	2	source-linked protocol (model abstracts this file)
+apps/api/src/db/planner.ts	94a6b6fb505a9a6966a777e3a43b24810f6c16dd65ac29f1c042272fe71eb545	PageCommit,TaskGraph,TaskTree	10	source-linked protocol (model abstracts this file)
+apps/api/src/db/plugin-reports.ts	76ad569d8521f0287c4de54bd36bc5250461d3af77858966548fd5159fc029e3	PluginMetrics	10	source-linked protocol (model abstracts this file)
+apps/api/src/db/plugin-workflows.ts	eede167600efb01e7a70c8427cd88fdd1e826ef06fef96b9e4510dc75a5e7f74	LeaseSettlement,CommandBuffer	10	source-linked protocol (model abstracts this file)
+apps/api/src/db/reminders.ts	a52de54ff4c1ad64f5cfb49ce2a5f5fb3bc779b2da6568c5c14794c5e4a9a5e8	DevicePush,Occurrence	2	source-linked protocol (model abstracts this file)
+apps/api/src/db/report-schema.ts	9d553e6386285b50feded5cc61e80d91562f58abee1ae70c12f275c7f07baaa4	—	0	projection, wrapper, or no detected storage
+apps/api/src/db/schema.ts	2a21456a8fbdba02669e71f62ca11d0e0dbe87efdc983b483bdc7c0d4bf97da1	—	0	projection, wrapper, or no detected storage
+apps/api/src/db/subtype-extraction.ts	d1244448145b8c1fd7199f1cb27af1b4b6df9320670c7e69ffa28ad2420be84c	LeaseSettlement	7	source-linked protocol (model abstracts this file)
+apps/api/src/db/task-plugins.ts	fd1aba4145611ec1c5b7efd21783f3322b5c23dcea7c30f2c38afb5186bdfbac	LeaseSettlement,QueryPolling	26	source-linked protocol (model abstracts this file)
+apps/api/src/extractors/clairic.ts	347ff632763f5adac25694cd8c244c6dd8a8a94496e2c611d0462ba139cd3c06	ClassifierAdapters	5	source-linked protocol (model abstracts this file)
+apps/api/src/extractors/subtasks.ts	89be5e93511c1cf5fe883d0d91ef2be8631687be9dbf605eaa02ee39ffab89f5	ClassifierAdapters	1	source-linked protocol (model abstracts this file)
+apps/api/src/extractors/task-time.ts	6bc10cdb99edabf2b6fa6afc16503a2c443f54a0d4775bcd61f13d9e5561d65c	ClassifierAdapters	12	source-linked protocol (model abstracts this file)
+apps/api/src/index.ts	f1252593b471a889da3a63a2bca84c7023b50932bcaa5f028ea706406a55a188	—	0	projection, wrapper, or no detected storage
+apps/api/src/interfaces/agent-inbox.ts	5c2db2230550531a2df4071e518abd142643b7080ab83a79fdeae6083b4ad5a9	—	0	contract/type/validation
+apps/api/src/interfaces/agents-workspace.ts	879a3a9edcfcafa3c42e1174ba3a206a2a59271693a49015d5058764a837b02c	—	0	contract/type/validation
+apps/api/src/interfaces/chats.ts	2fe38552e1d99fa144be059702ca20b35eca5c65ce3095075932afd45693d6df	—	0	contract/type/validation
+apps/api/src/interfaces/connectors.ts	d032976347d5d88405e6d610d2d1e4c05e673fc40609b2c4cbb10e46cbd1643e	HealthTracking	0	source-linked protocol (model abstracts this file)
+apps/api/src/interfaces/database.ts	400b44dad1886c734431ba3632f100f3d8cc3a3ebcebba05a915c56ad210c059	—	0	contract/type/validation
+apps/api/src/interfaces/elicitation.ts	c77fc52c91027a561d3caa0bd7f9352c0009ddb1678179544f33a74d5c86ef06	—	1	contract/type/validation
+apps/api/src/interfaces/goals.ts	746c57be617989caab33fb54343d5a88f3fe480d8431bf1a77b10d0687bfcfb0	—	3	contract/type/validation
+apps/api/src/interfaces/images.ts	b9aef7c5fa0e421ac0596c7ee354d9a4df0ce9ad478bba9bde736815be57b028	—	0	contract/type/validation
+apps/api/src/interfaces/notebook.ts	1a81110a2408363591fa202aa3d71f83abd7e42931637f4f2af12e8adbe20dfb	RichTextRoundTrip	0	source-linked protocol (model abstracts this file)
+apps/api/src/interfaces/plan.ts	f51367ddbd422d84ac9523652b986d709ca1472a38c80d129ae4e5824f5eb272	—	0	contract/type/validation
+apps/api/src/interfaces/plugin-fields.ts	50ee2b645f72c8bed18969c1e8cd3b62234cf13e62565bae613b0ed4cf101daf	—	4	contract/type/validation
+apps/api/src/interfaces/plugin-reports.ts	1a87f61acb0cf12f36223d655cf4f7929db26df95c03b89b586c572822ad6993	—	1	contract/type/validation
+apps/api/src/interfaces/plugin-workflows.ts	96af0bded3cfab0f0808abc6ecb0dbb5d06062db4e086c9f285b058b52862a73	—	6	contract/type/validation
+apps/api/src/interfaces/reminders.ts	1c23cb173d79caa09a5626f9f3ce23275dc5fa03b2822496f6243ac6b2e36915	—	0	contract/type/validation
+apps/api/src/interfaces/review.ts	5c219861dc8aa040173b63c0cdd94c5c15748404e0c23c87df4888fb4bfd2a63	—	0	contract/type/validation
+apps/api/src/interfaces/shared-day.ts	f32fff14410712e52d96f01b3201ee071b4870f003c607f0480bfdb2c9ed0e9f	—	2	contract/type/validation
+apps/api/src/interfaces/subtype-field-values.ts	222c7ad1b8eb8754d8ce0ee6aea75fa949261c95744e4f4b3c8949a6e6631454	—	0	contract/type/validation
+apps/api/src/interfaces/task-classifier.ts	2f6f7e7c9c153af4a12ae8dafeef7051de64c9ce933c6bc157212d61cd235e4d	—	0	contract/type/validation
+apps/api/src/interfaces/task-plugins.ts	d84c4131755f5902279f39dbc8ec0f48bf4937c6714f7531e0b0224a7edd6530	—	0	contract/type/validation
+apps/api/src/interfaces/task-summaries.ts	a838c53a722f5e8898e7754bccc209e9a4f2fcdca686fabf8dbe1b2e3bdc74a2	—	0	contract/type/validation
+apps/api/src/interfaces/workspace-command.ts	4f197829ca0b70fc02f859ef43de47514f3244411b1a05e892cae4a4d7cdc3d4	—	0	contract/type/validation
+apps/api/src/mcp/connection.ts	f44f1b149f530272bd68e48d4b78a956ec1b57ff1f1cf1bbc0b928f71f412cb9	—	8	implementation or UI state: see sites and audit map
+apps/api/src/mcp/elicitation-client.ts	135cb6214eccd07ad7cef4a7f248441d72ce0fff0f926ae54e95c0f98d08ff5a	Elicitation	1	source-linked protocol (model abstracts this file)
+apps/api/src/mcp/server.ts	dc8cc5c6655d8440aa61e4057aee34645d0b44cfe71bffe787ab5d741d95bb97	—	3	implementation or UI state: see sites and audit map
+apps/api/src/plugins/budgeting.ts	443b8790fc34f8884bb11b4232d717500744b87fe731fa087c82cab5f52b7ed6	—	8	implementation or UI state: see sites and audit map
+apps/api/src/plugins/exercise-catalog.ts	f2ac57cfbcfde09122e7e8014fb3c649b99e0443779f12d9d8ce2a697af889d9	—	1	implementation or UI state: see sites and audit map
+apps/api/src/plugins/fitness.ts	61afc9a4773c4e6984f74ef1b0fcdcf0803b8e70021ce151280f6b3d7cf5b19d	PluginMetrics	5	source-linked protocol (model abstracts this file)
+apps/api/src/plugins/meal-workflow.ts	4d429c9a7bd19c797f8450e89a14de391a4465ee84fb48bba9fe30b67f59b371	WorkflowLifecycle	0	source-linked protocol (model abstracts this file)
+apps/api/src/plugins/meal.ts	d4ed8b76db2a235349c8321917e56e40fb2e8f7941f5c0f0f77ee6b6e7ab7689	—	0	projection, wrapper, or no detected storage
+apps/api/src/plugins/productivity.ts	58ca2d7d4d7144caab3e3507adfc58fa3c6dc15cc7b88e0e29807cefbbead084	—	1	implementation or UI state: see sites and audit map
+apps/api/src/plugins/recorded-activity.ts	b5eb76a64eb2c21abf57de07ef3799784b1a47674ab57d1ba141b507f1ac96f4	WorkflowLifecycle	0	source-linked protocol (model abstracts this file)
+apps/api/src/plugins/session-log.ts	f34292912e7c731fd8baf2982db75703d1e2951632ad1a52cf67c901b98e8ec8	WorkflowLifecycle,PluginMetrics	1	source-linked protocol (model abstracts this file)
+apps/api/src/routes/agent-inbox.ts	7299800632c9e72c990584feb55a4d35d386a31190b7066fe707af248a110015	ProposalDeadline	1	source-linked protocol (model abstracts this file)
+apps/api/src/routes/agents-workspace.ts	0e52a63dea72e057c10bcc88c10a800e00c6a37527a112d515970df4cd81fd5c	—	2	implementation or UI state: see sites and audit map
+apps/api/src/routes/carryover.ts	d1572cc556ef2dd8d628b1160e6ac20ffd9599d372fa3936dbb8b17f69e4bed8	—	0	projection, wrapper, or no detected storage
+apps/api/src/routes/chats.ts	89abba59f7af6f0b53a2838f1d32854d60c7aeffc0a005aa557dfd2e3cfcea00	ChatDirectory	2	source-linked protocol (model abstracts this file)
+apps/api/src/routes/connections.ts	04be7a46dbadc8de233a62803fde92266c09da4b42f9cfce8978ab9659c0d430	—	0	projection, wrapper, or no detected storage
+apps/api/src/routes/contract.ts	3030573712fba622c38b44037d76d5771faf213e85e21849d142884a7dbe6f1e	—	0	projection, wrapper, or no detected storage
+apps/api/src/routes/goals.ts	8c51e88fff79f961c099cb8c56e4d72605c8a132bdafda1f69692de161b7ecba	—	0	projection, wrapper, or no detected storage
+apps/api/src/routes/images.ts	ec0c61b6a3bed163ade2c98c203343c8cb0d569c51a42d31e85f9017300e8436	AssetUpload	0	source-linked protocol (model abstracts this file)
+apps/api/src/routes/json-body.ts	d224eaf05c576aeb0f7bafc1ba61ca4b4873b728e17e4c3eef7e2dddfb5b1ddf	—	0	projection, wrapper, or no detected storage
+apps/api/src/routes/notebook.ts	a5ff73b95e92f41ba283be908487a0272960a0398c7e4aa7d7292b0a13610f48	—	0	projection, wrapper, or no detected storage
+apps/api/src/routes/planner-api.ts	8a81dee868fcf07d777c9fb7dc0e181e8d60ab89c2c30f3ebc5336803e247f49	—	0	projection, wrapper, or no detected storage
+apps/api/src/routes/plugin-reports.ts	fccda14473e29b1a18e4e6ff1c989521c10008ec1d117fc7690f6cba3b854c5c	—	2	implementation or UI state: see sites and audit map
+apps/api/src/routes/reminders.ts	8798cf3a2b12154ca66af5df872fd527d3e622a0c17e9342ad0276146d7a043f	—	4	implementation or UI state: see sites and audit map
+apps/api/src/routes/responses.ts	5d0a84db167f551aab9dc8c79f936a39febf774e18cc38738c8939cffb895f31	—	0	projection, wrapper, or no detected storage
+apps/api/src/routes/review.ts	127635315c75192d5e5103af3a42b0b68138136df31df2b1cb4d32d44f32167e	ReviewUndo	0	source-linked protocol (model abstracts this file)
+apps/api/src/routes/shared-day-gateway.ts	bf53d2cce75a82c6bdae5f3135a1457d61a3b77a7e052e023d30981647572d98	SharedMembership	3	source-linked protocol (model abstracts this file)
+apps/api/src/routes/shared-days.ts	45888265d40ef73d24abb16a3dca78cc57ad1c1baf8e2d41fec3fadca9e750f6	RoomInitialization	0	source-linked protocol (model abstracts this file)
+apps/api/src/routes/shared-session-operations.ts	83c696feea74318b78dbd64fa40f249a21e4d039dc5abc24387e7e8deb97067e	—	0	projection, wrapper, or no detected storage
+apps/api/src/routes/shared-session.ts	a5cb72287f040384190122c0f4b6d529091b0fa3bb10054b67a386dbb23af57e	RoomInitialization,SharedSession,SharedMembership	0	source-linked protocol (model abstracts this file)
+apps/api/src/routes/task-summaries.ts	9dcb72784b1d25baa58e9b4f08a27c7277ce157d25b905c31038452691fa2c4c	—	1	implementation or UI state: see sites and audit map
+apps/api/src/routes/tasks.ts	782b64345830f5d54a1b5743785f0a5adf0992cc4c9d54df3d06956a8b004e9e	—	5	implementation or UI state: see sites and audit map
+apps/api/src/user-planner.ts	5c9fe30f88cdec5e43168f508d2db9f3bfbfe8442b76cf27ec7d65aaa325b38d	HistoryAlarm,HealthTracking,WorkoutSweep,CalendarDeletion,WorkoutMatch,SideEffectPreview,WakeEligibility,WorkspaceRetry	44	source-linked protocol (model abstracts this file)
+apps/api/src/workers-ai.ts	7c61bfe4230cda4550fedcede4ef83aad60af38eaa5d14a5d8ece63c0d64e557	ClassifierAdapters	0	source-linked protocol (model abstracts this file)
+apps/api/vite.config.ts	23b252e7d877aa2084b52119ca07f265dd6f54d25eecf909dba3d3599e20f4ba	—	1	build, configuration or schema
+apps/api/vitest.config.ts	612ed0a098c6d063ad243d24f1ade6b5cfb5c2c84706c283b46ea364050fadf1	—	0	build, configuration or schema
+apps/web/client/agenda.tsx	1bc8819e0d4a27e54fc1769a3147e69e1f11e86d2c677310c09cdfe8e2208b74	TaskTree,SubtaskOrder	11	source-linked protocol (model abstracts this file)
+apps/web/client/agent-activity.ts	308c48b766359afc12a6b96f8a131c0957d81a1a286d1f2b5cbb3a33e171a0fa	—	1	implementation or UI state: see sites and audit map
+apps/web/client/agent-editor.ts	533b052fe567faeabc875895a6e2f13b37243f6f24c57b9f7277d7aa569c80a1	DraftApproval	5	source-linked protocol (model abstracts this file)
+apps/web/client/agent-inbox-api.ts	7562a669484db60c670d3075b7702197d9765814481e1c82c5c1aee0f89f79d7	—	2	implementation or UI state: see sites and audit map
+apps/web/client/agent-settings.tsx	b47f58ab89deb51a8cc084e2fbadcecf5685c9dc39222339f6c14ab5fdf4f19f	PushScope,TimeQuiet	38	source-linked protocol (model abstracts this file)
+apps/web/client/agent-workspace.ts	60bb21d86812eed43d9c07083e70e8aa1a9eb71743e4b4172fd1a69150e1c565	DeviceAction,DraftApproval	13	source-linked protocol (model abstracts this file)
+apps/web/client/agents-navigation.ts	186f7772a10542258bb936b727c9f447bebc332a98ff49e2e16a1e6284089668	Navigation	1	source-linked protocol (model abstracts this file)
+apps/web/client/agents-workspace.tsx	e352ee46719f339ad391f51ccef08a59f5b8e8d397e3d5fe6f23ed3059ffa2ce	SearchDebounce	31	source-linked protocol (model abstracts this file)
+apps/web/client/app.tsx	ebf665096601802b16b8f395ce654d9394d5689a91f4d39099ccc8e64050718b	—	3	implementation or UI state: see sites and audit map
+apps/web/client/calendar.ts	05d943196569d8a4e3994b8123886c21cc05bd5c29c09a394ba6a3916286f688	—	0	projection, wrapper, or no detected storage
+apps/web/client/carryover-shadow.tsx	8b0ac71a9b3f14fd53506fc48e794fde9470fb0fa42354a0029703800b985c9c	—	0	projection, wrapper, or no detected storage
+apps/web/client/carryover.tsx	50d24a29899f33c5370d403114246f5287ab1218791ffbf652c84ab54a84cb5b	CarryoverDay	2	source-linked protocol (model abstracts this file)
+apps/web/client/chat-actions.tsx	e67e50d51dfcbe0706b91c822fddbe05ad0f2949a5abf084a30ef21ad5563973	—	6	implementation or UI state: see sites and audit map
+apps/web/client/chat-admission.ts	8b2ed0bcd1511e7ace36f61988a4e8eb8bd4944b472fe9a9b46069e7e24df0e4	—	5	implementation or UI state: see sites and audit map
+apps/web/client/chat-model-picker.tsx	e93ad42efb68c18c06f43159d1b13b349a7a6c6d64ba4e6a3620ac3d1e1e3ee2	—	1	implementation or UI state: see sites and audit map
+apps/web/client/chat-model-settings.ts	513d173373b21b745678c24ff117d9a5fb1061642cf7061ec9660223cb3b1bbd	TurnScope	2	source-linked protocol (model abstracts this file)
+apps/web/client/chat-transcript.tsx	635739f50d2f7dc0671f9f95199ee8947fc323887d13417a68bd6ec73504af61	—	25	implementation or UI state: see sites and audit map
+apps/web/client/chatbar.tsx	7ce752ad460c5bbf2282e6c557320dac718899e8417284b543037c92eb17e401	ChatAbortDraft	30	source-linked protocol (model abstracts this file)
+apps/web/client/chats.ts	7ef6d3a62ed8dc19bda7ca7c330a495f5449480ee4e45ab173ace74a23b1dc2e	AdmissionJournal,ChatDirectory,ChatAbortDraft	9	source-linked protocol (model abstracts this file)
+apps/web/client/commands.ts	95d44a0d87ec257524b076a1f2f2e6de880e25a3fb9a6e4f85600edad47a4746	EditorMode	1	source-linked protocol (model abstracts this file)
+apps/web/client/connections.tsx	81ad3f0fa95f22af71275f12f4b172dfddd74e4da6d5ebfae13b96cdad81caf5	—	20	implementation or UI state: see sites and audit map
+apps/web/client/conversation-controls.tsx	69f48cf733bd59d825398b48785a927daf57845e67980c53d3f122337e547c5c	ChatDirectory,SearchDebounce	18	source-linked protocol (model abstracts this file)
+apps/web/client/conversation-inbox.ts	1179da942f3cfdd324be8c02ba5e4882ca27e065f656f5d5be43f7916f11a605	—	2	implementation or UI state: see sites and audit map
+apps/web/client/day-buffer.ts	c5b028a23d9133045dc915dde1382fb3efc1b9028a32dee77c8c27b526763f42	NotebookReadOrdering,PageCommit,DraftLock	81	source-linked protocol (model abstracts this file)
+apps/web/client/day-editor.tsx	c5c611de522883c485d7c60deca388024cf0b98170fb1f8dca255dd99169fbcd	EditorMode	43	source-linked protocol (model abstracts this file)
+apps/web/client/day-heading.tsx	6da5724f557c011671490d435ceb9fb78fefde3abc905cb323fd11d87526afe5	—	0	projection, wrapper, or no detected storage
+apps/web/client/device-delivery.ts	4eaadb6c059902fdccec2bd0bcfb924eaef49f0a244a4a8f9c4ec21592b0715c	AdmissionJournal,DeviceAction,DraftLock	18	source-linked protocol (model abstracts this file)
+apps/web/client/editor-extensions.ts	092b86f66233c35ffc7ea0cce6e310e2da35b8fb1f1f709eab1a89a827f2c973	—	0	projection, wrapper, or no detected storage
+apps/web/client/editor-keys.ts	1b6d329fcc333a66c0adba6d4125d89634dee09a399bc9df4681f386b8ee16ff	—	26	implementation or UI state: see sites and audit map
+apps/web/client/editor-navigation.ts	859d013da00c1ba919b9df4b0114b1ac6010e29b22a4e8f8912165f6f6f90c5e	EditorMode	9	source-linked protocol (model abstracts this file)
+apps/web/client/filtered-notebook-days.tsx	af70fdea10bcef9caa62376fa6f2086b0a7b6b4ccffff72ac3357868b01a3b82	UIFilter	0	source-linked protocol (model abstracts this file)
+apps/web/client/goal-settings.tsx	a21429da7d413748955ffaf4a9107e37de168ae0fab809eac03786235d676eb1	GoalRevision	15	source-linked protocol (model abstracts this file)
+apps/web/client/graph.tsx	4067b4eb9fbc229178a9211212c623760c52c927f149364648408e3e919bf114	TaskTree	8	source-linked protocol (model abstracts this file)
+apps/web/client/inline-task-properties.tsx	be0adf13797db892ea1a2d0da020a9985ac2b092ff1ee0ebe1e7337d1bcaf1d9	CommandBuffer	6	source-linked protocol (model abstracts this file)
+apps/web/client/inspector-section.tsx	f05b89530c6e44a3023ea2f25a95330187f0e07ab84b5be8281e4edca90c7526	—	2	implementation or UI state: see sites and audit map
+apps/web/client/landing/bonsai-ripples.tsx	84e69eed96e17b4f9fbc42c0fde8cc9f14effdf777a729c5a4cc4250167ce5b7	—	20	implementation or UI state: see sites and audit map
+apps/web/client/landing/landing.tsx	c37cf6f546b6a5c5e227c29339c8dcea17ea4534a426cfd5c03c457dabdb2d06	—	11	implementation or UI state: see sites and audit map
+apps/web/client/lazy-chatbar.tsx	f4c7187f261064b1926f04c6bd5d045838100dd59c8bb6f6cdcb31e1aeae4a8c	—	0	projection, wrapper, or no detected storage
+apps/web/client/main.tsx	1343f718236fb8562f88d8c597934619bdbd477e89ddb58135e1909a71bad468	Navigation	46	source-linked protocol (model abstracts this file)
+apps/web/client/modal.tsx	728ff8c9c737423d899208dd19a2ddbb729848501118e5c9881719c3c22a1713	—	2	implementation or UI state: see sites and audit map
+apps/web/client/month-calendar.tsx	df1b576845c8982aff73e3216d77ee168d6d055711527dc4a6c86cc74c903532	—	2	implementation or UI state: see sites and audit map
+apps/web/client/notebook-brand.tsx	578f0809ba270928ab034e067d02ffcffb43a52f959b02b3761518456d85af48	—	1	implementation or UI state: see sites and audit map
+apps/web/client/notebook-day-tasks.ts	4ffc22d8f0bb42e17d4d0b66c1c46ac5cca42131da962efadf697235c842829a	—	2	implementation or UI state: see sites and audit map
+apps/web/client/notebook-drafts.ts	82db4f0f116639f61edc52f4e7347669d811992d40ac51e47b5dca6b583c3398	DraftLock	2	source-linked protocol (model abstracts this file)
+apps/web/client/notebook-focus.ts	23f50016cbeeca44fac10ffb50401b206ddea5853e039ca6c4884ea257c64ccd	—	0	projection, wrapper, or no detected storage
+apps/web/client/notebook-reference.tsx	8c6ba5caf676873b77eeaf1293cf4ae2f61612fc615f03c34e6cbf4f638b2bd3	—	1	implementation or UI state: see sites and audit map
+apps/web/client/page-contents.tsx	71626b41e1367c232fa417e6760daab3dfabc63d5cdd203fd3fcb3764c171b98	—	19	implementation or UI state: see sites and audit map
+apps/web/client/planner-cache.ts	395d04d0a82cba212248a71f7dee4a966cd8ce75ebaf3cf1bdaebbf6c0f6b57a	—	2	implementation or UI state: see sites and audit map
+apps/web/client/planner-date-picker.tsx	56823b771bc7ac8e605d4f665bd16ebfeb88938765efafd68011e61369662a78	—	2	implementation or UI state: see sites and audit map
+apps/web/client/planner-goals.tsx	ad1a0a2a82bd2dc7b6210afa778f1769a3b9652f9ef8379a1461c3afc19b9a4a	GoalRevision	27	source-linked protocol (model abstracts this file)
+apps/web/client/planner-month-picker.tsx	159716750c3e50dc61c8f852885e721a8061548d36aff8f58887f799756ca19b	—	6	implementation or UI state: see sites and audit map
+apps/web/client/planner-task-filter.ts	69a149281c2b6b460d7a3eaf7cdbc6250e439a1ce8f4b8e7ee8bcc996408f564	UIFilter	6	source-linked protocol (model abstracts this file)
+apps/web/client/plugin-report-api.ts	3648c1e8c45d5f1f32c998c2a5264180ec4c8ed2c97d1b7d9ae99e1c13f0578a	—	0	projection, wrapper, or no detected storage
+apps/web/client/plugin-reports.tsx	3c1a45193da8d8b50d96591d6998973e82a1413ecf049fdc34addb053451de2b	—	6	implementation or UI state: see sites and audit map
+apps/web/client/plugin-settings.tsx	29510f4b805b501ade7960733d8b45dccc04cab8cc13fe7f5b5f20fc75fc7bc0	—	2	implementation or UI state: see sites and audit map
+apps/web/client/preference-store.ts	ec7f9a1915187caff1099413af65cf2800f3536b5a9c975130bddc4b2cf60d46	PreferenceMerge	4	source-linked protocol (model abstracts this file)
+apps/web/client/preferences.ts	e389de40bfff317214591130ba3e7817de341c1675d90af47ec7c0e08efbee51	PreferenceMerge	6	source-linked protocol (model abstracts this file)
+apps/web/client/proposal-changes.tsx	7defcb93323ec47bac8653a76f2af570cefb1f677c066aedd4b018155beba6f4	SideEffectPreview	3	source-linked protocol (model abstracts this file)
+apps/web/client/provider-question.tsx	4f08e7d6b7ba9586339fe1cab428d68f074bb79783e251cff0b07bdf3e1d2a1e	Elicitation	0	source-linked protocol (model abstracts this file)
+apps/web/client/push-scope.ts	4dfe8a6356a4217aa8e94d98cea9ca4f445889ee1630f296a5ec88e57cb2f1f4	PushScope	1	source-linked protocol (model abstracts this file)
+apps/web/client/query.ts	6fd10ba5b549c08857f3aa48fa149e7c90fd1bc2c55a0105baef29045e1b9b08	—	3	implementation or UI state: see sites and audit map
+apps/web/client/quick-chat-controls.tsx	130cdd0e70f162598cbec2b33cc5eaf586e7c78c765e0e5dc1a8f9a634bf145b	—	0	projection, wrapper, or no detected storage
+apps/web/client/recovery.tsx	a341eb86efff46e7af87aed67114b1324122fdf0652bfafd2b1dac4de7a0e6bb	RecoveryFeed	0	source-linked protocol (model abstracts this file)
+apps/web/client/report-format.ts	e83da0805171c7edbaa3fbdf8d62524fb43848d55a180e15b0cfd3e8dddb33b9	—	1	implementation or UI state: see sites and audit map
+apps/web/client/review-inbox.tsx	4796059638bdec6777541d901235715c472589446f5882bd464612320b2f5982	ReviewUndo	29	source-linked protocol (model abstracts this file)
+apps/web/client/settings-sections.ts	78813254308b278a2e8ed7e543ac65af72d3e10e8d9a37c2bd805cd811991a97	—	0	projection, wrapper, or no detected storage
+apps/web/client/settings.tsx	6ff63501af585abe060938709292167956ef60d07f79c63f18fcf546c7caf6f0	Navigation,PreferenceMerge	0	source-linked protocol (model abstracts this file)
+apps/web/client/shared-day-connection.ts	ca15fef8ff63ac188d2c60c53bc357fb4f07b67040522830f184bc2e234100eb	CursorPresence,SharedSession,PersistenceBoot,SocketBootstrap,SharedReplay	66	source-linked protocol (model abstracts this file)
+apps/web/client/shared-day.tsx	aa0c75c9bbf811ca955cab2698662edc2bce3580069373ef3328c2d95622c398	SharedTaskComposer,RefLabels,PersistenceBoot,ReferenceFetch,RichTextRoundTrip	39	source-linked protocol (model abstracts this file)
+apps/web/client/sidebar.tsx	052f3292e92ed05416c1d1eaf6b7fea4e219ccc6c6e4db45ec4c114f88a27641	—	7	implementation or UI state: see sites and audit map
+apps/web/client/slash-editor.ts	5ca0bb52f20e2c207244abde5645f60526bdb9aca74296c676d588450f14997f	EditorMode	21	source-linked protocol (model abstracts this file)
+apps/web/client/slash-suggestions.tsx	652251ae728e273575b793fe7e145952c409f006872350b87ba39c991e8744f3	—	6	implementation or UI state: see sites and audit map
+apps/web/client/subtype-fields.ts	94e35a1a9820e00353e13604356f1fb7120b1f3e2178f71a644c4dcec31dfd11	—	4	implementation or UI state: see sites and audit map
+apps/web/client/subtype-filter-menu.tsx	eeb0ddfe63942a193602e227551892c17ebcb4f9fb1f3ad81152d9571d777d9a	UIFilter	0	source-linked protocol (model abstracts this file)
+apps/web/client/task-dialog.tsx	68dbe4b96c6d17dab598a7579351380ab6b26d7242c7d06330c6ba36c452d5fe	VersionedForm	18	source-linked protocol (model abstracts this file)
+apps/web/client/task-edits.ts	b9299d118b3b12ebb0f6d0a0d1c0a9592fe499647cded9d988b0eca7b58e1c6f	VersionedForm	9	source-linked protocol (model abstracts this file)
+apps/web/client/task-hints.tsx	b6f94a5b28a9e5d5c54c50ec6e725b0d0594c691e49c78d7433b0b3276141990	—	6	implementation or UI state: see sites and audit map
+apps/web/client/task-plugin-api.ts	5ddf1ecf70dd54f8e4b26fd69f50bd7051ed1bd2e3e973e8c85447167c15fa6b	—	1	implementation or UI state: see sites and audit map
+apps/web/client/task-subtypes.tsx	6e10fad843088b397642d2b0f9a7d652c5146ebd082551de29b4733f7b10e64e	QueryPolling	19	source-linked protocol (model abstracts this file)
+apps/web/client/task-summary-api.ts	ad1a30954f5b83b4adc88f122ca7a8593e19d6e0490c3bdfedc61f47d615dd16	QueryPolling,UIFilter	4	source-linked protocol (model abstracts this file)
+apps/web/client/task-title.tsx	c9907a2f38e0963aed1f541fbf7ff542383e3ced46a37fc962cba0f010ef390b	VersionedForm	18	source-linked protocol (model abstracts this file)
+apps/web/client/task-type-icon.tsx	1f89fd4e954296878e26d3e662027a9ff0246ba0fa63585cbd384dc42de07fff	—	0	projection, wrapper, or no detected storage
+apps/web/client/upload-image.ts	8aad0f49903836768d58fab8e6332a3a1985062262440a15c60a83fa08145b31	AssetUpload	0	source-linked protocol (model abstracts this file)
+apps/web/client/use-plan.ts	1776e16b98686eb30c5b940e4000020423921de73e1f7807a8821688502d04e3	—	3	implementation or UI state: see sites and audit map
+apps/web/client/use-search-term.ts	cb7881ca4087ad8342175a7414416762b4f583534249832e3f255682fb5c9576	SearchDebounce	3	source-linked protocol (model abstracts this file)
+apps/web/client/vim.ts	d27d2e6d897cc19dbaa4651f980b84d32324a4114d15cb431cd90ae8526dc15b	—	3	implementation or UI state: see sites and audit map
+apps/web/client/workflow-actions.tsx	8b65db4aa67feb131abb87126c941a76e586f30e1cd7b1a47218544d91491d27	CommandBuffer	13	source-linked protocol (model abstracts this file)
+apps/web/client/workspace-commands.tsx	d392c4b896d060c879d08edc9088d9a451d95da3b6a447395586e1b7f17730a2	DraftApproval	14	source-linked protocol (model abstracts this file)
+apps/web/client/workspace-panels.ts	546d0de3e0c1f02a6d3ac2b1442d01635e77190cc0f0489e5b77caab9aaff976	Navigation	2	source-linked protocol (model abstracts this file)
+apps/web/cloudflare.config.ts	9fbeec7b688adf5c7a2face8f55fb271ccd6daeb122d65ebb41355081f8443fb	—	0	build, configuration or schema
+apps/web/public/agent-worker.js	807599ad7382c96af7b74ce2ae25902a21c6c2cf8b89415be292c3f2601426e5	PushScope	2	source-linked protocol (model abstracts this file)
+apps/web/src/index.ts	341511ef80df0be0723afbd7f07b9560c8d8fb878fe4106c69cb58575d2740be	—	2	implementation or UI state: see sites and audit map
+apps/web/vite.config.ts	c8f93ff5b0ecba49fa830d6a355ec60d4632a9f28c8bda4526a2e9854a674747	—	0	build, configuration or schema
+apps/web/vitest.config.ts	6d9b274565ed53977a5c70dc1e2ce988cc61eeb8afc218f132718e60bad237db	—	0	build, configuration or schema
+infra/access/main.tf	f9433d16927fc1694e7635f71d5394c0a7c1f903c90e63bdc115794bbb90b95c	—	0	build, configuration or schema
+scripts/openapi.mjs	685828a9cbf43e2e8bbd73d277a1ddf3f0487e0ab768873b1c5101bb75c3b577	—	0	build, configuration or schema
+scripts/test-api.mjs	981e421a0565afb7a43a6a1e4826e5a3b9ae5184dca897a0e52351fb0e6d990f	—	3	build, configuration or schema
+scripts/wait-for-api.mjs	4341e5a1dba4ce0101f083008d6ff1ffed2885d6ecd0314cac4a77c8a8609114	—	0	build, configuration or schema

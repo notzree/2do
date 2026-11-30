@@ -1,5 +1,6 @@
 import "./recovery.css";
 import { createContext, useContext, type ReactNode } from "react";
+import { Activity, ChevronDown, Heart, Moon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import type { RecoveryDay, RecoveryMetric } from "@2do/api/connectors";
 import { api } from "./query.ts";
@@ -10,9 +11,12 @@ const labels: Record<RecoveryMetric, string> = {
   restingHr: "Resting HR",
   hrv: "HRV",
 };
-function format(metric: RecoveryMetric, value: number) {
-  if (metric === "sleep") return Math.floor(value / 60) + "h " + Math.round(value % 60) + "m";
-  return Math.round(value) + (metric === "hrv" ? " ms" : " bpm");
+const icons = { sleep: Moon, restingHr: Heart, hrv: Activity };
+function measurement(metric: RecoveryMetric, value: number) {
+  const rounded = Math.round(value);
+  if (metric === "sleep")
+    return { value: Math.floor(rounded / 60) + "h " + (rounded % 60), unit: "m" };
+  return { value: rounded, unit: metric === "hrv" ? "ms" : "bpm" };
 }
 export function RecoveryRange({
   from,
@@ -38,42 +42,61 @@ export function RecoveryRange({
 export function RecoverySummary({ day }: { day: string }) {
   const rows = useContext(RecoveryContext).find((r) => r.day === day)?.readings;
   if (!rows?.length) return null;
-  const sleep = rows.find((r) => r.metric === "sleep");
-  const vital = rows.find((r) => r.metric === "restingHr") ?? rows.find((r) => r.metric === "hrv");
-  const delta = vital && vital.median !== null ? Math.round(vital.value - vital.median) : null;
-  const headline = [
-    sleep && format("sleep", sleep.value) + " sleep",
-    vital &&
-      labels[vital.metric] +
-        " " +
-        (delta === null
-          ? format(vital.metric, vital.value)
-          : delta === 0
-            ? "at usual level"
-            : format(vital.metric, Math.abs(delta)) +
-              (delta > 0 ? " above usual" : " below usual")),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const readings = (["sleep", "restingHr", "hrv"] as const).flatMap(
+    (metric) => rows.find((row) => row.metric === metric) ?? [],
+  );
+  const synced = new Date(Math.min(...readings.map((r) => r.synced)));
   return (
-    <details className="recovery-summary">
-      <summary aria-label={"Recovery for " + day + ": " + headline}>{headline}</summary>
-      <dl>
-        {rows.map((r) => (
-          <div key={r.metric}>
-            <dt>{labels[r.metric]}</dt>
-            <dd>
-              {format(r.metric, r.value)}
-              {r.median !== null && " · usual " + format(r.metric, r.median)}{" "}
-              <small>({r.samples} of 28 prior days)</small>
-            </dd>
-          </div>
-        ))}
+    <section className="recovery-summary" aria-label={"Fitbit health stats for " + day}>
+      <dl className="recovery-stats">
+        {readings.map(({ metric, value, median }) => {
+          const Icon = icons[metric];
+          const reading = measurement(metric, value);
+          const baseline = median === null ? null : measurement(metric, median);
+          return (
+            <div key={metric} className="recovery-stat">
+              <dt>
+                <Icon size={14} aria-hidden="true" />
+                {labels[metric]}
+              </dt>
+              <dd>
+                <strong>{reading.value}</strong>
+                <span>{reading.unit}</span>
+              </dd>
+              <dd className="recovery-usual">
+                {baseline
+                  ? `Usual ${baseline.value}${metric === "sleep" ? "" : " "}${baseline.unit}`
+                  : "Building baseline"}
+              </dd>
+            </div>
+          );
+        })}
       </dl>
-      <small>
-        Fitbit · Updated {new Date(Math.min(...rows.map((r) => r.synced))).toLocaleString()}. Usual
-        is the median of at least seven readings.
-      </small>
-    </details>
+      <details className="recovery-baseline">
+        <summary>
+          Fitbit details <ChevronDown size={13} aria-hidden="true" />
+        </summary>
+        <p>Usual is the median of the previous 28 days, once at least 7 days have readings.</p>
+        <dl>
+          {readings.map((r) => (
+            <div key={r.metric}>
+              <dt>{labels[r.metric]}</dt>
+              <dd>{r.samples}/28 days</dd>
+            </div>
+          ))}
+        </dl>
+        <p>
+          Synced{" "}
+          <time dateTime={synced.toISOString()}>
+            {synced.toLocaleString(undefined, {
+              month: "short",
+              day: "numeric",
+              hour: "numeric",
+              minute: "2-digit",
+            })}
+          </time>
+        </p>
+      </details>
+    </section>
   );
 }

@@ -332,3 +332,150 @@ it("offers the existing manual session and counts only the selected source", asy
   await planner.clearWearableWorkouts("account");
   expect((await request("tasks/" + id)).completed).toBe(true);
 });
+
+it("keeps the original todo and one session when Google relabels a detected walk", async () => {
+  const { planner, request } = plannerHarness();
+  await request("task-plugins/fitness", "PUT", { enabled: true });
+  const epoch = (await planner.fitnessImportEpoch())!;
+  const day = "2026-11-28";
+  const from = day + "T00:00:00.000Z",
+    to = "2026-11-29T00:00:00.000Z";
+  await planner.setWorkoutTracking("watch", 1);
+  await runInDurableObject(planner, (_, ctx) => ctx.storage.kv.put("test:provider", "pass"));
+  const walk: RecordedWorkout = {
+    id: "detected",
+    activity: "walking",
+    start: day + "T10:00:05.000Z",
+    minutes: 28,
+    elapsedMinutes: 30,
+    km: null,
+    running: false,
+    updatedAt: day + "T10:40:00Z",
+  };
+  const treadmill = {
+    ...walk,
+    id: "edited",
+    start: day + "T10:00:00.000Z",
+    activity: "treadmill walk",
+    updatedAt: day + "T12:00:00Z",
+    minutes: 28.5,
+    km: 2.45,
+  };
+  const apply = (
+    rows: RecordedWorkout[],
+    scan = crypto.randomUUID(),
+    complete = true,
+    singlePage = true,
+  ) =>
+    planner.applyWorkoutPage(
+      "watch",
+      epoch,
+      scan,
+      rows,
+      false,
+      { from, to, complete, singlePage },
+      1,
+    );
+  const tasks = async () => (await request("tasks")).tasks;
+  await apply([walk]);
+  const [first] = await tasks();
+  const details = () => request("tasks/" + first.id + "/details");
+  expect(await details()).toMatchObject({
+    classification: "idle",
+    task: { completed: true },
+    wearable: { km: null },
+    subtypes: [{ data: { exerciseId: "walk", activityKind: "cardio" } }],
+    workflows: [{ status: "Recorded", actions: [] }],
+  });
+  const scan = crypto.randomUUID();
+  await apply([treadmill], scan, false, false);
+  expect(await tasks()).toEqual([first]);
+  await apply([walk], scan, true, false);
+  // Retry the last RPC, then replay both records in reverse order.
+  await apply([walk], scan, true, false);
+  await apply([walk, treadmill]);
+  expect(await tasks()).toMatchObject([{ id: first.id, title: "Treadmill walk" }]);
+  expect(await details()).toMatchObject({
+    classification: "idle",
+    wearable: { minutes: 28.5, elapsedMinutes: 30, km: 2.45 },
+    subtypes: [
+      {
+        data: { exerciseId: "treadmill-walk", activity: "Treadmill walk", activityKind: "cardio" },
+      },
+    ],
+    workflows: [
+      {
+        status: "Recorded",
+        actions: [],
+        properties: expect.arrayContaining([
+          { label: "Active time", value: "28.5 min" },
+          { label: "Distance", value: "2.45 km" },
+        ]),
+      },
+    ],
+  });
+  const [summary] = await request("tasks/summaries", "POST", { ids: [first.id] });
+  expect(summary.types[0].status).toBe("Recorded");
+  expect(summary.inlays[0].value).toBe("28.5 active min · 2.45 km");
+  const metric = async (id: string) =>
+    (await request("plugin-metrics/fitness." + id + "/series?from=" + day + "&to=2026-11-29"))
+      .buckets[0].value;
+  expect(await metric("sessions")).toBe(1);
+  expect(await metric("distance")).toBe(2.45);
+  // A second walk, then a same-ID correction and a replacement-ID-only correction.
+  const later = { ...walk, id: "later", start: day + "T11:00:00.000Z" };
+  await apply([later, { ...treadmill, activity: "walking", km: 0 }]);
+  expect((await details()).wearable.km).toBe(0);
+  expect((await details()).task.title).toBe("Walking");
+  await apply([later, { ...treadmill, id: "third" }]);
+  expect((await details()).task.title).toBe("Treadmill walk");
+  expect(await metric("sessions")).toBe(2);
+  expect(await tasks()).toHaveLength(2);
+  await runInDurableObject(planner, (_, ctx) => {
+    expect(ctx.storage.sql.exec("SELECT * FROM task_classification").toArray()).toHaveLength(0);
+    expect(ctx.storage.kv.get("test:calls") ?? 0).toBe(0);
+  });
+});
+
+it("repairs an untouched pair of todos imported before exercise reconciliation", async () => {
+  const { planner, request } = plannerHarness();
+  await request("task-plugins/fitness", "PUT", { enabled: true });
+  const epoch = (await planner.fitnessImportEpoch())!;
+  await planner.setWorkoutTracking("watch", 1);
+  const start = "2026-11-28T08:00:00.000Z";
+  const walk = {
+    id: "old",
+    activity: "walking",
+    start,
+    minutes: 20,
+    elapsedMinutes: 20,
+    km: 1,
+    running: false,
+  };
+  const treadmill = { ...walk, id: "edit", activity: "treadmill walk" };
+  const apply = (rows: RecordedWorkout[]) =>
+    planner.applyWorkoutPage("watch", epoch, crypto.randomUUID(), rows, true, undefined, 1);
+  await apply([walk, { ...treadmill, start: "2026-11-28T09:00:00.000Z" }]);
+  // The old importer keyed only on Google's resource name, so both overlapping
+  // rows could already have their own link and completed task.
+  await runInDurableObject(planner, (_, ctx) => {
+    ctx.storage.sql.exec("UPDATE connected_workout SET start=? WHERE id='edit'", start);
+    ctx.storage.sql.exec(
+      "UPDATE task_subtype SET document=json_object('activity',lower(json_extract(document,'$.activity'))) WHERE typeId='fitness.activity'",
+    );
+  });
+  expect((await request("tasks")).tasks).toHaveLength(2);
+  await apply([treadmill, walk]);
+  const plan = await request("tasks");
+  expect(plan.tasks).toMatchObject([{ title: "Treadmill walk", completed: true }]);
+  const details = await request("tasks/" + plan.tasks[0].id + "/details");
+  expect(details.subtypes[0].data).toMatchObject({
+    exerciseId: "treadmill-walk",
+    activityKind: "cardio",
+  });
+  expect(details.workflows[0].status).toBe("Recorded");
+  const series = await request(
+    "plugin-metrics/fitness.sessions/series?from=2026-11-28&to=2026-11-29",
+  );
+  expect(series.buckets[0].value).toBe(1);
+});
