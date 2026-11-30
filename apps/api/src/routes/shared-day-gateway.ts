@@ -1,12 +1,16 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { identifySession } from "../access.ts";
+import { identifySession, type AccessConfig } from "../access.ts";
+import type { GoogleSecrets } from "../connectors/auth.ts";
 import type { UserPlanner } from "../user-planner.ts";
 
-export const sharedDayGateway = new Hono<{
-  Bindings: Omit<Env, "USER_PLANNER"> & { USER_PLANNER: DurableObjectNamespace<UserPlanner> };
-}>();
+type SharedDayBindings = AccessConfig &
+  Pick<GoogleSecrets, "PLANNER_HOSTNAME" | "GOOGLE_CONNECTOR_ORIGIN"> & {
+    USER_PLANNER: DurableObjectNamespace<UserPlanner>;
+  };
+
+export const sharedDayGateway = new Hono<{ Bindings: SharedDayBindings }>();
 sharedDayGateway.use("/api/shared-days/*", bodyLimit({ maxSize: 4096 }));
 sharedDayGateway.all("/api/shared-days/:owner/:day/:action", async (c) => {
   const session = await identifySession(c.req.raw, c.env);

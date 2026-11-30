@@ -1,6 +1,6 @@
 import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from "jose";
 
-type AccessConfig = {
+export type AccessConfig = {
 	ACCESS_ISSUER: string;
 	ACCESS_AUD: string;
 	LOCAL_PLANNER: string;
