@@ -8,7 +8,7 @@ with tempfile.TemporaryDirectory() as tmp:
     built=json.loads((src/'wrangler.json').read_text())
     config={k:built[k] for k in ('name','main','compatibility_date','compatibility_flags','rules','durable_objects','migrations','no_bundle')}
     config['r2_buckets']=[{'binding':'NOTEBOOK_IMAGES','bucket_name':'audit-local'}]
-    config['vars']={'APP_ENV':'development','ACCESS_AUD':'','ACCESS_ISSUER':'','GOOGLE_CONNECTOR_ORIGIN':'http://localhost:18784'}
+    config['vars']={'APP_ENV':'development','GOOGLE_CONNECTOR_ORIGIN':'http://localhost:18784'}
     (api/'wrangler.json').write_text(json.dumps(config))
     src=root/'apps/web/.cloudflare/output/v1/workers/default';shutil.copy(src/'bundle/index.js',web/'index.js')
     (web/'wrangler.json').write_text(json.dumps({'name':'2do-web','main':'index.js','compatibility_date':'2026-11-17','services':[{'binding':'API','service':'2do-api'}],'vars':{'API_DEV_URL':''},'assets':{'binding':'ASSETS','directory':str(src/'assets'),'not_found_handling':'single-page-application','run_worker_first':['/api','/api/*']}}))

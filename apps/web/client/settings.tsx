@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { rememberPushScope } from "./push-scope.ts";
 import { CarryoverSettings } from "./carryover.tsx";
 import { Connections } from "./connections.tsx";
 import {
@@ -50,6 +51,13 @@ export function Settings({ prefs, change, section, navigate }: Props) {
       </div>
       <div className="settings-paper">
         <h1>Settings</h1>
+        <form action="/auth/logout" method="post" onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          try { await rememberPushScope(""); } finally { form.submit(); }
+        }}>
+          <button type="submit">Sign out</button>
+        </form>
         <nav className="settings-nav" aria-label="Settings sections">
           {sections.map(({ id, title, Icon }) => (
             <button

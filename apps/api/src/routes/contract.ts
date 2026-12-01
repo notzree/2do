@@ -26,7 +26,6 @@ export const publicOperations = {
     method: "get",
     path: "/api/health",
     summary: "Check service health",
-    security: [],
     responses: { 200: jsonResponse(z.object({ status: z.literal("ok") }).openapi("Health")) },
   }),
   openapi: createRoute({
@@ -34,7 +33,6 @@ export const publicOperations = {
     method: "get",
     path: "/api/openapi.json",
     summary: "Read the API contract",
-    security: [],
     responses: { 200: jsonResponse(z.looseObject({ openapi: z.string() }).openapi("OpenAPI")) },
   }),
 };
@@ -59,10 +57,10 @@ export const plannerOperations = {
 
 export function openApiDocument() {
   const app = new OpenAPIHono();
-  app.openAPIRegistry.registerComponent("securitySchemes", "AccessSession", {
+  app.openAPIRegistry.registerComponent("securitySchemes", "WorkOSSession", {
     type: "apiKey",
     in: "cookie",
-    name: "CF_Authorization",
+    name: "wos-session",
   });
   for (const route of Object.values({
     ...publicOperations,
@@ -82,6 +80,6 @@ export function openApiDocument() {
       description:
         "Authenticated planner responses include an opaque X-Planner-Scope header. A client replaying a saved notebook write can send that value as a precondition. A different signed-in planner receives HTTP 412 before the command is executed.",
     },
-    security: [{ AccessSession: [] }],
+    security: [{ WorkOSSession: [] }],
   });
 }

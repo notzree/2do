@@ -12,7 +12,8 @@ import type { UserPlanner } from "./user-planner.ts";
 import { sideConversation } from "./agents/chat-identity.ts";
 import { createAgentRouter } from "@flue/runtime/routing";
 import { plannerApi } from "./routes/planner-api.ts";
-import { identify } from "./access.ts";
+import { plannerSession, workosAuth, useLocalPlanner, type SessionVariables } from "./access.ts";
+import { signIn } from "./routes/sign-in.ts";
 import { appEnvironment } from "./environment.ts";
 import { Copilot } from "./agents/copilot.ts";
 import { chatScope } from "./interfaces/agents-workspace.ts";
@@ -45,10 +46,24 @@ if (import.meta.hot) import.meta.hot.dispose(stopUsageObserver);
 type PlannerBindings = Omit<Env, "USER_PLANNER"> & {
   USER_PLANNER: DurableObjectNamespace<UserPlanner>;
 };
-const app = plannerApi<{ Bindings: PlannerBindings }>();
+const app = plannerApi<{ Bindings: PlannerBindings; Variables: SessionVariables }>();
 app.use(async (c, next) => {
   await next();
   c.header("Cache-Control", "no-store");
+});
+app.route("/", signIn);
+app.use("/api/*", async (c, next) => {
+  const headers = new Headers();
+  const session = await plannerSession(c.req.raw, c.env, headers);
+  if (session instanceof Response) return session;
+  const origin = c.req.header("Origin");
+  if (origin && !["GET", "HEAD", "OPTIONS"].includes(c.req.method) && !useLocalPlanner(c.req.raw, c.env)) {
+    const kit = workosAuth(c.env);
+    if (!kit || origin !== new URL(kit.config.redirectUri).origin) return c.json({ error: "Invalid request origin." }, 403);
+  }
+  c.set("session", session);
+  await next();
+  for (const value of headers.getSetCookie()) c.header("Set-Cookie", value, { append: true });
 });
 app.route("/", connectors);
 app.route("/", sharedDayGateway);
@@ -59,9 +74,7 @@ app.all(publicOperations.health.path, (c) => {
 });
 app.openapi(publicOperations.openapi, (c) => c.json(openApiDocument(), 200));
 
-async function dispatch(request: Request, env: PlannerBindings) {
-  const identity = await identify(request, env);
-  if (identity instanceof Response) return identity;
+async function dispatch(request: Request, env: PlannerBindings, identity: string) {
   const clean = new Request(request);
   for (const name of Array.from(clean.headers.keys())) {
     if (name.startsWith("x-2do-agent-")) clean.headers.delete(name);
@@ -70,7 +83,7 @@ async function dispatch(request: Request, env: PlannerBindings) {
   return env.USER_PLANNER.getByName(identity).fetch(clean);
 }
 for (const operation of Object.values(plannerOperations)) {
-  app.on(operation.method, operation.getRoutingPath(), (c) => dispatch(c.req.raw, c.env));
+  app.on(operation.method, operation.getRoutingPath(), (c) => dispatch(c.req.raw, c.env, c.get("session").identity));
 }
 
 const copilot = createAgentRouter(Copilot);
@@ -86,8 +99,7 @@ const publicTurn = z.strictObject({
   uid: z.string().nullable().optional(),
 });
 app.openapi(publicOperations.deviceReceipt, async (c) => {
-  const identity = await identify(c.req.raw, c.env);
-  if (typeof identity !== "string") return c.json({ error: "Sign in to continue." }, 401);
+  const { identity } = c.get("session");
   const owner = c.env.USER_PLANNER.idFromName(identity).toString();
   if (c.req.header("X-Planner-Scope") !== owner)
     return c.json({ error: "Planner account changed." }, 412);
@@ -129,8 +141,7 @@ app.openapi(publicOperations.deviceReceipt, async (c) => {
 });
 const mount = "/api/agents/copilot";
 app.all(mount + "/*", async (c) => {
-  const identity = await identify(c.req.raw, c.env);
-  if (typeof identity !== "string") return identity;
+  const { identity } = c.get("session");
   const url = new URL(c.req.url);
   const [chat, ...rest] = url.pathname.slice(mount.length + 1).split("/");
   let conversation = identity;

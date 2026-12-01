@@ -1,20 +1,19 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { identifySession, isLocalDevelopmentRequest, type AccessConfig } from "../access.ts";
+import { isLocalDevelopmentRequest, type AuthBindings, type SessionVariables } from "../access.ts";
 import type { GoogleSecrets } from "../connectors/auth.ts";
 import type { UserPlanner } from "../user-planner.ts";
 
-type SharedDayBindings = AccessConfig &
+type SharedDayBindings = AuthBindings &
   Pick<GoogleSecrets, "PLANNER_HOSTNAME" | "GOOGLE_CONNECTOR_ORIGIN"> & {
     USER_PLANNER: DurableObjectNamespace<UserPlanner>;
   };
 
-export const sharedDayGateway = new Hono<{ Bindings: SharedDayBindings }>();
+export const sharedDayGateway = new Hono<{ Bindings: SharedDayBindings; Variables: SessionVariables }>();
 sharedDayGateway.use("/api/shared-days/*", bodyLimit({ maxSize: 4096 }));
 sharedDayGateway.all("/api/shared-days/:owner/:day/:action", async (c) => {
-  const session = await identifySession(c.req.raw, c.env);
-  if (session instanceof Response) return session;
+  const session = c.get("session");
   const { owner, day, action } = c.req.param();
   const namespace = c.env.USER_PLANNER;
   const viewer = namespace.idFromName(session.identity).toString();

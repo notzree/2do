@@ -19,3 +19,10 @@ APP_ENV="development"
 # WEB_PUSH_PUBLIC_KEY=""
 # WEB_PUSH_PRIVATE_KEY=""
 # WEB_PUSH_SUBJECT="mailto:planner@example.com"
+
+# To exercise hosted AuthKit locally, set these in .dev.vars. With no WorkOS client
+# configured, development requests on loopback use the local fixture planner.
+# WORKOS_CLIENT_ID=""
+# WORKOS_API_KEY=""
+# WORKOS_COOKIE_PASSWORD="" # at least 32 random characters
+# WORKOS_REDIRECT_URI="http://localhost:5173/auth/callback"

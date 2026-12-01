@@ -41,8 +41,7 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       PLANNER_HOSTNAME: ${{ vars.PLANNER_HOSTNAME }}
-      ACCESS_ISSUER: ${{ vars.ACCESS_ISSUER }}
-      ACCESS_AUD: ${{ vars.ACCESS_AUD }}
+      WORKOS_CLIENT_ID: ${{ vars.WORKOS_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -54,11 +53,18 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          : "${CLOUDFLARE_API_TOKEN:?}" "${CLOUDFLARE_ACCOUNT_ID:?}" "${PLANNER_HOSTNAME:?}" "${ACCESS_ISSUER:?}" "${ACCESS_AUD:?}"
+          : "${CLOUDFLARE_API_TOKEN:?}" "${CLOUDFLARE_ACCOUNT_ID:?}" "${PLANNER_HOSTNAME:?}" "${WORKOS_CLIENT_ID:?}"
       - name: Deploy API and Flue agent
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npm run deploy -w @2do/api
+          WORKOS_COOKIE_PASSWORD: ${{ secrets.WORKOS_COOKIE_PASSWORD }}
+        run: |
+          umask 077
+          : "${WORKOS_COOKIE_PASSWORD:?}"
+          secrets_file=$(mktemp --suffix=.json "$RUNNER_TEMP/2do-secrets.XXXXXX")
+          trap 'rm -f "$secrets_file"' EXIT
+          node -e 'process.stdout.write(JSON.stringify({ WORKOS_COOKIE_PASSWORD: process.env.WORKOS_COOKIE_PASSWORD }))' > "$secrets_file"
+          npm run deploy -w @2do/api -- --secrets-file "$secrets_file"
       - name: Deploy React frontend
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

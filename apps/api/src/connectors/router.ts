@@ -1,7 +1,7 @@
 import { HTTPException } from "hono/http-exception";
 import { errors } from "jose";
 import { z } from "zod";
-import { identify, type AccessConfig } from "../access.ts";
+import type { SessionVariables } from "../access.ts";
 import { connectorOrigin, gmailAgentConnectionName, verifiedGoogleIdentity } from "./auth.ts";
 import type { ConnectorEnv } from "./connection.ts";
 import { plannerApi } from "../routes/planner-api.ts";
@@ -10,8 +10,8 @@ import { plannerScopeHeader } from "../interfaces/notebook.ts";
 import { healthOptions, type ConnectorKind } from "../interfaces/connectors.ts";
 import { bodyLimit } from "hono/body-limit";
 
-type Bindings = ConnectorEnv & AccessConfig;
-type Context = { Bindings: Bindings; Variables: { owner: string; identity: string } };
+type Bindings = ConnectorEnv;
+type Context = { Bindings: Bindings; Variables: SessionVariables & { owner: string; identity: string } };
 const notice = z.object({
   subscription: z.string(),
   message: z.object({ data: z.string().max(4096) }),
@@ -65,8 +65,7 @@ connectors.post("/hooks/google-calendar", async (c) => {
   return c.body(null, valid ? 204 : 403);
 });
 const guard = async (c: import("hono").Context<Context>, next: import("hono").Next) => {
-  const identity = await identify(c.req.raw, c.env);
-  if (identity instanceof Response) return identity;
+  const { identity } = c.get("session");
   const owner = c.env.USER_PLANNER.idFromName(identity).toString();
   const expected = c.req.header(plannerScopeHeader);
   if (expected && expected !== owner) return c.json({ error: "Planner account changed." }, 412);

@@ -1,17 +1,19 @@
 import { env, SELF } from "cloudflare:test";
 import document from "../openapi.json";
 import { expect, it } from "vite-plus/test";
-import { identify } from "../src/access.ts";
-import { checkAccess, checkPlanner } from "./scenarios.ts";
+import app from "../src/app.ts";
+import { checkPlanner } from "./scenarios.ts";
+
+const local = (path: string, init?: RequestInit) => app.request("http://localhost" + path, init, { ...env, APP_ENV: "development" });
 
 it("serves the API health check", async () => {
-	const response = await SELF.fetch("https://example.com/api/health");
+	const response = await local("/api/health");
 	expect(response.status).toBe(200);
 	expect(await response.json()).toEqual({ status: "ok" });
 });
 
 it("documents the empty-page read and revision-conflict write for a new day", async () => {
-	const response = await SELF.fetch("https://example.com/api/openapi.json");
+	const response = await local("/api/openapi.json");
 	expect(response.status).toBe(200);
 	const spec = await response.json<typeof document>();
 	expect(spec).toEqual(document);
@@ -32,35 +34,18 @@ it("documents the empty-page read and revision-conflict write for a new day", as
 });
 
 it("returns a JSON 404 for unknown routes", async () => {
-	const response = await SELF.fetch("https://example.com/api/missing");
+	const response = await local("/api/missing");
 	expect(response.status).toBe(404);
 	expect(await response.json()).toEqual({ error: "Not found" });
 });
 
 it("rejects writes to the health endpoint", async () => {
-	const response = await SELF.fetch("https://example.com/api/health", { method: "POST" });
+	const response = await local("/api/health", { method: "POST" });
 	expect(response.status).toBe(405);
 	expect(response.headers.get("Allow")).toBe("GET");
 });
 
 it("enforces the per-user graph and atomic edit semantics", () => checkPlanner(env));
-it("accepts only verified Access identities", checkAccess);
-it.each([
-	["development", "localhost", "dev:local"],
-	["development", "127.0.0.1", "dev:local"],
-	["development", "[::1]", "dev:local"],
-	["development", "planner.example", 401],
-	["production", "localhost", 401],
-	["develop", "localhost", 401],
-	[undefined, "localhost", 401],
-] as const)("checks anonymous access with APP_ENV=%s on %s", async (environment, host, expected) => {
-	const identity = await identify(new Request(`http://${host}/api/tasks`), {
-		APP_ENV: environment,
-		ACCESS_ISSUER: "https://planner.cloudflareaccess.com",
-		ACCESS_AUD: "app-id",
-	});
-	expect(identity instanceof Response ? identity.status : identity).toBe(expected);
-});
 it("rejects an anonymous task read", async () => {
 	const response = await SELF.fetch("https://example.com/api/tasks");
 	expect([401, 503]).toContain(response.status);
