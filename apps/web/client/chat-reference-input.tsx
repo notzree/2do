@@ -1,7 +1,7 @@
 import { useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type Ref } from "react";
 import { flushSync } from "react-dom";
-import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, CalendarClock, CheckSquare, Flag, MessageCircle, MessagesSquare, Target } from "lucide-react";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, CalendarDays, CalendarClock, CheckSquare, Flag, MessageCircle, MessagesSquare, Target } from "lucide-react";
 import type { SideChat } from "@2do/api/chats";
 import { agentsHref, chatLocation } from "./agents-navigation.ts";
 import { api } from "./query.ts";
@@ -9,7 +9,7 @@ import { planQuery } from "./use-plan.ts";
 import { plannerGoalsQuery } from "./planner-goal-query.ts";
 import { useSearchTerm } from "./use-search-term.ts";
 import {
-  daySuggestions, insertMention, matchingSuggestions, mentionAt, mentionKey, plannerSuggestions, rebaseMentions,
+  daySuggestions, insertMention, matchingSuggestions, mentionAt, mentionKey, plannerSuggestions, rebaseMentions, sideChatFolder, sideChatSuggestions,
   type Mention, type Suggestion,
 } from "./chat-mentions.ts";
 
@@ -19,16 +19,18 @@ const limit = 2000;
 
 export type ChatInputHandle = { focus: (options?: FocusOptions) => void; openReferences: () => void };
 
-function useSuggestions(query: string | undefined, chats: SideChat[]) {
-  const open = query !== undefined;
-  const plan = useQuery({ ...planQuery, enabled: open });
-  const goals = useQuery({ ...plannerGoalsQuery, enabled: open });
+type ChatListing = Pick<UseQueryResult<SideChat[]>, "data" | "isLoading" | "error">;
+const noChats: SideChat[] = [];
+
+function useMentionHistory(query: string | undefined, sideChatsOnly: boolean) {
   const term = useSearchTerm(query ?? "");
+  const lookup = (term?.length ?? 0) >= 2;
   const history = useQuery({
-    queryKey: ["planner", "mention-history", term],
-    enabled: open && !!term && term.length >= 2,
+    queryKey: ["planner", "mention-history", sideChatsOnly ? "active-sides" : "all", term],
+    enabled: lookup,
     queryFn: async ({ signal }) => {
-      const pages = await Promise.all(["me", "active-sides"].map(async chat => {
+      const scopes = sideChatsOnly ? ["active-sides"] : ["me", "active-sides"];
+      const pages = await Promise.all(scopes.map(async chat => {
         const { data, response } = await api.GET("/api/agents/context", { params: { query: { chat, q: term! } }, signal });
         return { matches: data ?? [], indexing: response.headers.get("X-2do-Indexing") === "true" };
       }));
@@ -36,10 +38,24 @@ function useSuggestions(query: string | undefined, chats: SideChat[]) {
     },
     refetchInterval: q => q.state.data?.indexing ? 2500 : false,
   });
+  return {
+    data: history.data,
+    error: lookup && history.error,
+    searching: term === null || (lookup && (history.isFetching || history.data?.indexing)),
+  };
+}
+
+function useSuggestions(query: string | undefined, listing: ChatListing, sideChatsOnly: boolean) {
+  const chats = listing.data ?? noChats;
+  const open = query !== undefined && !sideChatsOnly;
+  const plan = useQuery({ ...planQuery, enabled: open });
+  const goals = useQuery({ ...plannerGoalsQuery, enabled: open });
+  const history = useMentionHistory(query, sideChatsOnly);
   const planner = useMemo(() => open ? plannerSuggestions(plan.data?.tasks ?? [], chats, goals.data ?? []) : [],
     [open, plan.data, chats, goals.data]);
   const options = useMemo(() => {
     if (query === undefined) return [];
+    if (sideChatsOnly) return sideChatSuggestions(chats, query, history.data?.matches ?? []);
     const matches = matchingSuggestions(query, daySuggestions(new Date(), query), planner);
     for (const m of history.data?.matches ?? []) {
       const excerpt = m.excerpt.replace(/\s+/g, " ").trim();
@@ -49,19 +65,19 @@ function useSuggestions(query: string | undefined, chats: SideChat[]) {
       });
     }
     return matches;
-  }, [query, planner, history.data]);
-  const lookup = (term?.length ?? 0) >= 2;
-  const searching = plan.isLoading || goals.isLoading || term === null || (lookup && (history.isFetching || history.data?.indexing));
-  const error = plan.error || goals.error || (lookup && history.error);
+  }, [query, planner, history.data, sideChatsOnly, chats]);
+  const searching = listing.isLoading || plan.isLoading || goals.isLoading || history.searching;
+  const error = listing.error || (open && (plan.error || goals.error)) || history.error;
   return { options, searching, error };
 }
 
-function ReferenceMenu({ listId, index, suggestions, sourceHref, sizeError, setHighlight, choose }: {
+function ReferenceMenu({ listId, index, suggestions, sourceHref, sizeError, back, setHighlight, choose }: {
   listId: string;
   index: number;
   suggestions: ReturnType<typeof useSuggestions>;
   sourceHref?: string;
   sizeError: boolean;
+  back?: () => void;
   setHighlight: (key: string) => void;
   choose: (option: Suggestion) => void;
 }) {
@@ -72,7 +88,11 @@ function ReferenceMenu({ listId, index, suggestions, sourceHref, sizeError, setH
   }, [index, options]);
 
   return <div className="chat-reference-menu">
-      <div ref={list} id={listId} role="listbox" aria-label="References">
+      {back && <div className="chat-reference-directory">
+        <button type="button" aria-label="Back to references" onMouseDown={e => e.preventDefault()} onClick={back}><ChevronLeft size={16}/></button>
+        <span>Active side chats</span><small>Type to search</small>
+      </div>}
+      <div ref={list} id={listId} role="listbox" aria-label={back ? "Active side chats" : "References"}>
         {options.map((option, i) => {
           const Icon = icons[option.kind];
           return <button key={mentionKey(option)} type="button" role="option" tabIndex={-1}
@@ -81,7 +101,7 @@ function ReferenceMenu({ listId, index, suggestions, sourceHref, sizeError, setH
             onMouseDown={e => e.preventDefault()} onClick={() => choose(option)}>
             <Icon size={16} aria-hidden="true" />
             <span className="chat-reference-copy"><strong>{option.label}</strong>{option.detail && <small>{option.detail}</small>}</span>
-            <span className="chat-reference-kind">{option.kind}</span>
+            {option === sideChatFolder ? <ChevronRight size={15} aria-hidden="true" /> : <span className="chat-reference-kind">{option.kind}</span>}
           </button>;
         })}
       </div>
@@ -89,7 +109,7 @@ function ReferenceMenu({ listId, index, suggestions, sourceHref, sizeError, setH
         onMouseDown={e => e.preventDefault()}>Open source message ↗</a>}
       {sizeError && <small role="status">Shorten the message to fit this reference within 2,000 characters.</small>}
       {error && <small role="status">Some references couldn’t load. {error.message}</small>}
-      {!options.length && !error && <small role="status">{searching ? "Searching…" : "No matching references"}</small>}
+      {!options.length && !error && <small role="status">{searching ? "Searching…" : back ? "No matching active conversations" : "No matching references"}</small>}
     </div>;
 }
 
@@ -97,7 +117,7 @@ type Props = Pick<ComponentProps<"textarea">, "placeholder" | "aria-label" | "re
   ref: Ref<ChatInputHandle>;
   draft: string;
   mentions?: Mention[];
-  chats: SideChat[];
+  chats: ChatListing;
   edit: (text: string, mentions: Mention[], picked?: boolean) => void;
 };
 
@@ -107,10 +127,12 @@ export function ChatReferenceInput({ ref, draft, mentions = noMentions, chats, e
   const [caret, setCaret] = useState<number | null>(null);
   const [dismissed, setDismissed] = useState<number>();
   const [sizeError, setSizeError] = useState(false);
+  const [directory, setDirectory] = useState<{ start: number; previous: string }>();
   const [highlight, setHighlight] = useState<string>();
   const range = caret !== null && !props.readOnly ? mentionAt(draft, caret, mentions) : undefined;
   const active = range && range.start !== dismissed ? range : undefined;
-  const suggestions = useSuggestions(active?.query, chats);
+  const browsing = !!directory && directory.start === active?.start;
+  const suggestions = useSuggestions(active?.query, chats, browsing);
   const { options } = suggestions;
   const index = Math.max(0, highlight ? options.findIndex(o => mentionKey(o) === highlight) : 0);
   const selected = options[index];
@@ -143,13 +165,29 @@ export function ChatReferenceInput({ ref, draft, mentions = noMentions, chats, e
       focusAt(pos);
     },
   }));
+  function changeDirectory(enter: boolean) {
+    if (!active) return;
+    const query = enter ? "" : directory?.previous ?? "";
+    const pos = active.start + 1 + query.length;
+    const next = draft.slice(0, active.start + 1) + query + draft.slice(active.end);
+    flushSync(() => {
+      edit(next, rebaseMentions(draft, next, pos, mentions));
+      setDirectory(enter ? { start: active.start, previous: active.query } : undefined);
+      setHighlight(undefined);
+      setCaret(pos);
+      setSizeError(false);
+    });
+    focusAt(pos);
+  }
   function choose(option: Suggestion) {
     if (!active) return;
+    if (option === sideChatFolder) { changeDirectory(true); return; }
     const next = insertMention(draft, mentions, active, option);
     if (next.text.length > limit) { setSizeError(true); return; }
     flushSync(() => {
       edit(next.text, next.mentions, true);
       setCaret(null);
+      setDirectory(undefined);
       setHighlight(undefined);
     });
     focusAt(next.caret);
@@ -157,11 +195,11 @@ export function ChatReferenceInput({ ref, draft, mentions = noMentions, chats, e
 
   return <>
     {active && <ReferenceMenu listId={listId} index={index} suggestions={suggestions} sourceHref={sourceHref}
-      sizeError={sizeError} setHighlight={setHighlight} choose={choose} />}
+      sizeError={sizeError} back={browsing ? () => changeDirectory(false) : undefined} setHighlight={setHighlight} choose={choose} />}
     <textarea {...props} ref={input} value={draft} maxLength={limit}
       aria-autocomplete="list" aria-haspopup="listbox" aria-controls={active ? listId : undefined}
       aria-activedescendant={active && options.length ? optionId(index) : undefined}
-      onBlur={() => setCaret(null)}
+      onBlur={() => { setCaret(null); setDirectory(undefined); }}
       onSelect={e => {
         const el = e.currentTarget;
         const pos = el.selectionStart === el.selectionEnd ? el.selectionStart : null;
@@ -184,6 +222,12 @@ export function ChatReferenceInput({ ref, draft, mentions = noMentions, chats, e
           return;
         }
         if (active && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+          if (browsing && (e.key === "Escape" || (e.key === "Backspace" && !active.query))) {
+            e.preventDefault();
+            e.stopPropagation();
+            changeDirectory(false);
+            return;
+          }
           if (e.key === "Escape") {
             e.preventDefault();
             e.stopPropagation();
@@ -198,7 +242,7 @@ export function ChatReferenceInput({ ref, draft, mentions = noMentions, chats, e
           if (e.key === "Enter" || (e.key === "Tab" && options.length)) {
             e.preventDefault();
             if (!e.repeat && options[index]) choose(options[index]);
-            else if (!options.length) setDismissed(active.start);
+            else if (!options.length && !browsing) setDismissed(active.start);
             return;
           }
         }

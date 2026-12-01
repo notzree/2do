@@ -1303,6 +1303,9 @@
                 }
               ]
             },
+            "titlePending": {
+              "type": "boolean"
+            },
             "id": {
               "type": "string",
               "format": "uuid"
@@ -1410,6 +1413,9 @@
               }
             ]
           },
+          "titlePending": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -1461,63 +1467,81 @@
         "additionalProperties": false
       },
       "RegisterChat": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          },
-          "comment": {
-            "oneOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "task"
-                    ]
-                  },
-                  "taskId": {
-                    "type": "string",
-                    "format": "uuid"
-                  }
-                },
-                "required": [
-                  "kind",
-                  "taskId"
-                ],
-                "additionalProperties": false
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
               },
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "proposal"
-                    ]
+              "comment": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "task"
+                        ]
+                      },
+                      "taskId": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "taskId"
+                    ],
+                    "additionalProperties": false
                   },
-                  "itemId": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 300
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "proposal"
+                        ]
+                      },
+                      "itemId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "itemId"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "kind",
-                  "itemId"
-                ],
-                "additionalProperties": false
+                ]
               }
-            ]
+            },
+            "required": [
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "openingMessage": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "openingMessage"
+            ],
+            "additionalProperties": false
           }
-        },
-        "required": [
-          "title"
-        ],
-        "additionalProperties": false
+        ]
       },
       "TaskCapture": {
         "type": [
@@ -7108,6 +7132,9 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "titlePending": {
+                      "type": "boolean"
                     },
                     "id": {
                       "type": "string",

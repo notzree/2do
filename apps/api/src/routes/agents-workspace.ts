@@ -26,7 +26,7 @@ import { jsonLimits } from "./json-body.ts";
 import type { InboxCaller } from "./agent-inbox.ts";
 import { publicChat } from "../agents/chat-identity.ts";
 import type { PlannerStore } from "../db/planner.ts";
-import { sideChats } from "../db/schema.ts";
+import { chatTitleJobs, sideChats } from "../db/schema.ts";
 import { eq } from "drizzle-orm";
 
 const errors = { ...accessErrors, ...jsonErrors, 404: missing, 409: conflict };
@@ -127,12 +127,13 @@ export function agentsWorkspaceRoutes(
         throw new HTTPException(403,{message:"A reply in this proposal’s side chat is required."});
       return c.json(await inbox.decide(id,{...c.req.valid("json"),decision:"revise"},c.env.conversation),200);
     })
-    .openapi(op.updateChat, (c) => {
+    .openapi(op.updateChat, async (c) => {
       const { id } = c.req.valid("param"),
         { title, archived } = c.req.valid("json");
       workspace.requireChat(id);
-      return c.json(
-        store
+      return c.json(await commit(() => {
+        if (title) store.delete(chatTitleJobs).where(eq(chatTitleJobs.chat, id)).run();
+        return store
           .update(sideChats)
           .set({
             ...(title && { title }),
@@ -140,9 +141,8 @@ export function agentsWorkspaceRoutes(
           })
           .where(eq(sideChats.id, id))
           .returning()
-          .get()!,
-        200,
-      );
+          .get()!;
+      }), 200);
     })
     .openapi(op.branchChat, async (c) => {
       const input = c.req.valid("json");

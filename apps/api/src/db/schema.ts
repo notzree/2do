@@ -93,6 +93,13 @@ export const sideChats = sqliteTable("side_chat", {
 	createdAt: integer().notNull(),
 }, t => [index("side_comment_task").on(sql`json_extract(${t.comment}, '$.taskId')`)]);
 
+export const chatTitleJobs = sqliteTable("chat_title_job", {
+  chat: text().primaryKey().references(() => sideChats.id, { onDelete: "cascade" }),
+  opening: text().notNull(),
+  due: integer().notNull(),
+  attempts: integer().notNull().default(0),
+}, t => [index("chat_title_due").on(t.due)]);
+
 export const notebookItemTargets = sqliteTable("notebook_item_target", {
   target: text().notNull(), item: text().notNull(),
 }, t => [primaryKey({columns:[t.target,t.item]}), index("comment_targets_by_item").on(t.item)]);

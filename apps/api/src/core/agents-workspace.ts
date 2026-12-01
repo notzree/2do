@@ -39,17 +39,17 @@ export class AgentsWorkspace {
 
   directoryStats() {
     const rows = this.sql
-      .exec<{ id: string; lastActivity: string | null; needsAttention: number }>(`
+      .exec<{ id: string; lastActivity: string | null; needsAttention: number; titlePending: number }>(`
       WITH pending(chat,item) AS (
         SELECT CASE WHEN json_extract(document,'$.conversation') LIKE 'side:%' THEN substr(json_extract(document,'$.conversation'),6,36) ELSE 'me' END,id FROM agent_inbox WHERE status='pending'
         UNION SELECT l.chat,l.item FROM agent_item_link l JOIN agent_inbox i ON i.id=l.item WHERE i.status='pending'
-      ) SELECT s.id,(SELECT max(at) FROM agent_activity e WHERE e.chat=s.id) lastActivity,
-        (SELECT count(*) FROM pending p WHERE p.chat=s.id) needsAttention FROM side_chat s`)
+      ) SELECT s.id,EXISTS(SELECT 1 FROM chat_title_job t WHERE t.chat=s.id AND t.due<=?) titlePending,(SELECT max(at) FROM agent_activity e WHERE e.chat=s.id) lastActivity,
+        (SELECT count(*) FROM pending p WHERE p.chat=s.id) needsAttention FROM side_chat s`, Date.now() + 60_000)
       .toArray();
     return new Map(
       rows.map((r) => [
         r.id,
-        { lastActivity: r.lastActivity ?? undefined, needsAttention: r.needsAttention },
+        { lastActivity: r.lastActivity ?? undefined, needsAttention: r.needsAttention, ...(r.titlePending && {titlePending: true}) },
       ]),
     );
   }

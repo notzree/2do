@@ -1,3 +1,4 @@
+import { matchesChatTitle } from "./chat-mentions.ts";
 import { PlannerDatePicker } from "./planner-date-picker.tsx";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
@@ -190,13 +191,7 @@ function ListView({ all, chats }: { all: boolean; chats: SideChat[] }) {
 }
 function ChatDirectory({ chats, archived }: { chats: SideChat[]; archived: boolean }) {
   const [q, setQ] = useState("");
-  const rows = chats.filter((chat) => {
-    if (!!chat.archivedAt !== archived) return false;
-    let i = 0;
-    const needle = q.trim().toLowerCase();
-    for (const ch of chat.title.toLowerCase()) if (ch === needle[i]) i++;
-    return i === needle.length;
-  });
+  const rows = chats.filter(chat => !!chat.archivedAt === archived && matchesChatTitle(chat.title, q));
   return (
     <div className="agents-list-pane">
       <label className="agents-search">

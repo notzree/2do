@@ -12,6 +12,16 @@ export interface PlannerAiBinding {
 	): Promise<Response>;
 }
 
+export class WorkersAiError extends Error {
+  readonly dailyQuotaExceeded: boolean;
+  constructor(model: string, status: number, detail: string) {
+    super(`Workers AI ${model} returned HTTP ${status}: ${detail}`);
+    let code: unknown;
+    try { code = JSON.parse(detail)?.internalCode; } catch { /* Non-JSON provider error. */ }
+    this.dailyQuotaExceeded = status === 429 && code === 4006;
+  }
+}
+
 export async function runJsonModel<Name extends keyof PlannerModels>(
 	ai: PlannerAiBinding,
 	model: Name,
@@ -23,7 +33,7 @@ export async function runJsonModel<Name extends keyof PlannerModels>(
 	const response = await ai.run(model, input, { returnRawResponse: true, signal });
 	if (!response.ok) {
 		const detail = await response.text();
-		throw new Error(`Workers AI ${model} returned HTTP ${response.status}: ${detail}`);
+		throw new WorkersAiError(String(model), response.status, detail);
 	}
 	return response.json();
 }

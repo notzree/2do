@@ -92,14 +92,39 @@ export function daySuggestions(today: Date, query: string): Suggestion[] {
   }));
 }
 
+export const sideChatFolder: Suggestion = {
+  kind: "chat", id: "active-sides", label: "Active side chats", detail: "Find a conversation",
+};
+
+function chatSuggestion(chat: SideChat): Suggestion {
+  const kind = chat.comment ? chat.comment.kind + " comment" : "Side chat";
+  return { kind: "chat", id: chat.id, label: chat.title, detail: chat.archivedAt ? "Archived " + kind : kind };
+}
+
+export function matchesChatTitle(title: string, query: string) {
+  const needle = query.trim().toLowerCase();
+  let i = 0;
+  for (const ch of title.toLowerCase()) if (ch === needle[i]) i++;
+  return i === needle.length;
+}
+
+export function sideChatSuggestions(chats: SideChat[], query: string, messages: { chat: string; excerpt: string }[]): Suggestion[] {
+  const active = chats.filter(chat => chat.archivedAt == null);
+  const byId = new Map(active.map(chat => [chat.id, chat]));
+  const matches = new Map(active.filter(chat => matchesChatTitle(chat.title, query))
+    .map(chat => [chat.id, chatSuggestion(chat)]));
+  for (const { chat: id, excerpt } of messages) {
+    const chat = byId.get(id);
+    if (chat && !matches.has(id)) matches.set(id, { ...chatSuggestion(chat), detail: excerpt });
+  }
+  return [...matches.values()];
+}
+
 export function plannerSuggestions(tasks: readonly Task[], chats: readonly SideChat[], goals: readonly PlannerGoal[]): Suggestion[] {
   const options: Suggestion[] = [
+    sideChatFolder,
     { kind: "chat", id: "me", label: "Main chat", detail: "Conversation" },
-    ...chats.map(c => ({
-      kind: "chat" as const, id: c.id, label: c.title,
-      detail: [c.archivedAt && "Archived", c.comment ? c.comment.kind + " comment" : "Side chat"].filter(Boolean).join(" "),
-    })),
-    { kind: "chat", id: "active-sides", label: "Active side chats", detail: "All active conversations" },
+    ...chats.map(chatSuggestion),
   ];
   for (const task of tasks) {
     const due = dueDay(task);
@@ -120,8 +145,8 @@ export function matchingSuggestions(query: string, days: Suggestion[], planner: 
   if (!needle) {
     // Offer a mixed first screen even in notebooks with hundreds of tasks.
     const groups = (["day", "task", "chat", "event", "deadline", "goal"] as const)
-      .map(kind => options.filter(o => o.kind === kind));
-    return [0, 1, 2].flatMap(i => groups.flatMap(group => group[i] ? [group[i]] : []));
+      .map(kind => options.filter(o => o.kind === kind && o !== sideChatFolder));
+    return [sideChatFolder, ...[0, 1, 2].flatMap(i => groups.flatMap(group => group[i] ? [group[i]] : []))];
   }
   const words = needle.split(/[\s,.]+/).filter(Boolean);
   return options.flatMap(option => {

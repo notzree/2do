@@ -483,3 +483,23 @@
 .chat-reference-kind { text-transform: capitalize; }
 .chat-reference-menu > small { display: block; padding: .5rem; }
 .chat-reference-source { display: block; padding: .35rem .55rem; color: var(--accent); font-size: .75rem; }
+.chat-reference-directory {
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .15rem .35rem .3rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .78rem;
+}
+.chat-reference-directory button {
+  display: grid;
+  place-items: center;
+  min-height: 1.85rem;
+  width: 1.85rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+
+.chat-reference-directory small { margin-inline-start: auto; }

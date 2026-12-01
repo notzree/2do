@@ -1871,6 +1871,7 @@ export interface components {
                 kind: "proposal";
                 itemId: string;
             } | null;
+            titlePending?: boolean;
             /** Format: uuid */
             id: string;
             createdAt: number;
@@ -1895,6 +1896,7 @@ export interface components {
                 kind: "proposal";
                 itemId: string;
             } | null;
+            titlePending?: boolean;
             /** Format: uuid */
             id: string;
             createdAt: number;
@@ -1919,6 +1921,8 @@ export interface components {
                 kind: "proposal";
                 itemId: string;
             };
+        } | {
+            openingMessage: string;
         };
         TaskCapture: {
             /** @description Verbatim task body after the slash command. */
@@ -4038,6 +4042,7 @@ export interface operations {
                             kind: "proposal";
                             itemId: string;
                         } | null;
+                        titlePending?: boolean;
                         /** Format: uuid */
                         id: string;
                         createdAt: number;

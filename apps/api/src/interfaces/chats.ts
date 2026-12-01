@@ -19,7 +19,11 @@ export const commentAnchor = z.discriminatedUnion("kind", [
   z.strictObject({kind:z.literal("proposal"), itemId:z.string().min(1).max(300)}),
 ]);
 export type CommentAnchor = z.infer<typeof commentAnchor>;
-export const registerChat = chatTitle.extend({ comment: commentAnchor.optional() });
+export const registerChat = z.union([
+  chatTitle.extend({ comment: commentAnchor.optional() }),
+  z.strictObject({ openingMessage: z.string().trim().min(1).max(2000) }),
+]);
+export type RegisterChat = z.infer<typeof registerChat>;
 export const commentTarget = z.union([z.uuid(), z.iso.date()]);
 export const commentMarkers = z.array(z.object({
   target: commentTarget, title: z.string(), chatId: z.uuid().nullable(), itemId: z.string().nullable(),
@@ -27,6 +31,7 @@ export const commentMarkers = z.array(z.object({
 export type CommentMarker = z.infer<typeof commentMarkers>[number];
 export const sideChat = chatTitle.extend({
   comment: commentAnchor.nullish(),
+  titlePending: z.boolean().optional(),
   id: z.uuid(),
   createdAt: z.int().nonnegative(),
   archivedAt: z.int().nullable().optional(),

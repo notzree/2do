@@ -304,7 +304,7 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
             {!route && <QuickChatAdd canAttach={!attach.isPending && !busy && !replying}
               attach={() => fileInput.current?.click()} reference={() => requestAnimationFrame(() => input.current?.openReferences())} link={() => setPickingProposal(true)} />}
             <div className="chat-input-field">
-              <ChatReferenceInput ref={input} draft={composer.draft} mentions={composer.mentions} chats={sides}
+              <ChatReferenceInput ref={input} draft={composer.draft} mentions={composer.mentions} chats={list}
                 edit={(value, mentions, picked) => setDraft(id, value, picked ? { kind: "message" } : replyTarget, mentions)}
                 rows={route ? 2 : 1}
                 placeholder={replying ? "Answer this question…" : replyTarget.kind==="proposal" ? "Approve, reject, or describe your changes…" : comment ? "Reply about this " + comment.kind + "…" : route ? "Message your agent…" : "Message…"}

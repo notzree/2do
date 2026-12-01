@@ -362,7 +362,7 @@ it("abstains on malformed, conflicting, or multiple payment amounts", () => {
 });
 
 function restoreSchemaBeforeNotebookComments(sql: SqlStorage) {
-  sql.exec(`DROP TRIGGER notebook_proposal_insert; DROP VIEW notebook_proposal_targets; DROP VIEW notebook_item_chat;
+  sql.exec(`DROP TABLE chat_title_job; DROP TRIGGER notebook_proposal_insert; DROP VIEW notebook_proposal_targets; DROP VIEW notebook_item_chat;
     DROP TABLE notebook_item_target; DROP INDEX notebook_item_owner; ALTER TABLE agent_item_link DROP COLUMN ownsComment;
     DROP INDEX side_comment_task; ALTER TABLE side_chat DROP COLUMN comment;`);
 }

@@ -10,12 +10,12 @@ import { dayKey } from "./calendar.ts";
 import { create } from "zustand";
 import { queryOptions, useMutation } from "@tanstack/react-query";
 import { createFlueClient, FlueExecutionError, type FlueClient } from "@flue/sdk";
-import { chatList, sideChat, type SideChat, type CommentAnchor } from "@2do/api/chats";
+import { chatList, sideChat, type SideChat, type RegisterChat, type CommentAnchor } from "@2do/api/chats";
 import { api, queryClient, refreshPlanner, getVerifiedScope } from "./query.ts";
 
-export const chatsQuery = queryOptions({
+export const chatsQuery = queryOptions<SideChat[]>({
 	queryKey: ["chats"],
-  refetchInterval:30000,
+  refetchInterval: query => query.state.data?.some(chat => chat.titlePending) ? 2000 : 30000,
 	queryFn: async ({ signal }) => chatList.parse((await api.GET("/api/chats", { params:{query:{view:"directory"}}, signal })).data),
 });
 type ChatAttachment = {id: string; name: string};
@@ -102,12 +102,14 @@ export function chatClient(id: string,scope?:string[],claim?:string): FlueClient
 export async function registerDraftChat(id:string,title:string){
   const draft = useChats.getState().composers[id];
   if(!draft?.isNew)return;
-  await registerSideChat(id,title,draft.comment);
+  await registerSideChat(id, draft.comment
+    ? { title: (draft.title || title).slice(0, 100), comment: draft.comment }
+    : { openingMessage: title.slice(0, 2000) });
   if (draft.comment) void queryClient.invalidateQueries({queryKey:notebookCommentsKey});
   update(id,{isNew:false});
 }
-async function registerSideChat(id:string,title:string,comment?:CommentAnchor){
-  const {data}=await api.PUT("/api/chats/{id}",{params:{path:{id}},body:{title:title.slice(0,100),comment}});
+async function registerSideChat(id:string,body:RegisterChat){
+  const {data}=await api.PUT("/api/chats/{id}",{params:{path:{id}},body});
   const chat=sideChat.parse(data);
   queryClient.setQueryData<SideChat[]>(chatsQuery.queryKey,old=>[chat,...(old??[]).filter(c=>c.id!==chat.id)]);
   void queryClient.invalidateQueries({queryKey:chatsQuery.queryKey});
@@ -121,7 +123,7 @@ export function startTaskComment(taskId:string,title:string,origin?:HTMLElement 
 export function useOpenProposalComment() {
   return useMutation({
     mutationFn:({itemId,title}:{itemId:string;title:string;origin?:HTMLElement|null}) =>
-      registerSideChat(crypto.randomUUID(),title,{kind:"proposal",itemId}),
+      registerSideChat(crypto.randomUUID(),{title:title.slice(0,100),comment:{kind:"proposal",itemId}}),
     onSuccess:(chat,{origin}) => {
       selectChat(chat.id,origin);
       void queryClient.invalidateQueries({queryKey:notebookCommentsKey});

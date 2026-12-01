@@ -13,6 +13,7 @@ import type { WorkspaceInput } from './agents/workspace-runtime.ts';
 import type { reportMilestone } from './interfaces/agents-workspace.ts';
 import type { z as workspaceZod } from 'zod';
 import {WorkspaceDelivery} from './core/workspace-delivery.ts';
+import { ChatTitles, generateChatTitle } from "./core/chat-titles.ts";
 import { AgentsWorkspace } from './core/agents-workspace.ts';
 import { AgentMemory } from "./core/agent-memory.ts";
 import { agentMemoryRoutes } from "./routes/agent-memory.ts";
@@ -112,6 +113,7 @@ export class UserPlanner extends DurableObject<Env> {
       await this.commitTaskWrite(() => this.plugins.workflows.migrate());
     });
   }
+  private readonly chatTitles = new ChatTitles(this.ctx.storage.sql);
   private readonly workspace = new AgentsWorkspace(this.ctx.storage.sql);
   private readonly memory = new AgentMemory(this.ctx.storage.kv);
   private readonly db = new SqlitePlannerDatabase(this.store);
@@ -640,7 +642,7 @@ export class UserPlanner extends DurableObject<Env> {
           extractor,
         ),
       )
-      .route("/", chatRoutes(this.store,this.workspace))
+      .route("/", chatRoutes(this.store,this.workspace,commit))
       .route(
         "/",
         notebookRoutes(
@@ -1070,6 +1072,7 @@ export class UserPlanner extends DurableObject<Env> {
       this.carryover.nextDue(),
       this.inbox.nextDue(),
       this.workspaceDelivery.nextDue(),
+      this.chatTitles.nextDue(),
       this.mailAttention.nextDue(),
       this.reminders.nextDue(),
       this.extraction?.queue.nextDue(),
@@ -1088,6 +1091,7 @@ export class UserPlanner extends DurableObject<Env> {
     const work: Promise<void>[] = [];
     if (ready(this.mailAttention.nextDue()))
       work.push(this.commitTaskWrite(() => this.mailAttention.deliver()));
+    if (ready(this.chatTitles.nextDue())) work.push(this.chatTitles.process(this.commitTaskWrite, opening => generateChatTitle(this.env.AI, opening)));
     if (ready(this.workspaceDelivery.nextDue())) work.push(this.workspaceDelivery.process());
     if (ready(this.reminders.nextDue()))
       work.push(this.reminders.processDue(this.commitTaskWrite));

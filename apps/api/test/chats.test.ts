@@ -1,3 +1,6 @@
+import type { UserPlanner } from "../src/user-planner.ts";
+import { ChatTitles, generateChatTitle, openingTitle } from "../src/core/chat-titles.ts";
+import { WorkersAiError } from "../src/workers-ai.ts";
 import { env, runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vite-plus/test";
 import { plannerOwner, sideConversation } from "../src/agents/chat-identity.ts";
@@ -93,4 +96,64 @@ it("persists account defaults and chat overrides and pins a model to each admitt
     expect(calendarFromMessage(`[2do turn ${turn}${model}]\n[Planner date 2026-11-28, America/Toronto]\n\nHello`))
       .toEqual({ date: "2026-11-28", timeZone: "America/Toronto" });
   }
+});
+
+it("queues one automatic title per new independent chat and honors manual renames during inference", async () => {
+  const planner = (env.USER_PLANNER as unknown as DurableObjectNamespace<UserPlanner>).getByName(crypto.randomUUID());
+  const base = "https://test/api/chats";
+  const write = async (id: string, method: string, body: object) => {
+    const res = await planner.fetch(base + "/" + id, {
+      method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    });
+    expect(res.status).toBe(200);
+    return sideChat.parse(await res.json());
+  };
+  const directory = async () => chatList.parse(await (await planner.fetch(base + "?view=directory")).json());
+  const openingMessage = "Can you help me plan a weekend train trip from Vienna to Zurich?";
+  const first = crypto.randomUUID();
+  const initial = await write(first, "PUT", { openingMessage });
+  expect(initial.titlePending).toBe(true);
+  expect(await write(first, "PUT", { openingMessage: "A retry" })).toEqual(initial);
+  const process = (generate: (opening: string, instance: UserPlanner) => Promise<string>) => runInDurableObject(planner, async (instance, state) => {
+    // An automatic alarm can already have scheduled a retry in the binding-free test worker.
+    state.storage.sql.exec("UPDATE chat_title_job SET due=0");
+    const titles = new ChatTitles(state.storage.sql);
+    await titles.process(async write => state.storage.transactionSync(write), opening => generate(opening, instance));
+  });
+  await process(async () => { throw new WorkersAiError("test", 429, '{"internalCode":4006}'); });
+  await runInDurableObject(planner, (_, state) => {
+    const midnight = new Date();
+    midnight.setUTCHours(24, 0, 0, 0);
+    expect(new ChatTitles(state.storage.sql).nextDue()).toBe(midnight.getTime());
+  });
+  expect((await directory())[0].titlePending).toBeUndefined();
+  await process(async opening => {
+    expect(opening).toBe(openingMessage);
+    return "Vienna to Zurich by train";
+  });
+  expect((await directory())[0]).toMatchObject({id: first, title: "Vienna to Zurich by train"});
+  expect((await directory())[0].titlePending).toBeUndefined();
+  const second = crypto.randomUUID();
+  await write(second, "PUT", { openingMessage });
+  await process(async (_, instance) => {
+    const rename = await instance.fetch(new Request(base + "/" + second, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({title: "My itinerary"}),
+    }));
+    expect(rename.status).toBe(200);
+    return "Late automatic title";
+  });
+  expect((await directory()).find(c => c.id === second)?.title).toBe("My itinerary");
+  await write(first, "PUT", { openingMessage });
+  expect((await directory()).some(c => c.titlePending)).toBe(false);
+});
+
+
+it("turns the model response into a sidebar title and provides a readable immediate title", async () => {
+  const opening = "Could you help me compare train routes between Vienna and Zurich?";
+  const title = await generateChatTitle({run: async (_model, input) => {
+    expect(input).toMatchObject({ messages: [expect.anything(), { role: "user", content: opening }] });
+    return Response.json({response: '"Vienna to Zurich by rail"'});
+  }}, opening);
+  expect(title).toBe("Vienna to Zurich by rail");
+  expect(openingTitle(opening)).toBe("Compare train routes between Vienna and Zurich");
 });

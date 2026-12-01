@@ -3,7 +3,7 @@ import type { Task } from "@2do/api/plan";
 import type { PlannerGoal } from "@2do/api/goals";
 import {
   daySuggestions, insertMention, matchingSuggestions, mentionAt, mentionContext, plannerSuggestions,
-  rebaseMentions, type Mention, type Suggestion,
+  rebaseMentions, sideChatFolder, sideChatSuggestions, type Mention, type Suggestion,
 } from "./chat-mentions.ts";
 
 const today = new Date(2026, 10, 30);
@@ -73,4 +73,20 @@ it("serializes selected records and grants only the referenced conversations, in
   expect(records).toEqual(["task/" + ref.id, "day/" + day.id]);
   for (const id of [ref.id, day.id, chat.id, message.id, "side"]) expect(context).toContain(JSON.stringify(id));
   expect(mentionContext([])).toEqual({ context: undefined, scope: [], records: [] });
+});
+
+it("searches active conversations by title or message text and inserts only the chosen chat", () => {
+  const chats = [
+    { id: "one", title: "Vienna train routes", createdAt: 1 },
+    { id: "two", title: "Trip budget", createdAt: 2 },
+    { id: "old", title: "Vienna archive", createdAt: 3, archivedAt: 4 },
+  ];
+  const messages = ["two", "two", "old", "me"].map(chat => ({ chat, excerpt: "Vienna ticket" }));
+  expect(search("")[0]).toBe(sideChatFolder);
+  expect(sideChatSuggestions(chats, "", []).map(c => c.id)).toEqual(["one", "two"]);
+  const options = sideChatSuggestions(chats, "Vienna", messages);
+  expect(options.map(c => c.id)).toEqual(["one", "two"]);
+  const picked = insertMention("Ask @Vienna next", [], { start: 4, end: 11 }, options[1]);
+  expect(picked.text).toBe("Ask @Trip budget next");
+  expect(mentionContext(picked.mentions).scope).toEqual(["two"]);
 });
