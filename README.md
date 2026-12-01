@@ -1,6 +1,6 @@
 # 2do
 
-A personal planner built around the accepted task graph in [plan.md](./plan.md). A public React Worker serves the landing page, weekly notebook with a focused-day mode, and monthly calendar. Its service binding forwards same-origin API requests to a private Hono Worker. The API verifies the Cloudflare Access assertion and selects one SQLite-backed Durable Object per verified issuer and subject.
+A personal planner built around the accepted task graph in [plan.md](./plan.md). A public React Worker serves the landing page, weekly notebook with a focused-day mode, and monthly calendar. Its service binding forwards same-origin API requests to a private Hono Worker. The API verifies the WorkOS AuthKit session and selects one SQLite-backed Durable Object per WorkOS user ID.
 
 The agent panel opens on a durable main chat. Each side chat has its own Flue conversation and shares access to the same user's planner tools. Flue stores history in its conversation Durable Objects and automatically compacts older model context. The planner stores the side-chat directory in SQLite.
 
@@ -17,7 +17,7 @@ cp -n apps/api/.dev.vars.example apps/api/.dev.vars
 npm run dev
 ```
 
-Open http://localhost:5173 and select **Sign in**. If upgrading an existing checkout, replace `LOCAL_PLANNER=enabled` with `APP_ENV=development` in `apps/api/.dev.vars`. Development uses one shared planner on loopback hosts. Production is the default and requires a valid Access JWT. Local state persists between dev-server restarts.
+Open http://localhost:5173 and select **Sign in**. If upgrading an existing checkout, replace `LOCAL_PLANNER=enabled` with `APP_ENV=development` in `apps/api/.dev.vars`. Development uses one shared planner on loopback hosts. Production is the default and requires a valid WorkOS session. Local state persists between dev-server restarts.
 
 `npm run typecheck` generates API binding types from the checked-in Wrangler config and `.dev.vars.example`. Local and CI typechecks use the same inputs even when your private `.dev.vars` contains extra bindings.
 
@@ -188,38 +188,30 @@ npm exec --yes --package=everystate@0.4.2 -c '
 4. **Replay a counterexample in the implementation.** Turn the shortest failing trace into a regression test using synthetic data. For the notebook example, delay the PUT response, deliver the newer GET, release the PUT, and assert the final revision in both the editor and its cache. If the runtime prevents a modeled interleaving, correct the model. For a confirmed bug, preserve the failing model and add a before/after case to the controls.
 5. **Verify the integrated tree.** When work is split among agents, assign each source file one owner. After all changes land locally, rerun the model checks, affected witnesses, `npm test`, `npm run typecheck`, `npm run openapi:check`, and `npm run build`. For an intentional catalog change, use `check.py --record` to write the new passing baseline, then rerun without the flag. Commit the source fix, regression test, models, and refreshed evidence together. Record the audited source hashes and bounds in the snapshot and update the machine map.
 
-## Access and deployment
+## WorkOS sign-in and deployment
 
-Use a hostname in a Cloudflare-managed zone and enable [One-time PIN](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/) in the Zero Trust team. Anyone who verifies their email can open their own planner on first sign-in. Apply [the Access configuration](./infra/access/main.tf) first. It protects `/app`, `/api` and their children with a reusable Allow policy for the selected login methods. The landing page at `/` stays public. Both Workers disable workers.dev and preview URLs.
+The public web Worker sends planner pages and API requests to the private API Worker for session verification. AuthKit owns hosted sign-in and sign-up. The API handles the PKCE callback, seals the session in an HTTP-only cookie, rotates it on refresh and signs out through WorkOS. Each WorkOS user starts with a fresh planner. The landing page and privacy policy are public. Google connector callbacks and webhook verification retain their own configuration.
 
-For Google sign-in, create a web OAuth client for the planner in Google Auth Platform. Use the Zero Trust team origin as its authorized JavaScript origin and `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback` as its redirect URI. Enter the client ID and secret in the team's Google identity provider. [Cloudflare setup guide](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/google/)
+| Setting | Local AuthKit | Production |
+| --- | --- | --- |
+| WorkOS application | twodo Staging | twodo Production |
+| Default redirect URI | `http://localhost:5173/auth/callback` | `https://twodo.dev/auth/callback` |
+| Default logout URI | `http://localhost:5173/` | `https://twodo.dev/` |
+| `WORKOS_CLIENT_ID` | Staging client ID | Production client ID |
+| `WORKOS_COOKIE_PASSWORD` | Random secret of at least 32 characters | Separate, persistent Worker secret |
+| `WORKOS_API_KEY` | Staging API key for confidential-client mode | Optional production Worker secret for confidential-client mode |
 
-Set `CLOUDFLARE_API_TOKEN` for Terraform to an account-scoped token that can manage Access apps and policies. Supply `account_id`, `hostname` and `login_method_ids`. For Terraform, export `TF_VAR_hostname="$PLANNER_HOSTNAME"` using the same hostname as the GitHub production environment. Set `login_method_ids` to the Google and One-time PIN Access provider IDs. This list controls both the choices on the login page and the methods the planner accepts. Keep the state in persistent private storage.
+For local hosted sign-in, put the `WORKOS_CLIENT_ID` and `WORKOS_API_KEY` from the root `.env.local` into `apps/api/.dev.vars`. Set `APP_ENV=development`, the local `WORKOS_REDIRECT_URI` above, and a `WORKOS_COOKIE_PASSWORD` generated with `openssl rand -hex 32`. Run `npm run dev` from the repository root. With the client ID configured, loopback requests require real sign-in. The default token issuer is `https://api.workos.com/user_management/<clientId>`. Configure the API Worker's `WORKOS_ISSUER` if the WorkOS environment uses a different issuer. [WorkOS session documentation](https://workos.com/docs/authkit/sessions)
 
-```sh
-terraform -chdir=infra/access init
-terraform -chdir=infra/access plan -out=access.plan
-terraform -chdir=infra/access apply access.plan
-terraform -chdir=infra/access output -raw access_aud
-```
+For production, configure `CLOUDFLARE_ACCOUNT_ID`, `PLANNER_HOSTNAME` and `WORKOS_CLIENT_ID` as variables in GitHub’s **production** environment and `CLOUDFLARE_API_TOKEN` as its deployment secret. Store `WORKOS_COOKIE_PASSWORD` as a GitHub **production** environment secret. The workflow uploads it with the API version. Enable the intended self-service sign-in methods in the WorkOS Production environment and register the production URLs above. Both Workers disable workers.dev and preview URLs.
 
-Configure the GitHub **production** environment for [the Workers workflow](./.github/workflows/workers.yml).
+Pull requests run contract checks, type checks, tests, both builds and Terraform validation. Merging to main deploys the API and web Workers. During cutover, keep the existing Cloudflare Access gate in place until the new Workers serve a verified WorkOS session on `/app` and `/api/tasks`. With the original private Terraform state, run `terraform -chdir=infra/access plan -out=access.plan` and verify it removes only the planner Access application and its reusable policy. Run `terraform -chdir=infra/access apply access.plan` to retire them. Check a fresh browser session reaches AuthKit directly and a second WorkOS login reopens the same planner.
 
-| Setting | Value |
-| --- | --- |
-| Variable `CLOUDFLARE_ACCOUNT_ID` | Account that owns the Workers and Access application |
-| Variable `PLANNER_HOSTNAME` | The same hostname used by Terraform |
-| Variable `ACCESS_ISSUER` | Your team origin, e.g. `https://my-team.cloudflareaccess.com`, without a trailing slash |
-| Variable `ACCESS_AUD` | Terraform's `access_aud` output |
-| Secret `CLOUDFLARE_API_TOKEN` | Deployment token with Worker script edit and the zone permissions for attaching the custom domain |
-
-The API deploys through Wrangler, which takes the planner hostname and Access values from `PLANNER_HOSTNAME`, `ACCESS_ISSUER` and `ACCESS_AUD` (`wrangler deploy --var …`, see the `deploy` script in `apps/api/package.json`). Wrangler tracks Durable Object class migrations separately from Drizzle’s per-planner SQL history. Preserve deployed class tags and their order. Before the first Wrangler rollout of a previously deployed Worker, verify the source history against the tags already deployed through `cf`. Append new class migrations after that history.
-
-Pull requests run contract checks, type checks, tests, both builds and Terraform validation. After a merge or direct push to `main` passes those checks, the workflow deploys `2do-api` with the Flue agent Durable Object, then `2do-web` with the React/Vite assets and API service binding. The agent uses the Worker's AI binding for inference. The API also binds the `2do-notebook-images` R2 bucket.
+The project Codex MCP entry lives in `.codex/config.toml`. From a trusted checkout, run `codex mcp login workos` for dashboard authorization. A new Codex session can then use the WorkOS management tools. [WorkOS MCP setup](https://workos.com/docs/mcp)
 
 Both jobs use GitHub-hosted Ubuntu while this repository is personally owned. For an organization-owned repository they use `blacksmith-2vcpu-ubuntu-2404`. Enable the repository in the organization's [Blacksmith GitHub integration](https://docs.blacksmith.sh/introduction/quickstart) before running the workflow there.
 
-To verify a live deployment, open the root in a signed-out browser, sign in, add a task, and check it in all three planner views. In a separate browser session, sign in by email PIN with a new address and verify that its planner starts empty.
+To verify a live deployment, open the root in a signed-out browser, sign in, add a task, and check it in all three planner views. In a separate browser session, sign in to WorkOS with a new account and verify that its planner starts empty.
 
 ```sh
 npm run openapi:check

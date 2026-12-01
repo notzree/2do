@@ -69,7 +69,7 @@ function BonsaiCover() {
           <nav aria-label="Account" className="cover-account">
             <a href="/app">Sign in</a>
             <span className="account-divider" aria-hidden="true" />
-            <a href="/app" className="cover-signup">Sign up</a>
+            <a href="/auth/signup" className="cover-signup">Sign up</a>
           </nav>
         </header>
         <a className="cover-enter" href="#bonsai">Scroll to enter <ArrowDown size={14} aria-hidden="true" /></a>

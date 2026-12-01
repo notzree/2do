@@ -1,5 +1,4 @@
-// Main keeps its original Access identity. Access identities start with https://
-// (or dev: locally), so the side namespace is disjoint even for unusual subjects.
+// Main uses the planner identity. Side chats and routines have separate prefixes.
 export function sideConversation(owner: string, chatId: string) {
 	return "side:" + chatId + ":" + owner;
 }

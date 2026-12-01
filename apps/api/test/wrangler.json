@@ -4,8 +4,7 @@
 	"compatibility_date": "2026-11-17",
 	"main": "worker.ts",
 	"vars": {
-		"ACCESS_ISSUER": "",
-		"ACCESS_AUD": "",
+		"WORKOS_CLIENT_ID": "",
 		"APP_ENV": "production",
 		"GOOGLE_CLIENT_ID": "test-client",
 		"GOOGLE_CLIENT_SECRET": "test-client-secret",

@@ -17,7 +17,7 @@ export function jsonResponse<S extends z.ZodType>(schema: S, description = "Succ
 
 const error = z.object({ error: z.string() }).openapi("Error");
 export const accessErrors = {
-	401: jsonResponse(error, "Cloudflare Access authentication required"),
+	401: jsonResponse(error, "WorkOS sign-in required"),
 	412: jsonResponse(error, "The supplied X-Planner-Scope belongs to another planner"),
 	503: jsonResponse(error, "Authentication unavailable"),
 };

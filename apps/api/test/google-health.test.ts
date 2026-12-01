@@ -5,7 +5,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { expect, it, vi } from "vite-plus/test";
 import type { ConnectorEnv, GoogleConnection } from "../src/connectors/connection.ts";
 import { scopes, seal } from "../src/connectors/auth.ts";
-import { connectors } from "../src/connectors/router.ts";
+import app from "../src/app.ts";
 import { reportingDay, nextReportDay } from "../src/interfaces/plugin-reports.ts";
 
 it("imports wearable workouts through the Google connection and reconciles Fitness goals and reports", async () => {
@@ -24,7 +24,7 @@ it("imports wearable workouts through the Google connection and reconciles Fitne
     expect(result.ok, path + ": " + text).toBe(true);
     return text ? JSON.parse(text) : null;
   }
-  const response = await connectors.request(
+  const response = await app.request(
     base + "/authorize",
     {
       method: "POST",
@@ -238,7 +238,7 @@ it("imports wearable workouts through the Google connection and reconciles Fitne
     expect(progress.label).toContain("1 of 3 sessions");
     expect(await series("distance")).toMatchObject({ value: 4.2 });
     expect(await achieved()).toBe(false);
-    const recent = await connectors.request(base + "/workouts", {}, testEnv);
+    const recent = await app.request(base + "/workouts", {}, testEnv);
     expect(await recent.json()).toEqual([
       { activity: "running", start: start.toISOString(), minutes: 28, km: 4.2 },
       { activity: "running", start: olderStart.toISOString(), minutes: 28, km: 3 },
@@ -268,7 +268,7 @@ it("imports wearable workouts through the Google connection and reconciles Fitne
     exercises = rows(5, 29);
     await sync();
     expect(await achieved()).toBe(true);
-    expect((await connectors.request(base, { method: "DELETE" }, testEnv)).status).toBe(204);
+    expect((await app.request(base, { method: "DELETE" }, testEnv)).status).toBe(204);
     expect(await achieved()).toBe(false);
     expect(await series("sessions")).toMatchObject({ value: null });
   } finally {

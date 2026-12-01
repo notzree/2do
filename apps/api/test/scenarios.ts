@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
-import { identify } from "../src/access.ts";
 import { plan, task } from "../src/interfaces/plan.ts";
 
 export async function checkPlanner(env: Env) {
@@ -93,49 +91,4 @@ export async function checkPlanner(env: Env) {
 
 	const concurrent = await Promise.all([edge(b, c), edge(c, b)]);
 	assert.deepEqual(concurrent.map((r) => r.status).sort(), [204, 409]);
-}
-
-export async function checkAccess() {
-	const issuer = "https://planner.cloudflareaccess.com";
-	const config = {
-		ACCESS_ISSUER: issuer,
-		ACCESS_AUD: "app-id",
-		APP_ENV: "production",
-	} as const;
-	const { publicKey, privateKey } = await generateKeyPair("RS256");
-	const keys = createLocalJWKSet({ keys: [await exportJWK(publicKey)] });
-	async function signed(aud: string, exp: number, iss = issuer) {
-		return new SignJWT({})
-			.setProtectedHeader({ alg: "RS256" })
-			.setSubject("alice")
-			.setIssuer(iss)
-			.setAudience(aud)
-			.setExpirationTime(exp)
-			.sign(privateKey);
-	}
-	const check = (token: string) =>
-		identify(
-			new Request("https://planner.test/api/tasks", {
-				headers: {
-					"Cf-Access-Jwt-Assertion": token,
-					"Cf-Access-Authenticated-User-Email": "someone-else@example.org",
-				},
-			}),
-			config,
-			() => keys,
-		);
-	const expiry = Math.floor(Date.now() / 1000) + 300;
-	assert.equal(await check(await signed(config.ACCESS_AUD, expiry)), issuer + "/alice");
-	for (const token of [
-		"",
-		"bad",
-		await signed("other", expiry),
-		await signed(config.ACCESS_AUD, 1),
-		await signed(config.ACCESS_AUD, expiry, "https://elsewhere.test"),
-	]) {
-		const result = await check(token);
-		assert.ok(result instanceof Response && result.status === 401);
-	}
-	const unauthenticated = await identify(new Request("http://localhost/api/tasks"), config);
-	assert.ok(unauthenticated instanceof Response && unauthenticated.status === 401);
 }

@@ -7,15 +7,15 @@
   },
   "security": [
     {
-      "AccessSession": []
+      "WorkOSSession": []
     }
   ],
   "components": {
     "securitySchemes": {
-      "AccessSession": {
+      "WorkOSSession": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "CF_Authorization"
+        "name": "wos-session"
       }
     },
     "schemas": {
@@ -5650,7 +5650,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -5724,7 +5724,6 @@
       "get": {
         "operationId": "health",
         "summary": "Check service health",
-        "security": [],
         "responses": {
           "200": {
             "description": "Success",
@@ -5743,7 +5742,6 @@
       "get": {
         "operationId": "openapi",
         "summary": "Read the API contract",
-        "security": [],
         "responses": {
           "200": {
             "description": "Success",
@@ -5808,7 +5806,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -5902,7 +5900,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -5977,7 +5975,7 @@
             "description": "Access revoked"
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -6092,7 +6090,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -6188,7 +6186,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -6275,7 +6273,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -6369,7 +6367,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -6488,7 +6486,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -6584,7 +6582,7 @@
             "description": "Switching to WebSocket"
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -6942,7 +6940,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -7175,7 +7173,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -7292,7 +7290,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -7416,7 +7414,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -7799,7 +7797,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -7958,7 +7956,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -8227,7 +8225,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -8405,7 +8403,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -8578,7 +8576,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -8663,7 +8661,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -8852,7 +8850,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -8941,7 +8939,7 @@
             "description": "Preference removed"
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -9025,7 +9023,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -9126,7 +9124,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -9500,7 +9498,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -9568,7 +9566,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -9688,7 +9686,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -9854,7 +9852,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -9924,7 +9922,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -10050,7 +10048,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -10228,7 +10226,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -10376,7 +10374,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -10510,7 +10508,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -10597,7 +10595,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -10830,7 +10828,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -11130,7 +11128,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -11271,7 +11269,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -11705,7 +11703,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -11822,7 +11820,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -11967,7 +11965,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -12106,7 +12104,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -12269,7 +12267,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -12385,7 +12383,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -12488,7 +12486,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -12583,7 +12581,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -12689,7 +12687,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -12804,7 +12802,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -13018,7 +13016,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -13177,7 +13175,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -13381,7 +13379,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -13799,7 +13797,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -14183,7 +14181,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -14325,7 +14323,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -14469,7 +14467,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -14680,7 +14678,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -14808,7 +14806,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -14872,7 +14870,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -14969,7 +14967,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -15287,7 +15285,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -15700,7 +15698,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -15822,7 +15820,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -16480,7 +16478,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -16716,7 +16714,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -16836,7 +16834,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -17076,7 +17074,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -17168,7 +17166,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -17295,7 +17293,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -17417,7 +17415,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -17529,7 +17527,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -17689,7 +17687,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -17788,7 +17786,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -17915,7 +17913,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -17997,7 +17995,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -18067,7 +18065,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -18147,7 +18145,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -18225,7 +18223,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -18342,7 +18340,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -18450,7 +18448,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -18577,7 +18575,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -18715,7 +18713,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -18837,7 +18835,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -18940,7 +18938,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -19016,7 +19014,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -19065,7 +19063,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -19132,7 +19130,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -19242,7 +19240,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -19342,7 +19340,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -19476,7 +19474,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -19566,7 +19564,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -19665,7 +19663,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -19754,7 +19752,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -19834,7 +19832,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -19946,7 +19944,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -20039,7 +20037,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -20140,7 +20138,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -20500,7 +20498,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -20635,7 +20633,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -20689,7 +20687,7 @@
             "description": "Disconnected"
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -20822,7 +20820,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -20904,7 +20902,7 @@
             "description": "Invalid or declined consent"
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -20977,7 +20975,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -21015,7 +21013,7 @@
             "description": "Disconnected"
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -21071,7 +21069,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -21158,7 +21156,7 @@
             "description": "Invalid or declined consent"
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -21240,7 +21238,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -21323,7 +21321,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -21453,7 +21451,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -21530,7 +21528,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -21605,7 +21603,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -21694,7 +21692,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -21786,7 +21784,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -21876,7 +21874,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {
@@ -21957,7 +21955,7 @@
             }
           },
           "401": {
-            "description": "Cloudflare Access authentication required",
+            "description": "WorkOS sign-in required",
             "content": {
               "application/json": {
                 "schema": {

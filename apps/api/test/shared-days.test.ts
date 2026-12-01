@@ -2,7 +2,7 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import { plannerConnection } from "../src/mcp/connection.ts";
 import type { InboxItem } from "../src/interfaces/agent-inbox.ts";
 import { env, evictDurableObject, runInDurableObject } from "cloudflare:test";
-import { sharedDayGateway } from "../src/routes/shared-day-gateway.ts";
+import app from "../src/app.ts";
 import { expect, it } from "vitest";
 import * as Y from "yjs";
 import { frame, packet } from "../src/interfaces/shared-day.ts";
@@ -263,7 +263,7 @@ it("derives the viewer from login and enforces origin and account preconditions 
     GOOGLE_CONNECTOR_ORIGIN: "http://localhost",
   };
   async function fetch(action: string, method: string, headers: Record<string, string> = {}) {
-    return sharedDayGateway.fetch(
+    return app.fetch(
       new Request("http://localhost/api/shared-days/" + owner + "/" + day + "/" + action, {
         method,
         headers,

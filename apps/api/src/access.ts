@@ -1,70 +1,88 @@
-import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from "jose";
+import {
+  AuthService, CookieSessionStorage, sessionEncryption,
+  type AuthKitConfig, type HeadersBag,
+} from "@workos/authkit-session";
+import { WorkOS } from "@workos-inc/node";
+import { parse } from "hono/utils/cookie";
 import { appEnvironment } from "./environment.ts";
 
-export type AccessConfig = {
-	ACCESS_ISSUER: string;
-	ACCESS_AUD: string;
-	APP_ENV?: string;
+export type AuthBindings = {
+  APP_ENV?: string;
+  PLANNER_HOSTNAME?: string;
+  WORKOS_CLIENT_ID?: string;
+  WORKOS_API_KEY?: string;
+  WORKOS_COOKIE_PASSWORD?: string;
+  WORKOS_REDIRECT_URI?: string;
+  WORKOS_ISSUER?: string;
 };
-let cachedKeys: { issuer: string; keys: JWTVerifyGetKey } | undefined;
+export type PlannerSession = { identity: string; expires: number | null };
+export type SessionVariables = { session: PlannerSession };
 
-export function isLocalDevelopmentRequest(
-	request: Request,
-	config: Pick<AccessConfig, "APP_ENV">,
-): boolean {
-	return (
-		appEnvironment(config.APP_ENV) === "development" &&
-		["localhost", "127.0.0.1", "[::1]"].includes(new URL(request.url).hostname)
-	);
+const loopbackHosts = ["localhost", "127.0.0.1", "[::1]"];
+
+export function isLocalDevelopmentRequest(request: Request, env: AuthBindings) {
+  return appEnvironment(env.APP_ENV) === "development" && loopbackHosts.includes(new URL(request.url).hostname);
 }
 
-function signingKeys(issuer: string) {
-	if (cachedKeys?.issuer !== issuer) {
-		cachedKeys = { issuer, keys: createRemoteJWKSet(new URL("/cdn-cgi/access/certs", issuer)) };
-	}
-	return cachedKeys.keys;
+export function useLocalPlanner(request: Request, env: AuthBindings) {
+  return isLocalDevelopmentRequest(request, env) && !env.WORKOS_CLIENT_ID;
 }
 
-export async function identifySession(
-	request: Request,
-	config: AccessConfig,
-	getKeys = signingKeys,
-): Promise<{ identity: string; expires: number | null } | Response> {
-	if (isLocalDevelopmentRequest(request, config))
-		return { identity: "dev:local", expires: null };
-	const issuer = config.ACCESS_ISSUER;
-	if (!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer) || !config.ACCESS_AUD) {
-		return Response.json({ error: "Cloudflare Access is not configured" }, { status: 503 });
-	}
-	const token = request.headers.get("Cf-Access-Jwt-Assertion");
-	if (token) {
-		try {
-			const { payload } = await jwtVerify(token, getKeys(issuer), {
-				issuer,
-				audience: config.ACCESS_AUD,
-				algorithms: ["RS256"],
-				requiredClaims: ["sub", "exp"],
-			});
-			if (typeof payload.sub === "string" && payload.sub.length > 0)
-				return { identity: issuer + "/" + payload.sub, expires: payload.exp! * 1000 };
-		} catch (error) {
-			if (
-				!(error instanceof errors.JOSEError) ||
-				error instanceof errors.JWKSTimeout ||
-				error instanceof errors.JWKSInvalid
-			) {
-				return Response.json({ error: "Access signing keys unavailable" }, { status: 503 });
-			}
-		}
-	}
-	return Response.json({ error: "Sign in with Cloudflare Access" }, { status: 401 });
+export const sessionCookie = "wos-session";
+
+class WorkerCookies extends CookieSessionStorage<Request, Response> {
+  async getCookie(request: Request, name: string) {
+    return parse(request.headers.get("Cookie") ?? "", name)[name] ?? null;
+  }
 }
 
-export async function identify(
-	request: Request,
-	config: AccessConfig,
-	getKeys = signingKeys,
-): Promise<string | Response> {
-	const session = await identifySession(request, config, getKeys);
-	return session instanceof Response ? session : session.identity;
+function callbackUrl(env: AuthBindings) {
+  if (env.PLANNER_HOSTNAME) return "https://" + env.PLANNER_HOSTNAME + "/auth/callback";
+  if (appEnvironment(env.APP_ENV) === "development" && env.WORKOS_REDIRECT_URI) {
+    const url = new URL(env.WORKOS_REDIRECT_URI);
+    if (loopbackHosts.includes(url.hostname) && url.pathname === "/auth/callback") return url.href;
+  }
+}
+
+let cached: { config: AuthKitConfig; service: AuthService<Request, Response> } | undefined;
+
+export function workosAuth(env: AuthBindings) {
+  const clientId = env.WORKOS_CLIENT_ID;
+  const cookiePassword = env.WORKOS_COOKIE_PASSWORD;
+  const redirectUri = callbackUrl(env);
+  if (!clientId || !cookiePassword || cookiePassword.length < 32 || !redirectUri) return;
+  const issuer = env.WORKOS_ISSUER || "https://api.workos.com/user_management/" + clientId;
+  if (!cached || cached.config.clientId !== clientId || cached.config.apiKey !== env.WORKOS_API_KEY ||
+      cached.config.redirectUri !== redirectUri || cached.config.cookiePassword !== cookiePassword ||
+      cached.config.issuer !== issuer) {
+    const config: AuthKitConfig = {
+      clientId, apiKey: env.WORKOS_API_KEY, cookiePassword, redirectUri, issuer,
+      cookieName: sessionCookie, cookieMaxAge: 60 * 60 * 24 * 30, cookieSameSite: "lax", apiHttps: true,
+    };
+    const client = new WorkOS({ clientId, apiKey: env.WORKOS_API_KEY });
+    cached = { config, service: new AuthService(config, new WorkerCookies(config), client, sessionEncryption) };
+  }
+  return cached;
+}
+
+export function appendCookies(target: Headers, bag?: HeadersBag) {
+  for (const [key, values] of Object.entries(bag ?? {})) {
+    if (key.toLowerCase() === "set-cookie") {
+      for (const value of Array.isArray(values) ? values : [values]) target.append("Set-Cookie", value);
+    }
+  }
+}
+
+export async function plannerSession(request: Request, env: AuthBindings, headers: Headers): Promise<PlannerSession | Response> {
+  if (useLocalPlanner(request, env)) return { identity: "dev:local", expires: null };
+  const kit = workosAuth(env);
+  if (!kit) return Response.json({ error: "WorkOS sign-in is not configured." }, { status: 503 });
+  const { auth, refreshedSessionData } = await kit.service.withAuth(request);
+  const claims = auth.user && auth.claims;
+  if (!auth.user || !claims || claims.sub !== auth.user.id || claims.client_id !== kit.config.clientId ||
+      claims.iss !== kit.config.issuer || typeof claims.exp !== "number" || claims.exp * 1000 <= Date.now()) {
+    return Response.json({ error: "Sign in to your planner." }, { status: 401 });
+  }
+  if (refreshedSessionData) appendCookies(headers, (await kit.service.saveSession(undefined, refreshedSessionData)).headers);
+  return { identity: "workos:" + auth.user.id, expires: claims.exp * 1000 };
 }

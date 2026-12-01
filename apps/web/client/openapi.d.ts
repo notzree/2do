@@ -2965,7 +2965,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -3088,7 +3088,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -3164,7 +3164,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -3235,7 +3235,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -3318,7 +3318,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -3394,7 +3394,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -3469,7 +3469,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -3544,7 +3544,7 @@ export interface operations {
                     "image/*": Blob;
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -3628,7 +3628,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -3710,7 +3710,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -3857,7 +3857,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -3955,7 +3955,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4061,7 +4061,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4165,7 +4165,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4319,7 +4319,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4426,7 +4426,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4542,7 +4542,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4644,7 +4644,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4745,7 +4745,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4809,7 +4809,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4874,7 +4874,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -4955,7 +4955,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -5045,7 +5045,7 @@ export interface operations {
                     }[];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -5118,7 +5118,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -5275,7 +5275,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -5340,7 +5340,7 @@ export interface operations {
                     "application/json": components["schemas"]["AgentInboxCounts"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -5413,7 +5413,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -5503,7 +5503,7 @@ export interface operations {
                     "application/json": components["schemas"]["AgentInboxPage"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -5561,7 +5561,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -5662,7 +5662,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -5772,7 +5772,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -5882,7 +5882,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -5988,7 +5988,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -6071,7 +6071,7 @@ export interface operations {
                     "application/json": components["schemas"]["AgentApprovalPolicy"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -6161,7 +6161,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -6281,7 +6281,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -6353,7 +6353,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -6520,7 +6520,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -6617,7 +6617,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -6722,7 +6722,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -6826,7 +6826,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -6934,7 +6934,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -7031,7 +7031,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -7116,7 +7116,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -7181,7 +7181,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -7253,7 +7253,7 @@ export interface operations {
                     }[];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -7316,7 +7316,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -7405,7 +7405,7 @@ export interface operations {
                     }[];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -7486,7 +7486,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -7603,7 +7603,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -7762,7 +7762,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -7887,7 +7887,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -7959,7 +7959,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8041,7 +8041,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8149,7 +8149,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8242,7 +8242,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8292,7 +8292,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8358,7 +8358,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8486,7 +8486,7 @@ export interface operations {
                     }[];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8637,7 +8637,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8720,7 +8720,7 @@ export interface operations {
                     } | null;
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8931,7 +8931,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9058,7 +9058,7 @@ export interface operations {
                     }[];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9136,7 +9136,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9264,7 +9264,7 @@ export interface operations {
                     }[];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9329,7 +9329,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9434,7 +9434,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9525,7 +9525,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9606,7 +9606,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9701,7 +9701,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9777,7 +9777,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9860,7 +9860,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9927,7 +9927,7 @@ export interface operations {
                     "application/json": components["schemas"]["ChatList"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -9985,7 +9985,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10052,7 +10052,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10114,7 +10114,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10204,7 +10204,7 @@ export interface operations {
                     "application/json": components["schemas"]["ImageReceipt"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10283,7 +10283,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10359,7 +10359,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10459,7 +10459,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10556,7 +10556,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10636,7 +10636,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10703,7 +10703,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10750,7 +10750,7 @@ export interface operations {
                     "application/json": components["schemas"]["Plan"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10810,7 +10810,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10904,7 +10904,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10982,7 +10982,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11064,7 +11064,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11158,7 +11158,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11230,7 +11230,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11313,7 +11313,7 @@ export interface operations {
                     "application/json": components["schemas"]["PluginInstallations"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11375,7 +11375,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11461,7 +11461,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11530,7 +11530,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11608,7 +11608,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11743,7 +11743,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11808,7 +11808,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11855,7 +11855,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11927,7 +11927,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -11985,7 +11985,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -12037,7 +12037,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -12082,7 +12082,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -12132,7 +12132,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -12199,7 +12199,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -12256,7 +12256,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -12315,7 +12315,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -12385,7 +12385,7 @@ export interface operations {
                     }[];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -12439,7 +12439,7 @@ export interface operations {
                     }[];
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -12494,7 +12494,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -12559,7 +12559,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -12611,7 +12611,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -12669,7 +12669,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -12732,7 +12732,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Cloudflare Access authentication required */
+            /** @description WorkOS sign-in required */
             401: {
                 headers: {
                     [name: string]: unknown;

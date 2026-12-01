@@ -10,7 +10,7 @@ import type { ConnectorEnv, GoogleConnection } from "../src/connectors/connectio
 import type { Calendar, Email, CalendarEvent, EventFields } from "../src/interfaces/connectors.ts";
 import { reconcileExport, type ExportRow } from "../src/core/calendar-sync.ts";
 import { configurationIssue, connectorOrigin, gmailAgentConnectionName, seal, scopes } from "../src/connectors/auth.ts";
-import { connectors } from "../src/connectors/router.ts";
+import app from "../src/app.ts";
 import { task } from "../src/interfaces/plan.ts";
 
 const bindings = env as unknown as ConnectorEnv;
@@ -88,7 +88,7 @@ it("installs Gmail using PKCE and receives individual, deduplicated inbox IDs th
       GMAIL_PUSH_SERVICE_ACCOUNT: sender,
       GMAIL_PUSH_SUBSCRIPTION: "projects/test/subscriptions/2do",
     };
-    const start = await connectors.request(
+    const start = await app.request(
       "http://localhost/api/connections/gmail/authorize",
       {
         method: "POST",
@@ -104,8 +104,8 @@ it("installs Gmail using PKCE and receives individual, deduplicated inbox IDs th
     expect(consent.searchParams.get("scope")).not.toContain("gmail.send");
     const state = consent.searchParams.get("state")!;
     const callback = "http://localhost/api/connections/gmail/callback?code=fixture&state=" + state;
-    expect((await connectors.request(callback, {}, testEnv)).status).toBe(303);
-    expect((await connectors.request(callback, {}, testEnv)).status).toBe(400);
+    expect((await app.request(callback, {}, testEnv)).status).toBe(303);
+    expect((await app.request(callback, {}, testEnv)).status).toBe(400);
     const tick = () =>
       runInDurableObject(stub, async (instance) => {
         await (instance as GoogleConnection).alarm();
@@ -116,15 +116,15 @@ it("installs Gmail using PKCE and receives individual, deduplicated inbox IDs th
 
     const agentPath = "http://localhost/api/connections/gmail/agent";
     const connectSearch = async () => {
-      const start = await connectors.request(agentPath + "/authorize", { method: "POST" }, testEnv);
+      const start = await app.request(agentPath + "/authorize", { method: "POST" }, testEnv);
       expect(start.status).toBe(200);
       const consent = new URL((await start.json<{ url: string }>()).url);
       expect(consent.searchParams.get("client_id")).toBe("test-gmail-agent");
       expect(consent.searchParams.get("redirect_uri")).toBe("https://twodo.example/api/connections/gmail/agent/callback");
       const agentState = consent.searchParams.get("state")!;
-      expect((await connectors.request(callback.replace(state, agentState), {}, testEnv)).status).toBe(400);
+      expect((await app.request(callback.replace(state, agentState), {}, testEnv)).status).toBe(400);
       idToken = await sign(owner, "test-gmail-agent");
-      const complete = await connectors.request(agentPath + "/callback?code=fixture&state=" + agentState, {}, testEnv);
+      const complete = await app.request(agentPath + "/callback?code=fixture&state=" + agentState, {}, testEnv);
       expect(complete.status).toBe(303);
       expect(complete.headers.get("Location")).toBe("https://twodo.example/app/settings?section=agent#connection-gmail-agent");
     };
@@ -134,7 +134,7 @@ it("installs Gmail using PKCE and receives individual, deduplicated inbox IDs th
     expect(await generation()).toEqual(expect.any(String));
     expect(await agent.gmailAgentStatus()).toMatchObject({ account: owner, configured: true, reconnectRequired: false });
     expect(await bindings.GMAIL_DIRECTORY.getByName(owner).owner()).toBe(stub.id.toString());
-    expect((await connectors.request(agentPath, { method: "DELETE" }, testEnv)).status).toBe(204);
+    expect((await app.request(agentPath, { method: "DELETE" }, testEnv)).status).toBe(204);
     expect(await generation()).toBeUndefined();
     expect(await agent.gmailAgentStatus()).toMatchObject({ account: null });
     expect(await stub.status("gmail")).toMatchObject({ account: owner });
@@ -144,7 +144,7 @@ it("installs Gmail using PKCE and receives individual, deduplicated inbox IDs th
       message: { data: btoa(JSON.stringify({ emailAddress: owner, historyId: "99999" })) },
     });
     const post = (token: string) =>
-      connectors.request(
+      app.request(
         "https://twodo.example/hooks/gmail",
         {
           method: "POST",

@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => ({
 		domains: env.PLANNER_HOSTNAME ? [env.PLANNER_HOSTNAME] : [],
 		assets: {
 			notFoundHandling: "single-page-application",
-			runWorkerFirst: ["/api", "/api/*", "/hooks/gmail", "/hooks/google-calendar"],
+			runWorkerFirst: ["/app", "/app/*", "/auth/*", "/api", "/api/*", "/hooks/gmail", "/hooks/google-calendar"],
 		},
 		env: {
 			API: bindings.worker({ worker: "2do-api" }),
