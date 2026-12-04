@@ -5,6 +5,7 @@ import {
 	runInDurableObject,
 } from "cloudflare:test";
 import { expect, it, vi } from "vite-plus/test";
+import { Carryover } from "../src/core/carryover.ts";
 import { task } from "../src/interfaces/plan.ts";
 import { taskDetails } from "../src/interfaces/task-plugins.ts";
 import { ClefClassifier } from "../src/classifiers/clef.ts";
@@ -393,45 +394,37 @@ it("recovers a missing alarm in a warm planner on an existing summary request", 
 it("isolates a failing alarm subsystem with backoff without dropping alarms for healthy subsystems", async () => {
 	const f = await fixture("pass");
 	const later = Date.now() + 60 * 60_000;
-	expect(
-		(
-			await f.call("reminders/" + crypto.randomUUID(), "PUT", {
-				title: "Healthy future reminder",
-				enabled: true,
-				trigger: { kind: "at", at: new Date(later).toISOString() },
-			})
-		).ok,
-	).toBe(true);
-	const locked = await (await f.call("tasks", "POST", {
-		id: f.id,
-		title: dinner,
-		schedule: { type: "day", date: "2026-11-23" },
-	})).json<{ id: string }>();
-	expect(
-		(await f.call("settings/carryover", "PUT", { enabled: true, timeZone: "UTC" })).ok,
-	).toBe(true);
+	const reminder = await f.call("reminders/" + crypto.randomUUID(), "PUT", {
+		title: "Healthy future reminder",
+		enabled: true,
+		trigger: { kind: "at", at: new Date(later).toISOString() },
+	});
+	expect(reminder.ok).toBe(true);
+	await reminder.arrayBuffer();
 	await runInDurableObject(f.stub, async (instance, ctx) => {
-		// Force carryover due now against a calendar-deletion-locked task so carryover throws 409.
-		ctx.storage.kv.put("calendar:deleting:" + locked.id, 1);
 		ctx.storage.kv.put("planner:carryover", {
 			enabled: true,
 			timeZone: "UTC",
-			due: Date.parse("2026-11-24T06:00:00Z"),
+			due: Date.now() - 1,
 		});
 		await ctx.storage.deleteAlarm();
-		await instance.alarm!();
+		const carryover = vi.spyOn(Carryover.prototype, "processDue").mockImplementationOnce(() => {
+			throw new Error("simulated carryover failure");
+		});
+		try {
+			await instance.alarm!();
+		} finally {
+			carryover.mockRestore();
+		}
 		const backoff = ctx.storage.kv.get<Record<string, { attempts: number; until: number }>>("alarm:backoff");
 		expect(backoff?.carryover?.attempts).toBe(1);
 		expect(backoff?.carryover?.until).toBeGreaterThan(Date.now());
-		// The DO alarm MUST remain armed (not dropped) for retry + future reminder.
-		const armed = await ctx.storage.getAlarm();
-		expect(armed).toBe(backoff?.carryover?.until);
+		expect(await ctx.storage.getAlarm()).toBe(backoff?.carryover?.until);
 
-		// Clearing the lock lets carryover succeed and clears its backoff, leaving the future reminder armed.
-		ctx.storage.kv.delete("calendar:deleting:" + locked.id);
+		// Expire the backoff so the next alarm retries carryover and restores the reminder wake.
 		ctx.storage.kv.put("alarm:backoff", { carryover: { attempts: 1, until: Date.now() - 1 } });
 		await instance.alarm!();
 		expect(ctx.storage.kv.get("alarm:backoff")).toBeUndefined();
-		expect(await ctx.storage.getAlarm()).toBeLessThanOrEqual(later);
+		expect(await ctx.storage.getAlarm()).toBe(later);
 	});
 });
