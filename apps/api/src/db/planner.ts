@@ -43,7 +43,7 @@ export class SqlitePlannerDatabase implements PlannerDatabase {
 			.all()
 			.map((row) => task.parse(row.document));
 	}
-	search({ title, completed, date, interval, after, limit }: TaskSearch) {
+	search({ title, completed, date, interval, after, limit, backlog }: TaskSearch) {
 		const doc = tasks.document;
 		const rows = this.db
 			.select({ document: doc })
@@ -51,6 +51,7 @@ export class SqlitePlannerDatabase implements PlannerDatabase {
 			.where(
 				and(
 					after === undefined ? undefined : gt(tasks.id, after),
+          backlog ? sql`json_extract(${doc}, '$.kind')='task' AND json_extract(${doc}, '$.schedule') IS NULL AND json_extract(${doc}, '$.currentDay') IS NULL AND coalesce(json_array_length(json_extract(${doc}, '$.workSessions')),0)=0` : undefined,
 					title === undefined
 						? undefined
 						: sql`instr(lower(json_extract(${doc}, '$.title')), lower(${title})) > 0`,
@@ -60,8 +61,9 @@ export class SqlitePlannerDatabase implements PlannerDatabase {
 					or(
 						date === undefined ? undefined : sql`((json_extract(${doc}, '$.schedule') IS NULL AND json_extract(${doc}, '$.currentDay') = ${date}) OR json_extract(${doc}, '$.due.date') = ${date} OR json_extract(${doc}, '$.schedule.date') = ${date} OR (json_extract(${doc}, '$.schedule.date') < ${date} AND json_extract(${doc}, '$.schedule.endDateExclusive') > ${date}))`,
 						interval && sql`julianday(json_extract(${doc}, '$.due.at')) >= julianday(${interval.start}) AND julianday(json_extract(${doc}, '$.due.at')) < julianday(${interval.end})`,
-						interval &&
-							sql`julianday(json_extract(${doc}, '$.schedule.start')) < julianday(${interval.end})
+						interval && sql`EXISTS(SELECT 1 FROM json_each(${doc}, '$.workSessions') b WHERE julianday(json_extract(b.value,'$.start')) < julianday(${interval.end}) AND julianday(json_extract(b.value,'$.end')) > julianday(${interval.start}))`,
+            interval &&
+              sql`julianday(json_extract(${doc}, '$.schedule.start')) < julianday(${interval.end})
 					AND julianday(json_extract(${doc}, '$.schedule.end')) > julianday(${interval.start})`,
 					),
 				),
@@ -132,16 +134,18 @@ export class SqlitePlannerDatabase implements PlannerDatabase {
 			.all()
 			.map((row) => row.id);
 	}
-	unfinishedPrerequisites(id: string, limit: number) {
-		return this.db
-			.select({ id: tasks.id, title: sql<string>`json_extract(${tasks.document}, '$.title')` })
-			.from(dependency)
-			.innerJoin(tasks, eq(dependency.prerequisite, tasks.id))
-			.where(and(eq(dependency.dependent, id), sql`json_extract(${tasks.document}, '$.completed') = 0`))
-			.orderBy(tasks.id)
-			.limit(limit)
-			.all();
-	}
+	unfinishedPrerequisites(id: string, limit: number, today=new Date().toISOString().slice(0,10)) {
+    const doc=tasks.document;
+    const finishedEvent=sql`json_extract(${doc}, '$.kind')='event' AND (
+      julianday(json_extract(${doc}, '$.schedule.end'))<=julianday('now') OR
+      json_extract(${doc}, '$.schedule.endDateExclusive')<=${today} OR
+      (json_extract(${doc}, '$.schedule.endDateExclusive') IS NULL AND json_extract(${doc}, '$.schedule.date')<${today}) OR
+      (json_extract(${doc}, '$.schedule') IS NULL AND (julianday(json_extract(${doc}, '$.due.at'))<=julianday('now') OR json_extract(${doc}, '$.due.date')<${today})))`;
+    return this.db.select({id:tasks.id,title:sql<string>`json_extract(${doc}, '$.title')`})
+      .from(dependency).innerJoin(tasks,eq(dependency.prerequisite,tasks.id))
+      .where(and(eq(dependency.dependent,id),sql`json_extract(${doc}, '$.completed')=0 AND NOT coalesce((${finishedEvent}),0)`))
+      .orderBy(tasks.id).limit(limit).all();
+  }
 	reachable(id: string, direction: Direction) {
 		const [source, target] = this.columns(direction);
 		return this.db

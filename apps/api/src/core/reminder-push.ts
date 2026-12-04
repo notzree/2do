@@ -16,6 +16,8 @@ export async function sendReminderPush(
   sub: ReminderSubscription,
   notice: {
     id: string;
+    taskId?:string|null;
+    test?:boolean;
     title: string;
     body: string;
   },
@@ -29,6 +31,8 @@ export async function sendReminderPush(
   const payload = {
     id,
     scope,
+    ...(notice.test && {test:true}),
+    ...(notice.taskId && {taskId:notice.taskId}),
     title: bodyLimit(title, 100),
     body: bodyLimit(body, 600),
     url: "/app?inbox=" + id,

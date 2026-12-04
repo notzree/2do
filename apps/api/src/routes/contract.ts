@@ -1,3 +1,4 @@
+import {planningOperations} from "./planning.ts";
 import { sharedSessionOperations } from "./shared-session-operations.ts";
 import { sharedDayOperations } from "./shared-days.ts";
 import { workspaceOperations } from './agents-workspace.ts';
@@ -38,6 +39,7 @@ export const publicOperations = {
 };
 
 export const plannerOperations = {
+  ...planningOperations,
   ...workspaceOperations,
   ...memoryOperations,
   ...sharedDayOperations,

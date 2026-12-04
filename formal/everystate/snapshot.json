@@ -1,24 +1,24 @@
 {
-  "checked_at_utc": "2026-11-30T05:15:45+00:00",
-  "base_commit": "cfbb74a387706612a80ca1489b79a10c34e44ba5",
-  "source": "Isolated classification reliability patch on base_commit; inventory.tsv records the verified source hashes.",
-  "inventory_sha256": "e71fbba000c79555868b58eb101cdaa8d0b6b2f552b314f7b69647991edb97e9",
+  "checked_at_utc": "2026-12-01T21:38:21+00:00",
+  "base_commit": "7960fdef69e547999eef411345e088e86fbce127",
+  "source": "Planning and notebook working tree. Inventory records the audited source hashes.",
+  "inventory_sha256": "09e3a6b53ba1aaced4736509370141e58d0aff33215ab6391ceb6010cbba6f6f",
   "checker": "everystate@0.4.2",
-  "model_count": 76,
-  "property_runs": 209,
-  "passing": 209,
+  "model_count": 78,
+  "property_runs": 213,
+  "passing": 213,
   "violated": 0,
   "repaired_audit_findings": 18,
-  "source_files": 258,
-  "source_sites": 1672,
-  "react_state_bindings": 109,
-  "react_structural_states": 224,
+  "source_files": 299,
+  "source_sites": 1968,
+  "react_state_bindings": 138,
+  "react_structural_states": 281,
   "additional_fair_progress_checks": 6,
   "comparison_verdicts": 73,
   "browser_conformance_verdicts": 6,
   "local_product_tests": {
-    "api": 213,
-    "web": 152
+    "api": 238,
+    "web": 163
   },
   "queue_conformance_verdicts": 2
 }

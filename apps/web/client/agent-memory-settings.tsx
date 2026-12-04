@@ -1,9 +1,11 @@
+import { eventDefinitions } from "@2do/api/agent-events";
+import { HandlingChatLink } from "./handling-chat-link.tsx";
+import { memoryKey } from "./email-playbook-settings.tsx";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { paths } from "./openapi.d.ts";
 import { api } from "./query.ts";
 
-const memoryKey = ["planner", "agent-memory"];
 type Memory = paths["/api/agents/memory"]["get"]["responses"][200]["content"]["application/json"];
 type Preference = Memory["preferences"][number];
 const labels: Record<Preference["topic"], string> = {
@@ -53,6 +55,43 @@ function PreferenceRow({ entry }: { entry: Preference }) {
   );
 }
 
+type Handling = Memory["handling"][number];
+
+function HandlingNote({ entry }: { entry: Handling }) {
+  const client = useQueryClient();
+  const [draft, setDraft] = useState<{text:string; revision:number} | null>(null);
+  const save = useMutation({
+    mutationFn: (body: {text:string; revision:number}) => api.PUT("/api/agents/memory/handling/{event}", {
+      params: {path:{event:entry.event}}, body,
+    }),
+    onSuccess: () => { setDraft(null); return client.invalidateQueries({queryKey:memoryKey}); },
+    onError: () => client.invalidateQueries({queryKey:memoryKey}),
+  });
+  const changed = draft && draft.revision !== entry.revision;
+  return <div className="connection-card">
+    <h3>{eventDefinitions[entry.event].label}</h3>
+    {draft ? <form onSubmit={e => { e.preventDefault(); save.mutate(draft); }}>
+      <label>Standing instructions
+        <textarea value={draft.text} rows={4} maxLength={6000}
+          onChange={e => setDraft({...draft,text:e.target.value})} />
+      </label>
+      {changed && <p role="alert">These instructions changed elsewhere. Cancel to see the latest version.</p>}
+      <button type="submit" disabled={!!changed || save.isPending}>Save</button>
+      <button type="button" onClick={() => {save.reset();setDraft(null);}}>Cancel</button>
+    </form> : <>
+      {entry.text ? <p style={{whiteSpace:"pre-wrap"}}>{entry.text}</p> :
+        <p>Tell Main what to surface, digest, or ignore.</p>}
+      <div className="connection-actions">
+        <HandlingChatLink event={entry.event}>Discuss in Main</HandlingChatLink>
+        <button type="button" onClick={() => setDraft({text:entry.text, revision:entry.revision})}>
+          {entry.text ? "Edit instructions" : "Write instructions"}
+        </button>
+      </div>
+    </>}
+    {save.error && <p role="alert">{save.error.message}</p>}
+  </div>;
+}
+
 export function AgentMemorySettings() {
   const client = useQueryClient();
   const query = useQuery({
@@ -75,11 +114,21 @@ export function AgentMemorySettings() {
       </label>
       {query.isPending && <p role="status">Loading saved preferences…</p>}
       {error && <p role="alert">{error.message}</p>}
+      {query.data && (
+        <p className="email-memory-summary">
+          Email Playbook in Memory: {query.data.emailPlaybook.rules.filter((r) => r.enabled).length} active rules ·{" "}
+          {query.data.emailPlaybook.mutedSenders.length} muted senders ·{" "}
+          <a href="#email-playbook">Manage Email Playbook</a>
+        </p>
+      )}
+      {query.data && <HandlingNote entry={query.data.handling?.find(h => h.event === "email.received") ??
+        {event:"email.received",revision:0,text:"",source:null}} />}
+      {query.data?.handling?.filter(h => h.event !== "email.received" && h.text).map(h => <HandlingNote key={h.event} entry={h} />)}
       {query.data && (query.data.preferences.length ? (
         <ul aria-label="Saved preferences">
           {query.data.preferences.map((entry) => <PreferenceRow key={entry.id} entry={entry} />)}
         </ul>
-      ) : <p>No preferences saved yet.</p>)}
+      ) : null)}
     </section>
   );
 }

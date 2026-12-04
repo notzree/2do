@@ -28,6 +28,11 @@ export function restoreDeviceReceipt(id: string, receipt: DeviceReceipt) {
 }
 function record(id: string, value: DeviceReceipt) {
   observers.get(id)?.(value, false);
+  if (value.status !== "waiting") {
+    applyChanges.delete(id);
+    approvals.delete(id);
+    observers.delete(id);
+  }
   useDeviceReceipts.setState((state) => ({ receipts: { ...state.receipts, [id]: value } }));
 }
 

@@ -1,9 +1,9 @@
 import { drizzle } from "drizzle-orm/durable-sqlite";
 import { env, runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vite-plus/test";
-import { ClefTaskClassifier } from "../src/classifiers/clef.ts";
+import { ClefClassifier } from "../src/classifiers/clef.ts";
 import { Planner } from "../src/core/planner.ts";
-import { TaskClassification } from "../src/core/task-classification.ts";
+import { CoreClassification } from "../src/core/task-classification.ts";
 import { TaskPlugins } from "../src/core/task-plugins.ts";
 import { SqlitePlannerDatabase } from "../src/db/planner.ts";
 import { SqliteTaskPluginDatabase } from "../src/db/task-plugins.ts";
@@ -141,12 +141,12 @@ it("selects one eligible subtype above 0.5 and rejects results from superseded t
 			[receiptType.id]: 0.79,
 		};
 		let inFlight = () => {};
-		const classification = new TaskClassification(db, plugins, {
+		const classification = new CoreClassification(db, plugins, {
 			async classify(inputs) {
-				providerInputs.push(...inputs.map((input) => input.title));
+				providerInputs.push(...inputs.map((input) => input.rawInput));
 				inFlight();
-				return inputs.map(({ taskId, candidates }) => ({
-					taskId,
+				return inputs.map(({ id, candidates }) => ({
+					id,
 					scores: Object.fromEntries(candidates.map(({ typeId }) => [typeId, scores[typeId]])),
 				}));
 			},
@@ -258,7 +258,7 @@ it("selects one eligible subtype above 0.5 and rejects results from superseded t
 
 it("classifies with the same raw response mode as a streaming Copilot call", async () => {
 	const signal = new AbortController().signal;
-	const classifier = ClefTaskClassifier.using({
+	const classifier = ClefClassifier.using({
 		async run(model, _input, options) {
 			expect(model).toBe("@cf/cloudflare/clef-flash");
 			expect(options).toEqual({ returnRawResponse: true, signal });
@@ -266,12 +266,12 @@ it("classifies with the same raw response mode as a streaming Copilot call", asy
 		},
 	});
 	const task = {
-		taskId: "lunch",
-		title: "Have lunch",
+		id: "lunch",
+		kind: "task" as const, rawInput: "Have lunch",
 		candidates: [{ typeId: "meal", instructions: "Eating a meal" }],
 	};
 	expect(await classifier.classify([task], signal)).toEqual([
-		{ taskId: "lunch", scores: { meal: 0.96 } },
+		{ id: "lunch", scores: { meal: 0.96 } },
 	]);
 });
 
@@ -281,7 +281,7 @@ it("keeps each task in its own Clef state and sends every eligible subtype in gr
 		instructions: "Rule " + i,
 	}));
 	const calls = new Map<string, string[][]>();
-	const classifier = new ClefTaskClassifier(async ({ model, state, questions }) => {
+	const classifier = new ClefClassifier(async ({ model, state, questions }) => {
 		expect(model).toBe("clef-flash");
 		const rules = Object.values(questions).map(({ type, instructions }) => {
 			expect(type).toBe("noul");
@@ -298,9 +298,9 @@ it("keeps each task in its own Clef state and sends every eligible subtype in gr
 		};
 	});
 	const results = await classifier.classify([
-		{ taskId: "meal", title: "Team lunch", candidates },
-		{ taskId: "errand", title: "Return a lunchbox", candidates: candidates.slice(0, 2) },
-		{ taskId: "manual", title: "Already set", candidates: [] },
+		{ id: "meal", kind: "task" as const, rawInput: "Team lunch", candidates },
+		{ id: "errand", kind: "task" as const, rawInput: "Return a lunchbox", candidates: candidates.slice(0, 2) },
+		{ id: "manual", kind: "task" as const, rawInput: "Already set", candidates: [] },
 	]);
 	const rules = candidates.map(({ instructions }) => instructions);
 	expect(calls).toEqual(
@@ -311,22 +311,40 @@ it("keeps each task in its own Clef state and sends every eligible subtype in gr
 	);
 	expect(results).toEqual([
 		{
-			taskId: "meal",
+			id: "meal",
 			scores: Object.fromEntries(candidates.map(({ typeId }, i) => [typeId, i / 100])),
 		},
-		{ taskId: "errand", scores: { "test.type-0": 0.99, "test.type-1": 0.99 } },
-		{ taskId: "manual", scores: {} },
+		{ id: "errand", scores: { "test.type-0": 0.99, "test.type-1": 0.99 } },
+		{ id: "manual", scores: {} },
 	]);
 });
 
 it("keeps a successful task when Clef omits a sibling task's answer", async () => {
 	const candidates = [{ typeId: mealType.id, instructions: mealType.classification.instructions }];
-	const classifier = new ClefTaskClassifier(async ({ state }) => ({
+	const classifier = new ClefClassifier(async ({ state }) => ({
 		answers: state === "Brunch" ? { q0: { noul: 0.96 } } : {},
 	}));
-	const failed = { taskId: "incomplete", title: "Groceries", candidates };
+	const failed = { id: "incomplete", kind: "task" as const, rawInput: "Groceries", candidates };
 	expect(
-		await classifier.classify([{ taskId: "complete", title: "Brunch", candidates }, failed]),
-	).toEqual([{ taskId: "complete", scores: { [mealType.id]: 0.96 } }]);
+		await classifier.classify([{ id: "complete", kind: "task" as const, rawInput: "Brunch", candidates }, failed]),
+	).toEqual([{ id: "complete", scores: { [mealType.id]: 0.96 } }]);
 	await expect(classifier.classify([failed])).rejects.toThrow("omitted");
+});
+
+it("lets a plugin share one subtype across task and event captures and choose its slash default", async () => {
+	await runInDurableObject(env.USER_PLANNER.getByName(crypto.randomUUID()), (_, ctx) => {
+		const store = drizzle(ctx.storage);
+		const db = new SqlitePlannerDatabase(store);
+		const plugin = {...nutritionPlugin, subtypes: [{...mealType, appliesTo: ["event", "task"] as const}]};
+		const registry = new TaskPlugins(db, new SqliteTaskPluginDatabase(store), [plugin]);
+		registry.setEnabled(plugin.id, true);
+		expect(registry.captureKind(mealType.id)).toBe("event");
+		expect(registry.captureKind(mealType.id, "task")).toBe("task");
+		for (const kind of ["event", "task"] as const) {
+			expect(registry.candidatesFor(kind).map(c => c.typeId)).toEqual([mealType.id]);
+			const item = new Planner(db).create(createTask.parse({kind, title:"Group lunch"}));
+			expect(registry.attachAtCapture(item.id, mealType.id).typeId).toBe(mealType.id);
+		}
+		expect(registry.candidatesFor("goal")).toEqual([]);
+	});
 });

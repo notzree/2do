@@ -479,3 +479,70 @@ it("keeps Unicode intact when updating an agent paragraph with differently marke
   expect("content" in block && block.content?.map((run) => run.text).join("")).toBe("😁");
   client.ws.close();
 });
+
+it("closes expired shared-day sockets with recoverable code 4401 instead of fatal 1008", async () => {
+  const { request, owner, stub } = fixture();
+  expect((await request("open", "POST")).ok).toBe(true);
+  const res = await stub.fetch("https://test/api/shared-days/" + owner + "/" + day + "/socket", {
+    headers: {
+      "X-2do-Room-Viewer": owner,
+      "X-2do-Room-Expires": String(Date.now() - 1000),
+      Upgrade: "websocket",
+    },
+  });
+  expect(res.status).toBe(101);
+  const ws = res.webSocket!;
+  ws.accept();
+  const closed = new Promise<number>((resolve) => {
+    ws.addEventListener("close", (event) => resolve(event.code));
+  });
+  ws.send(packet(frame.vector, Y.encodeStateVector(new Y.Doc())));
+  expect(await closed).toBe(4401);
+});
+
+it("blocks cross-tenant shared-day DO spraying at the gateway and rebases addTask over concurrent edits (M3, M9)", async () => {
+  const { request, planner, owner } = fixture();
+  expect((await request("open", "POST")).ok).toBe(true);
+  const local = {
+    ...env,
+    APP_ENV: "development",
+    PLANNER_HOSTNAME: "",
+    GOOGLE_CONNECTOR_ORIGIN: "http://localhost",
+    WORKOS_COOKIE_PASSWORD: "test-shared-day-signing-secret-32-bytes",
+  };
+  const randomTarget = env.USER_PLANNER.idFromName("victim-" + crypto.randomUUID()).toString();
+  const gw = (target: string, action: string, method = "GET", body?: unknown) =>
+    app.fetch(
+      new Request("http://localhost/api/shared-days/" + target + "/" + day + "/" + action, {
+        method,
+        headers: {
+          Origin: "http://localhost",
+          ...(body !== undefined && { "Content-Type": "application/json" }),
+        },
+        ...(body !== undefined && { body: JSON.stringify(body) }),
+      }),
+      local,
+    );
+  // M3: Unjoined guest cannot open, read session, or join with an unsigned/invalid token on arbitrary DO IDs.
+  expect((await gw(randomTarget, "open", "POST")).status).toBe(403);
+  expect((await gw(randomTarget, "session", "GET")).status).toBe(403);
+  expect((await gw(randomTarget, "join", "POST", { token: crypto.randomUUID() })).status).toBe(403);
+
+  // M9: Concurrent peer edit during addTask rebases onto the latest document instead of failing 409.
+  const client = await peer(await request("socket"));
+  const peerEdit = client.edit(() => {
+    const p = new Y.XmlElement("paragraph");
+    p.insert(0, [new Y.XmlText("Live peer note")]);
+    client.doc.getXmlFragment("default").insert(0, [p]);
+  });
+  const addedId = crypto.randomUUID();
+  const [taskRes] = await Promise.all([
+    request("task", "POST", { id: addedId, title: "Shared follow-up" }, owner),
+    peerEdit,
+  ]);
+  expect(taskRes.status).toBe(200);
+  const saved = await (await planner("days/" + day)).json<{ doc: { content: unknown[] } }>();
+  expect(JSON.stringify(saved.doc)).toContain("Live peer note");
+  expect(JSON.stringify(saved.doc)).toContain(addedId);
+  client.ws.close();
+});

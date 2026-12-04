@@ -10,7 +10,8 @@
 		"test": "node ../../scripts/test-api.mjs",
 		"typecheck": "wrangler types --env-file .dev.vars.example && tsc -p tsconfig.json",
 		"db:generate": "drizzle-kit generate",
-		"eval:plugins": "node evals/planner-plugins.mjs",
+		"eval:plugins": "node --experimental-transform-types evals/planner-plugins.mjs",
+		"eval:core-capture": "node --experimental-transform-types evals/core-capture.mjs",
 		"eval:meal": "node evals/meal.mjs",
 		"eval:copilot": "vp build && node evals/copilot.mjs"
 	},
@@ -24,7 +25,7 @@
 		"typescript": "^7.0.2",
 		"vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
 		"vite-plus": "1.4.0",
-		"wrangler": "^4.113.0"
+		"wrangler": "^4.164.0"
 	},
 	"engines": {
 		"node": "^22.23.0 || ^24.22.0 || ^26.12.0"
@@ -54,15 +55,20 @@
 		"zod": "^4.6.7"
 	},
 	"exports": {
+		"./core-type": "./src/interfaces/core-type.ts",
+		"./core-classifier": "./src/interfaces/core-classifier.ts",
 		"./connectors": "./src/interfaces/connectors.ts",
     "./fitness-catalog": "./src/interfaces/fitness-catalog.ts",
 		"./goals": "./src/interfaces/goals.ts",
 		"./shared-day": "./src/interfaces/shared-day.ts",
 		"./notebook": "./src/interfaces/notebook.ts",
+		"./planning": "./src/interfaces/planning.ts",
 		"./plan": "./src/interfaces/plan.ts",
 		"./task-plugins": "./src/interfaces/task-plugins.ts",
 		"./plugin-reports": "./src/interfaces/plugin-reports.ts",
 		"./task-summaries": "./src/interfaces/task-summaries.ts",
+		"./agent-events": "./src/interfaces/agent-events.ts",
+		"./agent-memory": "./src/interfaces/agent-memory.ts",
 		"./agents-workspace": "./src/interfaces/agents-workspace.ts",
 		"./chats": "./src/interfaces/chats.ts",
 		"./workspace-command": "./src/interfaces/workspace-command.ts",

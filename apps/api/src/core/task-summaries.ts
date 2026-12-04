@@ -77,6 +77,7 @@ export class TaskSummaries {
           : undefined;
       return {
         id: task.id,
+        revision: task.revision,
         ...(extracting.has(task.id) && { extracting: true }),
         classification,
         types: subtypes.map(({ subtype }) => ({

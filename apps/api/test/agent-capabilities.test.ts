@@ -6,6 +6,7 @@ import { connectorAgentToolNames } from "../src/connectors/inbox-actions.ts";
 import tools from "../src/mcp/tools.json";
 
 const surfaces: Record<string, string[]> = {
+  "Planning and statistics":["readCalendarRange","assignTaskDay","proposeSchedule","applySchedule","readScheduleChange","editSeries","readOverview"],
   "Tasks, graph and inspector": [
     "searchTasks",
     "listTasks",
@@ -68,6 +69,7 @@ const surfaces: Record<string, string[]> = {
     "readAgentInboxItem",
   ],
   Reminders: [
+    "previewItemReminder",
     "listReminders",
     "setReminder",
     "setReminderSettings",
@@ -106,6 +108,7 @@ const nonToolPaths: Record<string, string> = {
   updateApprovalPolicy: "human permission settings",
   decideTime: "authenticated inbox decision",
   undoTime: "guarded time undo in the browser",
+  testReminderDevice:"device delivery diagnostic",
   subscribeReminderPush: "device permission",
   unsubscribeReminderPush: "device subscription",
   uploadImage: "chat attachment picker",
@@ -120,12 +123,23 @@ const nonToolPaths: Record<string, string> = {
   setHealthOptions: "human recovery, chat and workout tracking settings",
   backfillWorkoutTasks: "explicit workout tracking for a selected date range in Connections",
   setMailSuggestions: "human content-access setting",
+  setMailCapabilities: "human Gmail draft and send capability toggles in Agents settings",
+  setGmailTriageFilter: "legacy human Gmail category filter setting",
+  setGmailFilterConfig: "human granular Gmail category, label and noise filter settings",
+  listGmailLabels: "Gmail label picker in Agents settings",
   readGmailAgentConnection: "agent connection settings",
   authorizeGmailAgent: "human Gmail search consent",
   completeGmailAgent: "Google callback for Gmail search",
   disconnectGmailAgent: "human Gmail search revocation",
   listAgentMemory: "memory settings and inspection",
+  getEmailPlaybook: "Email Playbook rules and muted senders in Settings and Memory",
+  upsertEmailPlaybookRule: "human Email Playbook rule creation and edits in Settings and Inbox cards",
+  deleteEmailPlaybookRule: "human Email Playbook rule removal in Settings",
+  muteEmailSender: "human sender muting in Email Playbook and Teach 2do cards",
+  unmuteEmailSender: "human sender unmuting in Email Playbook",
+  dismissEmailMuteSuggestion: "human dismissal of repeated-sender mute suggestion",
   setAgentMemory: "human automatic memory setting",
+  updateHandlingMemory: "human standing handling instructions in Memory settings",
   editAgentPreference: "human memory correction",
   forgetAgentPreference: "human memory removal",
 };
@@ -141,7 +155,7 @@ it("assigns each contracted product action to an agent tool or its user-facing e
 });
 it("classifies every mutating planner tool before it reaches the command executor", () => {
   const interactions = new Set(["proposeChanges", "requestCommentRevision", "askUser", "notifyUser", "proposeTime", "linkWorkspaceItem"]);
-  const queries = new Set(["searchTasks", "readTaskSummaries"]);
+  const queries = new Set(["searchTasks", "readTaskSummaries", "proposeSchedule", "readCalendarRange"]);
   for (const tool of tools) {
     if (
       tool.method.toUpperCase() === "GET" ||

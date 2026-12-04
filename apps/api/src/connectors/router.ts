@@ -1,16 +1,17 @@
 import { HTTPException } from "hono/http-exception";
 import { errors } from "jose";
 import { z } from "zod";
-import type { SessionVariables } from "../access.ts";
+import { useLocalPlanner, type AuthBindings, type SessionVariables } from "../access.ts";
+import { verifyWatchToken } from "./calendar-watches.ts";
 import { connectorOrigin, gmailAgentConnectionName, verifiedGoogleIdentity } from "./auth.ts";
 import type { ConnectorEnv } from "./connection.ts";
 import { plannerApi } from "../routes/planner-api.ts";
 import { connectionOperations as ops, connectionGuideResult } from "../routes/connections.ts";
 import { plannerScopeHeader } from "../interfaces/notebook.ts";
-import { healthOptions, type ConnectorKind } from "../interfaces/connectors.ts";
+import { healthOptions, mailCapabilities, type ConnectorKind } from "../interfaces/connectors.ts";
 import { bodyLimit } from "hono/body-limit";
 
-type Bindings = ConnectorEnv;
+type Bindings = ConnectorEnv & AuthBindings;
 type Context = { Bindings: Bindings; Variables: SessionVariables & { owner: string; identity: string } };
 const notice = z.object({
   subscription: z.string(),
@@ -50,11 +51,14 @@ connectors.post("/hooks/gmail", bodyLimit({ maxSize: 16_384 }), async (c) => {
   return c.body(null, 204);
 });
 connectors.post("/hooks/google-calendar", async (c) => {
+  const key = c.env.GOOGLE_TOKEN_KEY;
+  if (!key) return c.body(null, 503);
   const value = c.req.header("X-Goog-Channel-Token") ?? "";
-  const match = /^([a-f0-9]{64})\.([a-f0-9-]{36})$/.exec(value);
+  const match = /^([a-f0-9]{64})\.([a-f0-9-]{36})\.([a-f0-9]{32})$/.exec(value);
   const channel = c.req.header("X-Goog-Channel-ID");
   const resource = c.req.header("X-Goog-Resource-ID");
   if (!match || !channel || !resource) return c.body(null, 403);
+  if (!verifyWatchToken(key, match[1], channel, match[2], match[3])) return c.body(null, 403);
   let id;
   try {
     id = c.env.GOOGLE_CONNECTION.idFromString(match[1]);
@@ -71,9 +75,10 @@ const guard = async (c: import("hono").Context<Context>, next: import("hono").Ne
   if (expected && expected !== owner) return c.json({ error: "Planner account changed." }, 412);
   const origin = c.req.header("Origin");
   if (
-    c.req.method !== "GET" &&
-    origin &&
-    origin !== (connectorOrigin(c.env) ?? new URL(c.req.url).origin)
+    !["GET", "HEAD", "OPTIONS"].includes(c.req.method) &&
+    (origin
+      ? origin !== (connectorOrigin(c.env) ?? new URL(c.req.url).origin)
+      : !useLocalPlanner(c.req.raw, c.env))
   )
     return c.json({ error: "Invalid request origin." }, 403);
   c.set("owner", owner);
@@ -95,7 +100,12 @@ function planner(c: import("hono").Context<Context>) {
 connectors.openapi(ops.guide,async c=>c.json(connectionGuideResult.parse(await planner(c).startConnectionGuide(crypto.randomUUID(),c.req.valid("json"))),200));
 connectors.openapi(ops.status, async (c) => {
   const { kind } = c.req.valid("param");
-  return c.json(await connection(c, kind).status(kind), 200);
+  const status = await connection(c, kind).status(kind);
+  if (kind === "gmail" && status.mailSuggestions) {
+    const retry = await planner(c).incomingAnalysisRetry("gmail");
+    if (retry) status.mailAnalysisRetry = retry;
+  }
+  return c.json(status, 200);
 });
 connectors.openapi(ops.begin, async (c) => {
   const { kind } = c.req.valid("param");
@@ -107,13 +117,27 @@ connectors.openapi(ops.begin, async (c) => {
     exportEvents: kind === "google-calendar" && "exportEvents" in body && body.exportEvents === true,
   };
   if(kind==="gmail") await planner(c).rememberConnectorOwner(c.get("identity"));
-  const result = await connection(c, kind).begin(c.get("owner"), kind, options,kind==="google-health" ? healthOptions.safeParse(body).data : undefined);
+  const requestedCaps =
+    kind === "gmail" && ("draft" in body || "send" in body)
+      ? mailCapabilities.safeParse(body).data
+      : undefined;
+  const result = await connection(c, kind).begin(
+    c.get("owner"),
+    kind,
+    options,
+    kind === "google-health" ? healthOptions.safeParse(body).data : undefined,
+    false,
+    requestedCaps,
+  );
   if ("error" in result) throw new HTTPException(result.status, { message: result.error });
   return c.json({ url: result.url }, 200);
 });
 connectors.openapi(ops.callback, async (c) => {
   const { code, state } = c.req.valid("query");
-  if (!code) return c.text("Google access was declined. Return to 2do Settings to try again.", 400);
+  if (!code) {
+    await connection(c, c.req.valid("param").kind).cancelPending(state);
+    return c.text("Google access was declined. Return to 2do Settings to try again.", 400);
+  }
   const error = await connection(c, c.req.valid("param").kind).complete(state, code);
   if (error) return c.text(error, 400);
   return c.redirect(
@@ -131,7 +155,10 @@ connectors.openapi(ops.gmailAgentBegin, async (c) => {
 });
 connectors.openapi(ops.gmailAgentCallback, async (c) => {
   const { code, state } = c.req.valid("query");
-  if (!code) return c.text("Gmail search access was declined. Return to Agents settings to try again.", 400);
+  if (!code) {
+    await gmailAgent(c).cancelPending(state);
+    return c.text("Gmail search access was declined. Return to Agents settings to try again.", 400);
+  }
   const error = await gmailAgent(c).complete(state, code, true);
   if (error) return c.text(error, 400);
   return c.redirect(new URL("/app/settings?section=agent#connection-gmail-agent", connectorOrigin(c.env)).href, 303);
@@ -152,6 +179,22 @@ connectors.openapi(ops.recovery,async c=>{
   return c.json(await connection(c,"google-health").recoveryDays(from,to),200);
 });
 connectors.openapi(ops.recentWorkouts, async (c) => c.json(await planner(c).recentWearableWorkouts(), 200));
+connectors.openapi(ops.mailFilter, async c => {
+  const { filter } = c.req.valid("json");
+  if (!(await connection(c, "gmail").setMailFilter(filter))) return c.json({error:"Connect Gmail first."}, 409);
+  return c.json({filter}, 200);
+});
+connectors.openapi(ops.mailFilterConfig, async (c) => {
+  const config = c.req.valid("json");
+  if (!(await connection(c, "gmail").setMailFilterConfig(config)))
+    return c.json({ error: "Connect Gmail first." }, 409);
+  return c.json(config, 200);
+});
+connectors.openapi(ops.gmailLabels, async (c) => {
+  const labels = await connection(c, "gmail").listGmailLabels(c.req.valid("query").refresh === "true");
+  if (!labels) return c.json({ error: "Connect Gmail first." }, 409);
+  return c.json(labels, 200);
+});
 connectors.openapi(ops.mailSuggestions, async (c) => {
   const {enabled} = c.req.valid("json");
   if(enabled) await planner(c).rememberConnectorOwner(c.get("identity"));
@@ -159,6 +202,15 @@ connectors.openapi(ops.mailSuggestions, async (c) => {
     return c.json({error:"Connect Gmail first."}, 409);
   return c.json({enabled}, 200);
 });
+connectors.openapi(ops.mailCapabilities, async (c) =>
+  c.json(await connection(c, "gmail").setMailCapabilities(c.req.valid("json")), 200),
+);
+connectors.openapi(ops.proposeEmailDraft, async (c) =>
+  c.json({ error: "Draft proposals are created through Copilot or email triage." }, 409),
+);
+connectors.openapi(ops.proposeEmailReply, async (c) =>
+  c.json({ error: "Reply proposals are created through Copilot or email triage." }, 409),
+);
 connectors.openapi(ops.options, async (c) =>
   c.json({ authorized: await connection(c, "google-calendar").options(c.req.valid("json")) }, 200),
 );

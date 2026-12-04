@@ -1879,5 +1879,104 @@
     "generated": 37,
     "distinct": 10,
     "depth": 5
+  },
+  {
+    "model": "RecurringOccurrence",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 19,
+    "distinct": 9,
+    "depth": 5
+  },
+  {
+    "model": "RecurringOccurrence",
+    "check": "SkipSurvivesReplay",
+    "exit": 0,
+    "status": "ok",
+    "generated": 19,
+    "distinct": 9,
+    "depth": 5
+  },
+  {
+    "model": "WorkSessionApproval",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 27,
+    "distinct": 16,
+    "depth": 5
+  },
+  {
+    "model": "WorkSessionApproval",
+    "check": "ReviewedRevisionApplied",
+    "exit": 0,
+    "status": "ok",
+    "generated": 27,
+    "distinct": 16,
+    "depth": 5
+  },
+  {
+    "model": "EmailFilterConsentRace",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 28,
+    "distinct": 19,
+    "depth": 6
+  },
+  {
+    "model": "EmailFilterConsentRace",
+    "check": "DisallowedNeverPublishes",
+    "exit": 0,
+    "status": "ok",
+    "generated": 28,
+    "distinct": 19,
+    "depth": 6
+  },
+  {
+    "model": "EmailThreadAmendment",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 8,
+    "depth": 4
+  },
+  {
+    "model": "EmailThreadAmendment",
+    "check": "NeverDuplicatesTask",
+    "exit": 0,
+    "status": "ok",
+    "generated": 8,
+    "distinct": 8,
+    "depth": 4
+  },
+  {
+    "model": "EmailSendIdempotency",
+    "check": "TypeOK",
+    "exit": 0,
+    "status": "ok",
+    "generated": 114,
+    "distinct": 84,
+    "depth": 9
+  },
+  {
+    "model": "EmailSendIdempotency",
+    "check": "AtMostOnceSend",
+    "exit": 0,
+    "status": "ok",
+    "generated": 114,
+    "distinct": 84,
+    "depth": 9
+  },
+  {
+    "model": "EmailSendIdempotency",
+    "check": "StaleNeverSendsUnforced",
+    "exit": 0,
+    "status": "ok",
+    "generated": 114,
+    "distinct": 84,
+    "depth": 9
   }
 ]

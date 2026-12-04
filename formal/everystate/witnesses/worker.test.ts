@@ -304,12 +304,12 @@ it("classification queue benchmark", async () => {
           const exec = ctx.storage.sql.exec.bind(ctx.storage.sql);
           let calls = 0, active = 0, peak = 0, statements = 0, firstHealthyMs = 0, dispatches = 0;
           const startedAt = Date.now();
-          provider.classify = inputs => Promise.all(inputs.map(async ({taskId}) => {
+          provider.classify = inputs => Promise.all(inputs.map(async ({id}) => {
             calls++;
             peak = Math.max(peak, ++active);
-            await scheduler.wait(taskId === ids[0] ? slowMs : 10);
+            await scheduler.wait(id === ids[0] ? slowMs : 10);
             active--;
-            return {taskId, scores: {"nutrition.meal": 0}};
+            return {id, scores: {"nutrition.meal": 0}};
           }));
           queue.saveResult = row => {
             save(row);

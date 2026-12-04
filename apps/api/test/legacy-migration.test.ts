@@ -249,3 +249,25 @@ it("indexes pre-existing proposals on their notebook day and affected tasks", as
     target,title:"Proposed work",chatId:null,itemId:item,
   }))));
 });
+
+it("retains pending and failed task jobs when the classification queue gains goal ownership", async () => {
+	const stub = env.USER_PLANNER.getByName(crypto.randomUUID());
+	await runInDurableObject(stub, async (_, {storage}) => {
+		await migrateUpTo(storage, "0021_core_capture");
+		const rows = [0, 1].map(i => ({
+			taskId: crypto.randomUUID(), token: crypto.randomUUID(), attempts: i ? 3 : 1,
+			due: i ? null : Date.now() + 60_000, rawInput: "Original capture " + i,
+		}));
+		for (const row of rows) {
+			storage.sql.exec("INSERT INTO task(id,document) VALUES (?,?)",row.taskId,JSON.stringify({id:row.taskId,kind:"task",title:"Display title",parentId:null}));
+			storage.sql.exec("INSERT INTO task_classification(taskId,token,attempts,due,rawInput) VALUES(?,?,?,?,?)",
+				row.taskId,row.token,row.attempts,row.due,row.rawInput);
+		}
+		await migratePlanner(drizzle(storage));
+		await migratePlanner(drizzle(storage));
+		expect(storage.sql.exec("SELECT taskId,token,attempts,due,rawInput,goalId,capture FROM task_classification ORDER BY jobId").toArray())
+			.toEqual(rows.map(row => ({...row,goalId:null,capture:null})));
+		storage.sql.exec("DELETE FROM task WHERE id=?",rows[0].taskId);
+		expect(storage.sql.exec("SELECT taskId FROM task_classification").toArray()).toEqual([{taskId:rows[1].taskId}]);
+	});
+});

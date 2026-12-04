@@ -271,6 +271,7 @@ it("collects daily recovery without Fitness and computes medians from prior obse
 it("uses the remote Gmail MCP protocol and excludes neighboring messages from search results", async () => {
   const { createMcpHandler, Server } = await import("@modelcontextprotocol/server");
   const calls: string[] = [];
+  let failRead: "structured" | "text" | "capability" | undefined;
   const server = createMcpHandler(() => {
     const s = new Server({ name: "fixture-gmail", version: "1" }, { capabilities: { tools: {} } });
     s.setRequestHandler("tools/list", () => ({
@@ -281,6 +282,16 @@ it("uses the remote Gmail MCP protocol and excludes neighboring messages from se
     }));
     s.setRequestHandler("tools/call", ({ params }) => {
       calls.push(params.name);
+      if (params.name === "get_thread" && failRead) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Read unavailable for person@example.com" }],
+          ...(failRead === "structured" && { _meta: { "google.com/error": {
+            status: "FAILED_PRECONDITION", message: "Read blocked by policy.",
+            details: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason: "AdminPolicyBlock" }],
+          } } }),
+        };
+      }
       const value =
         params.name === "search_threads"
           ? { threads: [{ id: "thread" }] }
@@ -301,7 +312,17 @@ it("uses the remote Gmail MCP protocol and excludes neighboring messages from se
   const auth = testAuth();
   const net = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
-    if (url.host === "gmailmcp.googleapis.com") return server.fetch(new Request(input, init));
+    if (url.host === "gmailmcp.googleapis.com") {
+      const request = new Request(input, init);
+      if (failRead === "capability") {
+        const rpc = await request.clone().json<{ id: number; method: string }>();
+        if (rpc.method === "tools/call") return Response.json({
+          jsonrpc: "2.0", id: rpc.id, error: { code: -32021, message: "Missing required capability",
+            data: { requiredCapabilities: { elicitation: { form: {} } } } },
+        });
+      }
+      return server.fetch(request);
+    }
     return Response.json({ messages: [{ id: "allowed", threadId: "thread" }] });
   });
   const model = (explicit: boolean) => ({
@@ -326,7 +347,17 @@ it("uses the remote Gmail MCP protocol and excludes neighboring messages from se
     ))!;
     const result = await searchGoogleMail(auth, scope, () => true);
     expect(calls).toEqual(["search_threads", "get_thread"]);
+    if (result.question) throw new Error("Unexpected approval");
     expect(result.messages.map((m) => m.id)).toEqual(["allowed"]);
+    failRead = "structured";
+    await expect(searchGoogleMail(auth, scope, () => true)).rejects.toThrow(
+      "Google Gmail MCP get_thread failed — FAILED_PRECONDITION AdminPolicyBlock — Read blocked by policy.");
+    failRead = "text";
+    await expect(searchGoogleMail(auth, scope, () => true)).rejects.toThrow(
+      "Google Gmail MCP get_thread failed — Read unavailable for [redacted]");
+    failRead = "capability";
+    await expect(searchGoogleMail(auth, scope, () => true)).rejects.toThrow(
+      "Google requires an approval capability this client could not provide.");
     await expect(searchGoogleMail(auth, scope, () => false)).rejects.toThrow("ended");
   } finally {
     net.mockRestore();

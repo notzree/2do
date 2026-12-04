@@ -1,3 +1,5 @@
+import type { RoutineEvent } from "../interfaces/agent-events.ts";
+import { routineMessage } from "./routine-message.ts";
 import { dispatch } from "@flue/runtime";
 import { Copilot } from "./copilot.ts";
 
@@ -7,15 +9,12 @@ export async function dispatchRoutine(
   instruction: string,
   day: string,
   zone: string,
+  event?: RoutineEvent,
+  admissionKey = runId,
 ) {
   await dispatch(Copilot, {
     id: `routine:${runId}:${owner}`,
-    idempotencyKey: runId,
-    message: {
-      kind: "signal",
-      type: "planner_routine",
-      body: instruction,
-      attributes: { localDate: day, timeZone: zone },
-    },
+    idempotencyKey: admissionKey,
+    message: routineMessage(instruction,day,zone,event),
   });
 }

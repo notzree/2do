@@ -5,7 +5,9 @@ import { imageId } from "../interfaces/images.ts";
 const owner = z.string().regex(/^(?:me|[a-f0-9]{64})$/);
 const params = z.object({ owner, day: z.iso.date() });
 const path = <T extends string>(action: T) => `/api/shared-days/{owner}/{day}/${action}` as const;
-export const invitation = z.strictObject({ token: z.uuid() });
+export const invitation = z.strictObject({
+  token: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\.[0-9a-f]{32})?$/i),
+});
 export const sharedTaskCommand = z.strictObject({
   id: z.uuid(),
   title: z.string().trim().min(1).max(240),

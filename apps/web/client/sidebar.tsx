@@ -1,7 +1,7 @@
 import { useState, type MouseEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  CalendarDays,
+  CalendarDays, ChartNoAxesColumn,
   Columns3,
   Settings,
   PanelLeftClose,
@@ -18,6 +18,7 @@ import { agentsHref, chatLocation, openAgents, type AgentLocation } from "./agen
 import { chatsQuery, newSideChat } from "./chats.ts";
 
 const nav = [
+  { view: "overview", title: "Overview", Icon: ChartNoAxesColumn },
   { view: "week", title: "Week", Icon: Columns3 },
   { view: "calendar", title: "Month", Icon: CalendarDays },
 ] as const;

@@ -26,6 +26,7 @@ const ok = { 200: jsonResponse(receipt), ...failures };
 const occurrence = z.strictObject({ occurrence: z.uuid() });
 
 export const reminderOperations = {
+  previewItemReminder:createRoute({operationId:"previewItemReminder",method:"get",path:"/api/reminders/preview/{id}","x-mcp":true,summary:"Preview an item's effective reminder time including the configured time zone, quiet hours and pause state",request:{params,query:z.object({anchor:z.enum(["start","due"]),minutes:z.string().regex(/^\d{1,5}$/).refine(s=>Number(s)<=43200)})},responses:{200:jsonResponse(z.object({at:z.number().nullable(),timeZone:z.string(),note:z.string().nullable()})),...failures}}),
   listReminders: createRoute({
     operationId: "listReminders",
     method: "get",
@@ -49,7 +50,7 @@ export const reminderOperations = {
     method: "put",
     path,
     summary:
-      "Create or replace an absolute, task-relative, daily briefing or planner-wide due reminder rule by stable ID",
+      "Create or edit a timed reminder, daily brief, scheduled agent run or planner-wide due rule by stable ID. For standing email handling use agent memory in Main.",
     "x-mcp": true,
     middleware: jsonLimits(),
     request: { params, body: jsonBody(reminderInput) },
@@ -84,6 +85,7 @@ export const reminderOperations = {
     request: { params, body: jsonBody(occurrence) },
     responses: ok,
   }),
+  testReminderDevice:createRoute({operationId:"testReminderDevice",method:"post",path:"/api/reminders/push/{id}/test",summary:"Send a test notification to the signed-in device",request:{params},responses:{200:jsonResponse(z.object({accepted:z.boolean()})),...failures}}),
   subscribeReminderPush: createRoute({
     operationId: "subscribeReminderPush",
     method: "put",
@@ -105,6 +107,8 @@ export const reminderOperations = {
 export function reminderRoutes(service: PlannerReminders, commit: CommitTaskWrite) {
   const ops = reminderOperations;
   return new OpenAPIHono<{ Bindings: { viewerConversation?: string } }>()
+    .openapi(ops.previewItemReminder,c=>{const q=c.req.valid("query");return c.json(service.preview(c.req.valid("param").id,q.anchor,Number(q.minutes)),200);})
+    .openapi(ops.testReminderDevice,async c=>c.json(await service.testDevice(c.req.valid("param").id),200))
     .openapi(ops.listReminders, (c) => c.json(service.list(), 200))
     .openapi(ops.setReminderSettings, async (c) =>
       c.json(await commit(() => service.configure(c.req.valid("json"))), 200),

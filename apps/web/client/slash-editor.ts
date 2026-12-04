@@ -147,9 +147,14 @@ export function slashOptions(
 		.map((task) => ({ label: task.title, task }));
 }
 
+function captureTitle(raw: string) {
+	const text = raw.trim();
+	return text.length <= 240 ? text : text.slice(0, 239).replace(/\p{Surrogate}$/u, "").trimEnd() + "…";
+}
+
 export function slashHint(input: Input): string | undefined {
 	if (input.kind !== "body") return;
-	if (input.name === "goal") return !input.body.trim() ? "Type a goal" : input.body.trim().length > 240 ? "Use up to 240 characters." : undefined;
+	if (input.name === "goal") return !input.body.trim() ? "Type a goal" : input.body.length > maxRawInputLength ? `Goal captures can have up to ${maxRawInputLength} characters.` : undefined;
 	if (input.name === "task" || input.name === "event" || input.typeId) {
 		if (input.body.length > maxRawInputLength)
 			return `Task captures can have up to ${maxRawInputLength} characters.`;
@@ -231,20 +236,13 @@ export function chooseSlash(view: EditorView, actions: SlashActions, index: numb
 	}
 	if (input.name === "goal") {
 		if (slashHint(input)) return true;
-		const goal={id:crypto.randomUUID(),title:input.body.trim()};
+		const goal={id:crypto.randomUUID(), title:captureTitle(input.body), rawInput:input.body, captureDate:dayKey(new Date())};
 		view.dispatch(insertReference(state,input,"goalRef",goal.id).setMeta("newGoal",goal));
 	} else if (input.name === "task" || input.name === "event" || input.typeId) {
 		if (slashHint(input)) return true;
-		const text = input.body.trim();
 		const task: NewTask = {
 			id: crypto.randomUUID(),
-			title:
-				text.length <= 240
-					? text
-					: text
-							.slice(0, 239)
-							.replace(/\p{Surrogate}$/u, "")
-							.trimEnd() + "…",
+			title: captureTitle(input.body),
 			rawInput: input.body,
 			...(input.name === "event" && {kind: "event"}),
 			...(input.supportsGoalId && {supportsGoalId: input.supportsGoalId}),

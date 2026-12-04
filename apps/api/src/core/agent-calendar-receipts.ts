@@ -14,6 +14,9 @@ type Pending = CalendarExpectation & { receiptId: string };
 const remainingPrefix = "agent-calendar:remaining:";
 const pendingPrefix = "agent-calendar:pending:";
 const outcomePrefix = "agent-calendar:outcome:";
+const outcomeAtPrefix = "agent-calendar:outcome-at:";
+const outcomeRetentionMs = 30 * 86_400_000;
+const padTs = (ms: number) => String(Math.max(0, Math.floor(ms))).padStart(15, "0");
 
 // Calendar and inbox share this planner. Store the receipt alongside the link or deletion
 // reservation before returning admission to the connector. The provider callback can arrive first.
@@ -42,7 +45,18 @@ export class AgentCalendarReceipts {
     else this.kv.delete(remainingKey);
     if (this.state(p.receiptId) === "failed" || (ok && remaining > 0)) return;
     this.kv.put(outcomePrefix + p.receiptId, ok ? "applied" : "failed");
+    this.kv.put(`${outcomeAtPrefix}${padTs(Date.now())}:${p.receiptId}`, p.receiptId);
     this.settle(p.receiptId, ok, reason);
+  }
+  prune(now = Date.now(), limit = 100) {
+    const cutoff = `${outcomeAtPrefix}${padTs(now - outcomeRetentionMs)}:`;
+    let removed = 0;
+    for (const [key, id] of this.kv.list<string>({ prefix: outcomeAtPrefix, end: cutoff, limit })) {
+      if (this.state(id) !== "awaiting-provider") this.kv.delete(outcomePrefix + id);
+      this.kv.delete(key);
+      removed++;
+    }
+    return removed;
   }
   resolve(
     taskId: string,

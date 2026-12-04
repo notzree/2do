@@ -1,9 +1,13 @@
 import { goalType, type GoalSubtypeDefinition } from "../interfaces/goals.ts";
 import type { SqliteTaskPluginDatabase } from "../db/task-plugins.ts";
 import type { PlannerDatabase } from "../interfaces/database.ts";
+import type { CoreKind } from "../interfaces/core-type.ts";
+import type { ClassificationCandidate } from "../interfaces/core-classifier.ts";
 import type { Task } from "../interfaces/plan.ts";
 import {
 	pluginId,
+	subtypeKinds,
+	supportsKind,
 	subtypeId,
 	type FactScope,
 	type PluginFactRecord,
@@ -52,8 +56,19 @@ function sameScope(a: FactScope, b: FactScope): boolean {
 	return b.kind === "local-day" && a.day === b.day && a.timeZone === b.timeZone;
 }
 
+interface DefinitionsByKind {
+	task: Definition;
+	event: Definition;
+	goal: GoalSubtypeDefinition;
+}
+type RegisteredCandidate<K extends CoreKind> = ClassificationCandidate & {
+	pluginId: string;
+	definition: DefinitionsByKind[K];
+};
+
 export class TaskPlugins {
 	readonly workflows: PluginWorkflows;
+	private readonly classifierTypes: {[K in CoreKind]: RegisteredCandidate<K>[]} = { task: [], event: [], goal: [] };
 	private readonly goalDefinitions = new Map<string, GoalSubtypeDefinition>();
 
 	enabledGoalType(id: string) {
@@ -92,6 +107,8 @@ export class TaskPlugins {
 					definition.metrics.some(id => !plugin.metrics?.some(m => m.id === id)))
 					throw new Error("Invalid goal subtype " + definition.id);
 				this.goalDefinitions.set(definition.id, definition);
+				if (definition.classification) this.classifierTypes.goal.push({pluginId: plugin.id,
+					definition, typeId: definition.id, instructions: definition.classification.instructions});
 			}
 			const factIds = new Set<string>();
 			for (const fact of plugin.facts ?? []) {
@@ -125,6 +142,8 @@ export class TaskPlugins {
 					throw new Error("Invalid or duplicate task subtype " + definition.id);
 				}
 				this.types.set(definition.id, { pluginId: plugin.id, definition });
+				for (const kind of subtypeKinds(definition.appliesTo))
+					this.classifierTypes[kind].push({pluginId: plugin.id, definition, typeId: definition.id, instructions: definition.classification.instructions});
 			}
 			for (const feature of plugin.features ?? []) {
 				subtypeId.parse(feature.id);
@@ -163,7 +182,13 @@ export class TaskPlugins {
     return [...this.plugins.values()].flatMap(p=>installed.has(p.id) && installed.get(p.id)===grants.get(p.id)
       ? (p.subscriptions ?? []).filter(s=>s.fact===fact && s.version===version) : []);
   }
-	installations(): TaskPluginInstallation[] {
+	overview() {
+    const enabled=this.db.installations();
+    return [...this.plugins.values()].filter(p=>enabled.has(p.id)).flatMap(p=>
+      (p.overview?.() ?? (p.metrics ?? []).map(metric=>({metricId:metric.id,average:false,label:metric.label})))
+        .flatMap(card=>{const metric=p.metrics?.find(m=>m.id===card.metricId);return metric?[{group:p.label,metric,average:card.average,label:card.label}]:[];}));
+  }
+  installations(): TaskPluginInstallation[] {
 		const enabled = this.db.installations();
 		return this.manifests.map((plugin) => ({ ...plugin, enabled: enabled.has(plugin.id) }));
 	}
@@ -248,11 +273,19 @@ export class TaskPlugins {
 		return this.installations().find((installation) => installation.id === id)!;
 	}
 
+	candidatesFor<K extends CoreKind>(kind: K): Array<RegisteredCandidate<K> & {epoch:string}> {
+		const enabled = this.db.installations();
+		return this.classifierTypes[kind].flatMap(candidate => {
+			const epoch = enabled.get(candidate.pluginId);
+			return epoch ? [{...candidate, epoch}] : [];
+		});
+	}
+
 	enabledTypes(kind?: Task["kind"]) {
 		const installations = this.db.installations();
 		return Array.from(this.types.values()).flatMap(({ pluginId, definition }) => {
 			const epoch = installations.get(pluginId);
-			return epoch && (!kind || (definition.appliesTo ?? "task") === kind) ? [{ definition, epoch }] : [];
+			return epoch && (!kind || supportsKind(definition.appliesTo, kind)) ? [{ definition, epoch }] : [];
 		});
 	}
 
@@ -283,32 +316,47 @@ export class TaskPlugins {
 		};
 	}
 
+  inheritTypes(source:Task,target:Task) {
+    const types=this.db.subtypes(source.id, source.title);
+    const existing=new Set(this.db.storedTypes(target.id).map(row=>row.typeId));
+    for(const {definition} of this.enabledTypes(target.kind)){
+      const record=types.find(r=>r.typeId===definition.id);
+      if(!record || existing.has(definition.id) || record.schemaVersion!==definition.schemaVersion)continue;
+      // Occurrences start with fresh workflow state. Confirmed logs and wearable measurements
+      // stay attached to the instance where the user recorded them.
+      this.store(target.id,definition,record.source,record.data===null?null:{...definition.initialData,...definition.fromTitle?.(target.title)},record.source==="automatic"?target.title:null);
+    }
+  }
+
 	changeKind(previous: Task, kind: Task["kind"]) {
 		for (const subtype of this.db.subtypes(previous.id, previous.title)) {
-			if (!subtype.data || this.captureKind(subtype.typeId) === kind) continue;
+			if (!subtype.data || supportsKind(this.types.get(subtype.typeId)?.definition.appliesTo, kind)) continue;
 			if (subtype.source === "manual")
 				throw new PlannerError(409, "Remove the attached subtype before changing the item kind.");
 			this.removeAutomatic(previous, subtype.typeId);
 		}
 	}
 
-	captureKind(typeId?: string) {
-		return typeId ? this.types.get(typeId)?.definition.appliesTo ?? "task" : undefined;
+	captureKind(typeId?: string, preferred?: Task["kind"]) {
+		if (!typeId) return preferred;
+		const kinds = subtypeKinds(this.types.get(typeId)?.definition.appliesTo);
+		return preferred && kinds.includes(preferred) ? preferred : kinds[0];
 	}
 
 	captureTiming(typeId?: string) {
 		return typeId ? this.types.get(typeId)?.definition.captureTiming : undefined;
 	}
 
-	attachAtCapture(id: string, typeId: string, rawInput?: string, alias?:string) {
+	attachAtCapture(id: string, typeId: string, rawInput?: string, alias?:string, deferExtraction = false) {
 		const definition = this.types.get(typeId)?.definition;
 		if (!definition?.captureCommand)
 			throw new PlannerError(404, "Task capture command unavailable");
 		const task = this.getTask(id);
 		if (alias && !Object.hasOwn(definition.captureAliases ?? {},alias)) throw new PlannerError(409,"Capture shortcut unavailable.");
-		const data = { ...definition.initialData, ...definition.fromTitle?.(rawInput ?? task.title), ...(alias && definition.captureAliases?.[alias]) };
+		const data = { ...definition.initialData, ...(!deferExtraction && definition.fromTitle?.(rawInput ?? task.title)), ...(alias && definition.captureAliases?.[alias]) };
 		const record = this.write(id, typeId, { revision: null, data });
-		this.extractTitle?.(task, definition, record, rawInput ?? task.title);
+		if (deferExtraction) this.db.bindManualCapture(id, record.revision);
+		else this.extractTitle?.(task, definition, record, rawInput ?? task.title);
 		return record;
 	}
 
@@ -346,7 +394,7 @@ export class TaskPlugins {
 			if (stored && stored.version !== definition.schemaVersion)
 				throw new PlannerError(409, "This subtype needs a compatible version before editing.");
 			const task = this.getTask(id);
-			if (data !== null && (definition.appliesTo ?? "task") !== task.kind)
+			if (data !== null && !supportsKind(definition.appliesTo, task.kind))
 				throw new PlannerError(409, "This subtype belongs to a different kind of planner item.");
 			const previous = this.db.subtypes(id, task.title).find((s) => s.typeId === definition.id);
 			this.db.putSubtype(id, subtype, classifiedTitle);

@@ -562,6 +562,16 @@
     "ClassificationPoll": {
       "states": 10,
       "dead_ends": []
+    },
+    "RecurringOccurrence": {
+      "states": 9,
+      "dead_ends": [
+        "/\\ skipped = {1, 2}\n/\\ rows = {}"
+      ]
+    },
+    "WorkSessionApproval": {
+      "states": 16,
+      "dead_ends": []
     }
   },
   "fair_progress_checks": [

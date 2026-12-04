@@ -49,9 +49,13 @@ export function prepareAdmission(
   return {
     pending,
     acknowledged() {
-      const remaining = read().filter(entry => entry.key !== key);
-      if (remaining.length) sessionStorage.setItem(name, JSON.stringify(remaining));
-      else sessionStorage.removeItem(name);
+      try {
+        const remaining = read().filter(entry => entry.key !== key);
+        if (remaining.length) sessionStorage.setItem(name, JSON.stringify(remaining));
+        else sessionStorage.removeItem(name);
+      } catch {
+        // The server already accepted the message; storage failures must not abort tracking.
+      }
     },
   };
 }

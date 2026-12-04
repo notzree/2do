@@ -179,6 +179,7 @@ export const fitnessPlugin = (catalog: FitnessCatalog): TaskPlugin => ({
       },
       editor: [{ fields: [activity.field, kind.field, km.field] }],
       extraction: {
+        distanceKm: "Planned workout distance in kilometers. Convert an explicitly stated distance, including miles, to kilometers. Omit when no distance is given.",
         activity:
           "Name of the physical activity or sport performed, copied from the title. Omit when only a generic workout is mentioned.",
       },
@@ -200,10 +201,11 @@ export const fitnessPlugin = (catalog: FitnessCatalog): TaskPlugin => ({
     },
   ],
   goalSubtypes: [
-    weeklySessions("fitness.weekly-activity", "Weekly activities", "fitness.sessions"),
+    weeklySessions("fitness.weekly-activity", "Weekly activities", "fitness.sessions", "Is this a goal to complete a given number of exercise sessions each week?"),
     {
       id: "fitness.run-performance",
       label: "Run a distance within a time",
+      classification: { instructions: "Is this a running performance goal to cover a particular distance within a maximum time?" },
       version: 1,
       fields: [
         { key: "km", kind: "number", label: "Distance (km)", min: 0.01 },

@@ -55,6 +55,7 @@ export const nutritionPlugin: TaskPlugin = {
 	label: "Nutrition",
 	description: "Log meals, review nutrient estimates, and track daily nutrition goals.",
 	metrics: nutritionMetrics,
+	overview: () => nutritionMetrics.map(m=>({metricId:m.id,average:true,label:m.label+" per logged day"})),
 	subtypes: [mealType],
 	facts: [{ id: "nutrition.logged-meal", version: 1, scopes: ["local-day"] }],
 };

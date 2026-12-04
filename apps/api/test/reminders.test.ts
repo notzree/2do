@@ -385,3 +385,157 @@ it("dispatches a daily routine once per occurrence and revokes its private conve
     ).toBe(false);
   });
 });
+
+it("skips default managed rules for completed/past tasks, preserves snoozes on rename, defers quiet pushes without burning attempts, and uses local civil days in summary (M6, M7, M11)", async () => {
+  const stub = env.USER_PLANNER.getByName(crypto.randomUUID());
+  await runInDurableObject(stub, async (_, ctx) => {
+    const db = new SqlitePlannerDatabase(drizzle(ctx.storage));
+    const published: string[] = [];
+    const reminders = new PlannerReminders(
+      ctx.storage,
+      db,
+      (notice) => published.push(notice.id),
+      {},
+      "scope",
+    );
+    reminders.migrate();
+    const now = Date.parse("2026-12-03T15:00:00Z"); // 10:00 EST in America/Toronto
+    const planner = new Planner(db, (task) => reminders.taskChanged(task, now));
+    reminders.configure(
+      {
+        timeZone: "America/Toronto",
+        dayTime: "09:00",
+        paused: false,
+        quietStart: "22:00",
+        quietEnd: "07:00",
+        deadlineLead: 30,
+      },
+      now,
+    );
+
+    // M6: Completed and past-deadline tasks must not accumulate managed reminder_rule rows.
+    planner.create(
+      createTask.parse({
+        title: "Old done task",
+        completed: true,
+        due: { type: "day", date: "2026-12-10" },
+      }),
+    );
+    planner.create(
+      createTask.parse({
+        title: "Expired historical task",
+        due: { type: "day", date: "2025-01-01" },
+      }),
+    );
+    const active = planner.create(
+      createTask.parse({
+        title: "Upcoming deliverable",
+        due: { type: "time", at: "2026-12-03T18:00:00Z", timeZone: "UTC" },
+      }),
+    );
+    expect(reminders.list().rules).toHaveLength(1);
+    const managedRuleId = reminders.list().rules[0].id;
+
+    // M6: Renaming a task with an active snooze must update the title in place without cascade-deleting the snooze.
+    const noticeId = crypto.randomUUID();
+    const dueAnchor = Date.parse("2026-12-03T18:00:00Z");
+    ctx.storage.sql.exec(
+      "INSERT INTO reminder_notice(id,ruleId,taskId,generation,anchor,expires,created,snooze,title,body) VALUES(?,?,?,?,?,?,?,?,?,?)",
+      noticeId,
+      managedRuleId,
+      active.id,
+      "g",
+      dueAnchor,
+      dueAnchor + 3_600_000,
+      now,
+      now + 600_000,
+      "Upcoming deliverable",
+      "body",
+    );
+    planner.update(active.id, { revision: active.revision, title: "Renamed deliverable" });
+    const noticeAfterRename = ctx.storage.sql
+      .exec<{ title: string; snooze: number }>("SELECT title, snooze FROM reminder_notice WHERE id=?", noticeId)
+      .toArray();
+    expect(noticeAfterRename).toEqual([{ title: "Renamed deliverable", snooze: now + 600_000 }]);
+
+    // M7: Quiet hours defer ALL due pushes without incrementing attempt.
+    ctx.storage.sql.exec(
+      "INSERT INTO reminder_device(id,endpoint,document) VALUES('dev1','https://push.test/1',?)",
+      JSON.stringify({ endpoint: "https://push.test/1", keys: { p256dh: "a", auth: "b" } }),
+    );
+    const quietNow = Date.parse("2026-12-04T04:00:00Z"); // 23:00 EST (inside 22:00-07:00 quiet hours)
+    ctx.storage.sql.exec("INSERT INTO reminder_push(noticeId,deviceId,due,attempt) VALUES(?,'dev1',?,0)", noticeId, quietNow - 1000);
+    ctx.storage.sql.exec("INSERT INTO workspace_push(noticeId,deviceId,due,attempt) VALUES('w1','dev1',?,0)", quietNow - 1000);
+    const commit = async <T>(write: () => T) => ctx.storage.transactionSync(write);
+    await reminders.processDue(commit, quietNow);
+    const pushRows = ctx.storage.sql
+      .exec<{ due: number; attempt: number }>("SELECT due, attempt FROM reminder_push UNION ALL SELECT due, attempt FROM workspace_push")
+      .toArray();
+    const expectedQuietEnd = afterQuiet(quietNow, reminders.settings());
+    expect(pushRows).toEqual([
+      { due: expectedQuietEnd, attempt: 0 },
+      { due: expectedQuietEnd, attempt: 0 },
+    ]);
+
+    // M11: All-day prerequisite event on local today still blocks dependent tasks even after UTC midnight.
+    const prereqEvent = planner.create(
+      createTask.parse({
+        title: "Conference day",
+        kind: "event",
+        schedule: { type: "day", date: "2026-12-03" },
+      }),
+    );
+    const blockedTask = planner.create(
+      createTask.parse({
+        title: "Post-conference recap",
+        schedule: { type: "day", date: "2026-12-03" },
+      }),
+    );
+    planner.setDependency({ from: prereqEvent.id, to: blockedTask.id }, true);
+    const summary = (
+      reminders as unknown as { summary: (k: "agenda" | "blocked", day: string, zone: string) => { id: string }[] }
+    ).summary("blocked", "2026-12-03", "America/Toronto");
+    expect(summary.map((t) => t.id)).toContain(blockedTask.id);
+
+    // L1: processDue prunes 30d+ expired reminder_notice, settled reminder_routine_run, and orphaned gmail_routine_event rows.
+    const oldTs = now - 35 * 86_400_000;
+    ctx.storage.sql.exec(
+      "INSERT INTO reminder_notice(id,ruleId,taskId,generation,anchor,expires,created,snooze,title,body) VALUES('old-notice',?,NULL,'g',?,?,?,NULL,'Old','Old')",
+      managedRuleId,
+      oldTs,
+      oldTs,
+      oldTs,
+    );
+    ctx.storage.sql.exec(
+      "INSERT INTO reminder_routine_run(id,ruleId,anchor,expires,due,attempts,day,zone) VALUES('old-run',NULL,?,?,NULL,1,'2026-10-01','UTC'),('fresh-run',NULL,?,?,NULL,1,'2026-12-03','UTC')",
+      oldTs,
+      oldTs,
+      now,
+      now + 86_400_000,
+    );
+    ctx.storage.sql.exec(
+      "INSERT INTO gmail_routine_rule(ruleId,activeSince,eventKind) VALUES(?,0,'email.received')",
+      managedRuleId,
+    );
+    ctx.storage.sql.exec(
+      "INSERT INTO gmail_routine_event(runId,ruleId,evidence) VALUES('old-run',?,'{}'),('fresh-run',?,'{}')",
+      managedRuleId,
+      managedRuleId,
+    );
+    ctx.storage.sql.exec(
+      "INSERT INTO reminder_push(noticeId,deviceId,due,attempt) VALUES(?,'dev1',?,0)",
+      "old-notice",
+      now - 1000,
+    );
+    await reminders.processDue(commit, now);
+    expect(
+      ctx.storage.sql.exec("SELECT id FROM reminder_notice WHERE id='old-notice'").toArray(),
+    ).toEqual([]);
+    expect(
+      ctx.storage.sql.exec("SELECT id FROM reminder_routine_run ORDER BY id").toArray(),
+    ).toEqual([{ id: "fresh-run" }]);
+    expect(
+      ctx.storage.sql.exec("SELECT runId FROM gmail_routine_event ORDER BY runId").toArray(),
+    ).toEqual([{ runId: "fresh-run" }]);
+  });
+});

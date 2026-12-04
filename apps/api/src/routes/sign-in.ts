@@ -30,7 +30,15 @@ signIn.get("/auth/:action", async (c) => {
         const result = await kit.service.handleCallback(c.req.raw, new Response(), { code, state });
         appendCookies(headers, result.headers);
         return redirect(plannerPath(result.returnPathname), headers);
-      } catch (e) { console.warn("AuthKit callback", e instanceof Error ? e.name : "unknown"); }
+      } catch (e) {
+        console.warn(
+          JSON.stringify({
+            event: "authkit_callback_failed",
+            name: e instanceof Error ? e.name : "unknown",
+            message: e instanceof Error ? e.message.slice(0, 300) : String(e).slice(0, 300),
+          }),
+        );
+      }
     }
     if (state) appendCookies(headers, (await kit.service.clearPendingVerifier(undefined, { state })).headers);
     headers.set("Content-Type", "text/html; charset=utf-8");

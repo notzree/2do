@@ -1,7 +1,10 @@
-import type { ApprovalPolicy, InboxChange, InboxEffect } from "../interfaces/agent-inbox.ts";
+import type { ApprovalOrigin, ApprovalPolicy, InboxChange, InboxEffect } from "../interfaces/agent-inbox.ts";
 
 const effects: Record<string, InboxEffect> = {
   reorderSubtasks: "local-edit",
+  assignTaskDay:"local-edit",
+  applySchedule: "local-edit",
+  editSeries: "local-edit",
   createTask: "local-create",
   updateTask: "local-edit",
   deleteTask: "local-delete",
@@ -85,17 +88,22 @@ export function actionScope(operations: string[], changes: InboxChange[]): Appro
       ({ field }) =>
         /^task [^ ]+ · (title|completed|due|schedule|currentDay|durationMinutes|parentId)$/.test(
           field,
-        ) || /^day_page [^ ]+ · content$/.test(field),
+        ) || /^day_page [^ ]+ · (content|paragraph [^ ]+)$/.test(field),
     );
   return { operations, resourceIds: [...ids], reversible };
 }
 export function autoApproved(
   policy: ApprovalPolicy,
   required: InboxEffect[],
-  origin: "chat" | "scheduled" | undefined,
+  origin: ApprovalOrigin | undefined,
   scope: ApprovalScope,
 ) {
-  if (!origin || !required.length || (origin==="scheduled" && required.includes("external"))) return false;
+  if (
+    !origin ||
+    !required.length ||
+    ((origin === "scheduled" || origin === "email") && required.includes("external"))
+  )
+    return false;
   for (const effect of required) {
     let allowed = false;
     for (const rule of policy.rules) {

@@ -10,6 +10,9 @@ import type { ConnectorEnv, GoogleConnection } from "../src/connectors/connectio
 import type { Calendar, Email, CalendarEvent, EventFields } from "../src/interfaces/connectors.ts";
 import { reconcileExport, type ExportRow } from "../src/core/calendar-sync.ts";
 import { configurationIssue, connectorOrigin, gmailAgentConnectionName, seal, scopes } from "../src/connectors/auth.ts";
+import { CalendarWatches } from "../src/connectors/calendar-watches.ts";
+import { connectionOperations } from "../src/routes/connections.ts";
+import mcpTools from "../src/mcp/tools.json";
 import app from "../src/app.ts";
 import { task } from "../src/interfaces/plan.ts";
 
@@ -746,7 +749,7 @@ it("commits Gmail history despite failed inference and gives other queued messag
       expect(ctx.storage.kv.get<{ cursor: string }>("mail")?.cursor).toBe("11");
       expect(ctx.storage.kv.get("received:a")).toBe(true);
       expect(ctx.storage.kv.get("received:b")).toBe(true);
-      // This Worker has no AI binding, so the first suggestion fails after durable intake.
+      // The fixture has no verified route/metadata response. Outbox failure must not roll back intake.
       expect(
         ctx.storage.sql.exec("SELECT id, attempts FROM gmail_suggestion_job ORDER BY id").toArray(),
       ).toEqual([
@@ -773,6 +776,383 @@ it("commits Gmail history despite failed inference and gives other queued messag
       ),
     ).toEqual([]);
   } finally {
+    transport.mockRestore();
+  }
+});
+
+it("detaches deadlineEventId dependents when an imported Google event disappears (H5)", async () => {
+  const planner = bindings.USER_PLANNER.getByName(crypto.randomUUID());
+  await planner.importCalendar("sub-h5", "scan-1", [
+    {
+      id: "google-deadline-evt",
+      version: "v1",
+      personal: false,
+      fields: { title: "Submission window", schedule: { type: "day", date: "2026-12-10" } },
+    },
+  ]);
+  const list = await (await planner.fetch("https://test/api/tasks")).json<{
+    tasks: { id: string; title: string; revision: number }[];
+  }>();
+  const imported = list.tasks.find((t) => t.title === "Submission window")!;
+  expect(imported).toBeTruthy();
+
+  // Promote imported event to have a due date, then link a task's deadlineEventId to it.
+  const promoted = await (
+    await planner.fetch("https://test/api/tasks/" + imported.id, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ revision: imported.revision, due: { type: "day", date: "2026-12-10" } }),
+    })
+  ).json<{ id: string; revision: number }>();
+  expect(promoted.id).toBe(imported.id);
+  const dep = await (
+    await planner.fetch("https://test/api/tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Write report", deadlineEventId: imported.id }),
+    })
+  ).json<{ id: string; deadlineEventId: string | null; due: { type: string; date: string } | null }>();
+  expect(dep.deadlineEventId).toBe(imported.id);
+  expect(dep.due).toEqual({ type: "day", date: "2026-12-10" });
+
+  // Scan-2 omits google-deadline-evt: finishCalendarImport must detach dep without 409 and preserve dep.due.
+  expect(await planner.finishCalendarImport("sub-h5", "scan-2")).toBe(false);
+  const depAfter = await (await planner.fetch("https://test/api/tasks/" + dep.id)).json<{
+    deadlineEventId: string | null;
+    due: { type: string; date: string } | null;
+  }>();
+  expect(depAfter.deadlineEventId).toBeNull();
+  expect(depAfter.due).toEqual({ type: "day", date: "2026-12-10" });
+  const importedAfter = await (await planner.fetch("https://test/api/tasks/" + imported.id)).json<{
+    schedule: unknown;
+    due: unknown;
+  }>();
+  expect(importedAfter.schedule).toBeNull();
+  expect(importedAfter.due).toBeNull();
+});
+
+it("releases calendar deletion locks on invalid_grant, resets cachedAuth on re-auth, and skips calendarList without scope (H6-H8)", async () => {
+  const planner = bindings.USER_PLANNER.getByName(crypto.randomUUID());
+  const stub = bindings.GOOGLE_CONNECTION.getByName("google-calendar/" + planner.id.toString());
+  const event = task.parse(
+    await (
+      await planner.fetch("https://test/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "event", ...primary }),
+      })
+    ).json(),
+  );
+  const token = await seal("refresh-h6", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", stub.id.toString());
+  await runInDurableObject(stub, (_, ctx) => {
+    ctx.storage.kv.put("grant", {
+      planner: planner.id.toString(),
+      kind: "google-calendar",
+      sub: "sub-h6",
+      email: "cal@example.test",
+      generation: "gen-1",
+      options: both,
+      permissions: scopes("google-calendar", both),
+      destination: "dest-cal",
+      installed: Date.now(),
+      token,
+    });
+  });
+  let calendarListCalled = false;
+  let tokenExchanges = 0;
+  let mode: "export" | "revoke" | "import-only" = "export";
+  let published: { id: string; summary: string; etag: string } | undefined;
+  const transport = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+    if (url.host === "oauth2.googleapis.com") {
+      tokenExchanges++;
+      if (mode === "revoke")
+        return Response.json({ error: "invalid_grant" }, { status: 400 });
+      return Response.json({
+        access_token: "token-" + tokenExchanges,
+        expires_in: 3600,
+        token_type: "Bearer",
+      });
+    }
+    if (url.pathname.includes("/calendarList/")) {
+      if (mode === "export") return Response.json({ id: "dest-cal" });
+      calendarListCalled = true;
+      return Response.json({ error: { code: 403, message: "insufficient scope" } }, { status: 403 });
+    }
+    if (url.pathname.endsWith("/events/watch"))
+      return Response.json({ resourceId: "res-1", expiration: String(Date.now() + 86_400_000) });
+    if (url.pathname.endsWith("/primary/events"))
+      return Response.json({ items: [] });
+    if (url.pathname.endsWith("/dest-cal/events") && method === "POST") {
+      published = { ...JSON.parse(String(init?.body)), etag: "v1" };
+      return Response.json(published);
+    }
+    if (url.pathname.includes("/dest-cal/events/"))
+      return Response.json({ error: { code: 404, message: "gone" } }, { status: 404 });
+    return Response.json({});
+  });
+  try {
+    expect(await stub.link(event.id, true)).toBe(true);
+    for (let i = 0; i < 6 && !published; i++) {
+      await runInDurableObject(stub, async (instance, ctx) => {
+        await (instance as GoogleConnection).alarm();
+        await ctx.storage.deleteAlarm();
+      });
+    }
+    expect(published).toBeTruthy();
+
+    // Queue and begin deletion (locks task edits with 409), then simulate revoked Google refresh token.
+    const latest = task.parse(await (await planner.fetch("https://test/api/tasks/" + event.id)).json());
+    expect(await stub.deleteEvent(event.id, latest.revision)).toBe(true);
+    expect(await planner.beginCalendarDeletion(event.id, published!.id, latest.revision)).toBe(true);
+    expect(
+      (
+        await planner.fetch("https://test/api/tasks/" + event.id, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ revision: latest.revision, title: "Locked" }),
+        })
+      ).status,
+    ).toBe(409);
+
+    // H6: invalid_grant must cancel deletion locks so the task can be edited again.
+    mode = "revoke";
+    await runInDurableObject(stub, async (instance, ctx) => {
+      // Force a fresh import request & refresh token exchange.
+      ctx.storage.kv.delete("scan");
+      (instance as unknown as { cachedAuth?: unknown }).cachedAuth = undefined;
+      await (instance as GoogleConnection).alarm();
+      await ctx.storage.deleteAlarm();
+    });
+    expect((await stub.status("google-calendar")).reconnectRequired).toBe(true);
+    const patched = await planner.fetch("https://test/api/tasks/" + event.id, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ revision: latest.revision, title: "Editable again" }),
+    });
+    expect(patched.status).toBe(200);
+
+    // H7 & H8: Re-auth with import-only scopes (same sealed refresh token, new generation, destination preserved).
+    mode = "import-only";
+    const importOnly = { importEvents: true, exportEvents: false };
+    await runInDurableObject(stub, (_, ctx) => {
+      ctx.storage.kv.put("grant", {
+        planner: planner.id.toString(),
+        kind: "google-calendar",
+        sub: "sub-h6",
+        email: "cal@example.test",
+        generation: "gen-2",
+        options: importOnly,
+        permissions: scopes("google-calendar", importOnly),
+        destination: "dest-cal",
+        installed: Date.now(),
+        token,
+      });
+    });
+    const beforeExchanges = tokenExchanges;
+    for (let i = 0; i < 4; i++) {
+      await runInDurableObject(stub, async (instance, ctx) => {
+        await (instance as GoogleConnection).alarm();
+        await ctx.storage.deleteAlarm();
+      });
+    }
+    expect(calendarListCalled).toBe(false);
+    expect(tokenExchanges).toBeGreaterThan(beforeExchanges);
+    expect((await stub.status("google-calendar")).error).toBeNull();
+
+    // H7: Changing generation with the same sealed token must invalidate cachedAuth and fetch a fresh token.
+    const countAfterGen2 = tokenExchanges;
+    await runInDurableObject(stub, async (instance, ctx) => {
+      const current = ctx.storage.kv.get<Record<string, unknown>>("grant")!;
+      ctx.storage.kv.put("grant", { ...current, generation: "gen-3" });
+      ctx.storage.kv.delete("scan");
+      await (instance as GoogleConnection).alarm();
+      await ctx.storage.deleteAlarm();
+    });
+    expect(tokenExchanges).toBeGreaterThan(countAfterGen2);
+  } finally {
+    transport.mockRestore();
+  }
+});
+
+it("returns null on 404 in gmailInbox.currentText and caps MailSuggestions retries (H9)", async () => {
+  const auth = new OAuth2Client({
+    transporterOptions: { fetchImplementation: (url, init) => fetch(url, init) },
+  });
+  auth.setCredentials({ access_token: "test-token", expiry_date: Date.now() + 3_600_000 });
+  const transport = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({ error: { code: 404, message: "not found" } }, { status: 404 }),
+  );
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    expect(await gmailInbox(auth, "projects/p/topics/t").currentText!("deleted-msg")).toBeNull();
+    const connection = bindings.GOOGLE_CONNECTION.getByName(crypto.randomUUID());
+    await runInDurableObject(connection, async (_, ctx) => {
+      const jobs = new MailSuggestions(ctx.storage.sql);
+      jobs.enqueue({ id: "bad-msg" }, 0);
+      for (let i = 0; i < 8; i++) {
+        ctx.storage.sql.exec("UPDATE gmail_suggestion_job SET due = 0 WHERE id = 'bad-msg'");
+        await jobs.processOne(1000, async () => {
+          throw new Error("permanent failure");
+        });
+      }
+      expect(jobs.nextDue()).toBeUndefined();
+      expect(ctx.storage.sql.exec("SELECT id FROM gmail_suggestion_job").toArray()).toEqual([]);
+    });
+  } finally {
+    warn.mockRestore();
+    transport.mockRestore();
+  }
+});
+
+it("verifies signed watch tokens at the edge, surfaces invalid_grant in watches/readArrival, separates INBOX removal from oversized bodies, and enforces integer revision on deletePublishedEvent (M3, M12, M14, M16)", async () => {
+  // M3: unsigned or forged X-Goog-Channel-Token is rejected at the Worker edge with 403.
+  const unusedId = bindings.GOOGLE_CONNECTION.idFromName("forged-watch-" + crypto.randomUUID()).toString();
+  for (const token of [`${unusedId}.secret`, `${unusedId}.secret.deadbeef`, "bad-token"]) {
+    const res = await SELF.fetch("https://twodo.example/hooks/google-calendar", {
+      method: "POST",
+      headers: {
+        "X-Goog-Channel-Token": token,
+        "X-Goog-Channel-ID": "chan-1",
+        "X-Goog-Resource-ID": "res-1",
+      },
+    });
+    expect(res.status).toBe(403);
+  }
+
+  // M12 (CalendarWatches): invalid_grant propagates instead of being cached into a 1h watchRetry.
+  const watchStub = bindings.GOOGLE_CONNECTION.getByName(crypto.randomUUID());
+  await runInDurableObject(watchStub, async (_, ctx) => {
+    const watches = new CalendarWatches(ctx.storage.kv, watchStub.id.toString(), "key");
+    const grantError = Object.assign(new Error("revoked"), {
+      response: { data: { error: "invalid_grant" } },
+    });
+    await expect(
+      watches.refresh(
+        {
+          subscribe: async () => {
+            throw grantError;
+          },
+          stop: async () => {},
+        },
+        "https://twodo.example/hooks/google-calendar",
+        ["primary"],
+      ),
+    ).rejects.toThrow("revoked");
+    expect(ctx.storage.kv.get("watchRetry:primary")).toBeUndefined();
+  });
+
+  // M12 (readArrival): invalid_grant persists reconnectRequired=true and returns null.
+  const mailStub = bindings.GOOGLE_CONNECTION.getByName(crypto.randomUUID());
+  const planner = bindings.USER_PLANNER.getByName(crypto.randomUUID());
+  const sealed = await seal(
+    "revoked-refresh",
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    mailStub.id.toString(),
+  );
+  const mailSince = Date.now();
+  await runInDurableObject(mailStub, (_, ctx) => {
+    ctx.storage.kv.put("grant", {
+      kind: "gmail",
+      sub: "sub-m12",
+      email: "revoked@example.test",
+      planner: planner.id.toString(),
+      permissions: scopes("gmail", disabled),
+      options: disabled,
+      installed: mailSince,
+      mailSuggestionsSince: mailSince,
+      token: sealed,
+    });
+    ctx.storage.kv.put("received:msg-1", true);
+  });
+  const transport = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.host === "oauth2.googleapis.com")
+      return Response.json({ error: "invalid_grant" }, { status: 400 });
+    if (url.pathname.endsWith("/messages/archived-msg"))
+      return Response.json({ id: "archived-msg", labelIds: ["TRASH"], sizeEstimate: 100 });
+    if (url.pathname.endsWith("/messages/huge-msg"))
+      return Response.json({ id: "huge-msg", labelIds: ["INBOX"], sizeEstimate: 2_000_000 });
+    return Response.json({});
+  });
+  try {
+    expect(
+      await mailStub.readArrival(planner.id.toString(), { messageId: "msg-1", since: mailSince }, "body"),
+    ).toBeNull();
+    expect((await mailStub.status("gmail")).reconnectRequired).toBe(true);
+
+    // M14: gmailInbox.currentText distinguishes non-INBOX (null) from oversized INBOX ("").
+    const auth = new OAuth2Client({
+      transporterOptions: { fetchImplementation: (url, init) => fetch(url, init) },
+    });
+    auth.setCredentials({ access_token: "ok", expiry_date: Date.now() + 3_600_000 });
+    const inbox = gmailInbox(auth, "projects/p/topics/t");
+    expect(await inbox.currentText!("archived-msg")).toBeNull();
+    expect(await inbox.currentText!("huge-msg")).toBe("");
+  } finally {
+    transport.mockRestore();
+  }
+
+  // M16: deletePublishedEvent query rejects missing/empty/null revision and coerces digits to integer.
+  const querySchema = connectionOperations.deleteEvent.request.query;
+  expect(querySchema.safeParse({}).success).toBe(false);
+  expect(querySchema.safeParse({ revision: "" }).success).toBe(false);
+  expect(querySchema.safeParse({ revision: null }).success).toBe(false);
+  expect(querySchema.safeParse({ revision: "abc" }).success).toBe(false);
+  expect(querySchema.safeParse({ revision: "3" })).toEqual({ success: true, data: { revision: 3 } });
+  const deleteTool = mcpTools.find((t) => t.name === "deletePublishedEvent");
+  expect(deleteTool?.inputSchema).toMatchObject({
+    required: expect.arrayContaining(["id", "revision"]),
+    properties: { revision: { type: "integer", minimum: 0 } },
+  });
+});
+
+it("prunes expired connector KV retention entries and handles OAuth token failures / declined callbacks cleanly (L1, L9)", async () => {
+  const planner = bindings.USER_PLANNER.getByName("dev:local");
+  const stub = bindings.GOOGLE_CONNECTION.getByName("google-calendar/" + planner.id.toString());
+  const now = Date.now();
+
+  // L1: Expired tracked KV entries are pruned while unexpired ones remain.
+  await runInDurableObject(stub, (instance, ctx) => {
+    const conn = instance as GoogleConnection;
+    ctx.storage.kv.put("received:old", true);
+    ctx.storage.kv.put("received:fresh", true);
+    conn.pruneRetention(now); // ensures table exists
+    ctx.storage.sql.exec(
+      "INSERT OR REPLACE INTO connector_kv_ttl(key,expires) VALUES('received:old',?),('received:fresh',?)",
+      now - 1000,
+      now + 86_400_000,
+    );
+    expect(conn.pruneRetention(now)).toBe(1);
+    expect(ctx.storage.kv.get("received:old")).toBeUndefined();
+    expect(ctx.storage.kv.get("received:fresh")).toBe(true);
+  });
+
+  // L9: Declining OAuth consent returns 400 and deletes pending state; token exchange errors return an error string instead of 500.
+  const begin = await stub.begin(planner.id.toString(), "google-calendar", both);
+  if (!begin.url) throw new Error("Expected auth URL");
+  const state = new URL(begin.url).searchParams.get("state")!;
+  const declined = await app.request(
+    `http://localhost/api/connections/google-calendar/callback?state=${encodeURIComponent(state)}&error=access_denied`,
+    {},
+    { ...env, ...bindings, APP_ENV: "development" as const },
+  );
+  expect(declined.status).toBe(400);
+  expect(await runInDurableObject(stub, (_, ctx) => ctx.storage.kv.get("pending"))).toBeUndefined();
+
+  const retryBegin = await stub.begin(planner.id.toString(), "google-calendar", both);
+  if (!retryBegin.url) throw new Error("Expected retry auth URL");
+  const retryState = new URL(retryBegin.url).searchParams.get("state")!;
+  const transport = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    Response.json({ error: "invalid_grant", error_description: "Malformed auth code" }, { status: 400 }),
+  );
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const error = await stub.complete(retryState, "bad-code");
+    expect(error).toContain("Could not verify Google authorization");
+  } finally {
+    warn.mockRestore();
     transport.mockRestore();
   }
 });

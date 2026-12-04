@@ -5,14 +5,18 @@ import { HTTPException } from "hono/http-exception";
 import { inboxRows, type InboxCommand, type InboxDocument } from "../db/schema.ts";
 import type { PlannerStore } from "../db/planner.ts";
 import type {
+  ApprovalOrigin,
   ApprovalPolicy,
   InboxChange,
   InboxDecision,
   InboxEffect,
+  InboxEmailMeta,
+  InboxEmailPreview,
   InboxItem,
   InboxPage,
   GroupedChanges,
 } from "../interfaces/agent-inbox.ts";
+import type { OutboundEmailSettlement } from "../connectors/email-outbound.ts";
 import { PlannerError } from "./planner.ts";
 import type { CommitTaskWrite } from "../interfaces/database.ts";
 import type { Review } from "./review.ts";
@@ -25,7 +29,7 @@ export type AgentContext = {
   conversation?: string;
   replaces?: string;
   submission?: string;
-  origin?: "chat" | "scheduled";
+  origin?: ApprovalOrigin;
 };
 export type Execution = {
   taskTitles?: Record<string, string>;
@@ -38,6 +42,8 @@ type Hooks = {
   commentOwner?: (item: string) => string | undefined;
   linkReplacement?: (chat: string, previous: string, item: string) => void;
   onDecision?:(id:string,answer?:string)=>void;
+  onApplied?: (id: string, changes: InboxChange[]) => void;
+  onRejected?: (id: string, doc: InboxDocument) => void;
   transaction: <T>(write: () => Promise<T>) => Promise<T>;
   run: (command: InboxCommand, preview: boolean) => Promise<Execution>;
   trackCalendar: (id: string, expectations: CalendarExpectation[]) => void;
@@ -54,6 +60,7 @@ export function publicInboxItem(row: Row): InboxItem {
     authorization: _auth,
     continuation: _continuation,
     providerAnswer: _providerAnswer,
+    mailResult: _mailResult,
     ...doc
   } = row.document;
   const publicChat = conversation?.startsWith("side:")
@@ -232,6 +239,7 @@ export class AgentInbox {
       body: string;
       taskId?: string;
       source?:string;
+      emailMeta?: InboxEmailMeta;
       reminderId?: string;
       choices?: string[];
       expiresAt?: string;
@@ -266,7 +274,7 @@ export class AgentInbox {
     const id = "mcp-" + continuation.workflow + "-" + continuation.round;
     return publicInboxItem(
       this.insert(id, "question", "pending", {
-        title: view.provider,
+        title: continuation.gmail ? view.provider + " · " + continuation.tool : view.provider,
         body: view.message,
         source: "connector input",
         conversation,
@@ -283,7 +291,7 @@ export class AgentInbox {
       .update(inboxRows)
       .set({
         status: "failed",
-        document: { ...row.document, body: reason },
+        document: { ...row.document, ...(row.document.continuation?.gmail && { continuation: undefined }), body: reason },
         due: row.document.conversation ? Date.now() : null,
       })
       .where(eq(inboxRows.id, id))
@@ -294,7 +302,10 @@ export class AgentInbox {
     if (row.status !== "queued" || !row.document.continuation) return;
     const next = result.kind === "question";
     const nextItemId = next ? this.elicitationQuestion(result,row.document.conversation).id : undefined;
-    const doc = { ...row.document, nextItemId, answer: next ? "Continued to the next question." : result.text };
+    const doc = { ...row.document,
+      ...(row.document.continuation?.gmail && { continuation: undefined }),
+      ...(result.kind === "complete" && result.mailResult && { mailResult: result.mailResult }),
+      nextItemId, answer: next ? "Continued to the next question." : result.text };
     this.db
       .update(inboxRows)
       .set({
@@ -329,7 +340,13 @@ export class AgentInbox {
     id: string,
     command: InboxCommand,
     ctx: AgentContext,
-    description?: { title: string; body: string; source?: string; expiresAt?: string },
+    description?: {
+      title: string;
+      body: string;
+      source?: string;
+      emailMeta?: InboxEmailMeta;
+      expiresAt?: string;
+    },
     published?:()=>void,
   ) {
     const existing = this.row(id);
@@ -398,14 +415,19 @@ export class AgentInbox {
       operation: string;
       args: Record<string, unknown>;
       title: string;
+      body?: string;
+      effect?: "external" | "external-draft";
       changes: InboxChange[];
+      emailMeta?: InboxEmailMeta;
+      emailPreview?: InboxEmailPreview;
     } & AgentContext,
   ) {
     const id = "connector-" + input.id;
+    const effect = input.effect ?? "external";
     const command: InboxCommand = {
       operation: input.operation,
       args: input.args,
-      effects: ["external"],
+      effects: [effect],
     };
     const existing = this.row(id);
     if (existing && JSON.stringify(existing.document.command) !== JSON.stringify(command))
@@ -416,7 +438,7 @@ export class AgentInbox {
         !!input.conversation &&
         !!input.submission &&
         input.changes.length > 0 &&
-        autoApproved(this.policy(), ["external"], input.origin, {
+        autoApproved(this.policy(), [effect], input.origin, {
           operations: [input.operation],
           resourceIds: [
             String((input.args.action as { taskId?: string })?.taskId ?? input.args.kind),
@@ -430,12 +452,14 @@ export class AgentInbox {
         auto ? "queued" : "pending",
         {
           title: input.title,
-          body: "Change the connected account",
+          body: input.body ?? "Change the connected account",
           changes: input.changes,
           conversation: input.conversation,
           replaces: input.replaces,
           command,
           source: "connector",
+          ...(input.emailMeta && { emailMeta: input.emailMeta }),
+          ...(input.emailPreview && { emailPreview: input.emailPreview }),
           authorization: auto ? "policy " + this.policy().revision : undefined,
         },
         auto,
@@ -455,6 +479,7 @@ export class AgentInbox {
       throw new PlannerError(409, "This change has new effects. Request an updated proposal.");
     const calendars = actual.calendars ?? [];
     this.hooks.trackCalendar(id, calendars);
+    this.hooks.onApplied?.(id, actual.changes);
     return calendars.length > 0;
   }
   devicePreview(id:string, conversation:string, input:{toolCallId:string;label:string;changes?:InboxChange[];status:string}){
@@ -556,21 +581,61 @@ export class AgentInbox {
             : input.decision === "answer"
               ? "answered"
               : "rejected";
+        const recoverableStaleEmail =
+          row.status === "failed" &&
+          input.decision === "approve" &&
+          Boolean(doc.emailPreview?.threadStale) &&
+          Boolean(input.forceStaleThread || input.emailAction === "draft");
         if (
-          row.status === status ||
-          (input.decision === "approve" && ["queued", "applied", "failed"].includes(row.status))
+          !recoverableStaleEmail &&
+          (row.status === status ||
+            (input.decision === "approve" && ["queued", "applied", "failed"].includes(row.status)))
         ) {
           if (status === "answered" && doc.answer !== input.answer)
             throw new PlannerError(409, "This question already has a different answer.");
           return publicInboxItem(row);
         }
-        if (row.status !== "pending") throw new PlannerError(409, "This item is already resolved.");
+        if (row.status !== "pending" && !recoverableStaleEmail)
+          throw new PlannerError(409, "This item is already resolved.");
         if (input.decision === "answer" && (row.kind !== "question" || !input.answer))
           throw new HTTPException(400, { message: "Provide an answer to a pending question." });
         if (input.decision === "approve" && row.kind !== "proposal")
           throw new HTTPException(400, { message: "Only a proposal can be approved." });
+        if (input.decision === "approve" && doc.emailPreview && doc.command) {
+          const preview: InboxEmailPreview = { ...doc.emailPreview };
+          const command: InboxCommand = structuredClone(doc.command);
+          const action =
+            command.args.action && typeof command.args.action === "object"
+              ? (command.args.action as Record<string, unknown>)
+              : undefined;
+          if (input.editedEmail) {
+            preview.subject = input.editedEmail.subject;
+            preview.body = input.editedEmail.body;
+            if (action) {
+              action.subject = input.editedEmail.subject;
+              action.body = input.editedEmail.body;
+            }
+          }
+          if (input.emailAction === "draft" || !preview.allowSend) {
+            preview.mode = "draft";
+            preview.threadStale = false;
+            command.operation = "createEmailDraft";
+            command.effects = ["external-draft"];
+            if (action) action.op = "createEmailDraft";
+          } else if (input.emailAction === "send" && !preview.allowSend) {
+            throw new PlannerError(403, "Sending email replies is disabled for this proposal.");
+          }
+          if (input.forceStaleThread) {
+            preview.threadStale = false;
+            if (action) action.forceStaleThread = true;
+          }
+          doc.emailPreview = preview;
+          doc.command = command;
+        }
         if (doc.source === "review") {
           this.review.decide(id, input.decision === "approve" ? "accept" : "reject");
+          if (input.decision === "approve" && doc.taskId)
+            this.hooks.onApplied?.(id, [{ field: "task " + doc.taskId + " · schedule", before: null, after: null }]);
           if (this.row(id)?.status === "queued") status = "queued";
         } else if (
           input.decision === "approve" &&
@@ -579,6 +644,7 @@ export class AgentInbox {
         )
           status = "queued";
         this.hooks.onDecision?.(id,input.decision==="answer" ? input.answer : undefined);
+        if (input.decision === "reject") this.hooks.onRejected?.(id, doc);
         if (input.answer) doc.answer = input.answer;
         doc.authorization = "human";
         const due =
@@ -589,7 +655,13 @@ export class AgentInbox {
               : null;
         const updated = this.db
           .update(inboxRows)
-          .set({ status, document: doc, read: true, due })
+          .set({
+            status,
+            document: doc,
+            read: true,
+            due,
+            ...(recoverableStaleEmail && { version: row.version + 1, attempts: 0 }),
+          })
           .where(eq(inboxRows.id, id))
           .returning()
           .get();
@@ -606,6 +678,9 @@ export class AgentInbox {
       throw error;
     }
   }
+  private hasConversation(row: Row) {
+    return Boolean(row.document.conversation || this.hooks.commentOwner?.(row.id));
+  }
   markStale(id: string, version?: number) {
     const row = this.row(id);
     // Old Review aliases have no independent inbox row. The canonical
@@ -618,7 +693,7 @@ export class AgentInbox {
     )
       this.db
         .update(inboxRows)
-        .set({ status: "stale", due: row.document.conversation ? Date.now() : null })
+        .set({ status: "stale", due: this.hasConversation(row) ? Date.now() : null })
         .where(eq(inboxRows.id, id))
         .run();
   }
@@ -629,9 +704,51 @@ export class AgentInbox {
       .update(inboxRows)
       .set({
         status: success ? "applied" : "failed",
-        due: row.document.conversation ? Date.now() : null,
+        due: this.hasConversation(row) ? Date.now() : null,
         attempts: 0,
         document: reason ? { ...row.document, body: reason } : row.document,
+      })
+      .where(eq(inboxRows.id, id))
+      .run();
+  }
+  settleEmailAction(id: string, outcome: OutboundEmailSettlement) {
+    const row = this.row(id);
+    if (!row || (row.status !== "queued" && row.status !== "pending")) return;
+    const preview = row.document.emailPreview;
+    const nextPreview: InboxEmailPreview | undefined = preview
+      ? {
+          ...preview,
+          ...(outcome.status === "drafted" && {
+            draftId: outcome.draftId,
+            draftUrl: outcome.draftUrl,
+            threadStale: false,
+          }),
+          ...(outcome.status === "sent" && {
+            sentMessageId: outcome.sentMessageId,
+            threadStale: false,
+          }),
+          ...(outcome.status === "stale_thread" && { threadStale: true }),
+        }
+      : undefined;
+    const status: InboxItem["status"] =
+      outcome.status === "drafted" || outcome.status === "sent" ? "applied" : "failed";
+    const body =
+      outcome.status === "drafted"
+        ? "Draft saved in Gmail."
+        : outcome.status === "sent"
+          ? "Reply sent via Gmail."
+          : outcome.reason;
+    this.db
+      .update(inboxRows)
+      .set({
+        status,
+        due: this.hasConversation(row) ? Date.now() : null,
+        attempts: 0,
+        document: {
+          ...row.document,
+          body,
+          ...(nextPreview && { emailPreview: nextPreview }),
+        },
       })
       .where(eq(inboxRows.id, id))
       .run();
@@ -661,7 +778,8 @@ export class AgentInbox {
         await commit(() =>
           this.db
             .update(inboxRows)
-            .set({ status: "stale", due: row.document.conversation ? Date.now() : null })
+            .set({ status: "stale", due: this.hasConversation(row) ? Date.now() : null,
+              ...(row.document.continuation?.gmail && { document: { ...row.document, continuation: undefined } }) })
             .where(and(eq(inboxRows.id, row.id), pending, lte(inboxRows.due, Date.now())))
             .run(),
         );
@@ -684,8 +802,9 @@ export class AgentInbox {
           this.db
             .update(inboxRows)
             .set({
+              ...(claimed.document.mailResult && { document: { ...claimed.document, mailResult: undefined } }),
               status: applied ? "applied" : claimed.status,
-              due: applied && claimed.document.conversation ? Date.now() : null,
+              due: applied && this.hasConversation(claimed) ? Date.now() : null,
               attempts: 0,
             })
             .where(
@@ -700,17 +819,21 @@ export class AgentInbox {
       } catch (error) {
         const attempts = claimed.attempts + 1;
         const failed = attempts >= 8 && claimed.status === "queued";
+        const abandoned = attempts >= 8 && claimed.status !== "queued";
+        const notifyChat = this.hasConversation(claimed);
         await commit(() =>
           this.db
             .update(inboxRows)
             .set({
-              attempts,
+              attempts: failed && notifyChat ? 0 : attempts,
               status: failed ? "failed" : claimed.status,
               due: failed
-                ? claimed.document.conversation
+                ? notifyChat
                   ? Date.now()
                   : null
-                : Date.now() + Math.min(3600_000, 1000 * 2 ** Math.min(attempts, 12)),
+                : abandoned
+                  ? null
+                  : Date.now() + Math.min(3600_000, 1000 * 2 ** Math.min(attempts, 12)),
             })
             .where(
               and(
@@ -722,7 +845,7 @@ export class AgentInbox {
             .run(),
         );
         console.warn(
-          "Inbox delivery deferred",
+          abandoned ? "Inbox delivery abandoned" : "Inbox delivery deferred",
           row.id,
           attempts,
           error instanceof Error ? error.name : "Error",

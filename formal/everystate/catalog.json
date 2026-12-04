@@ -879,7 +879,7 @@
     "sources": [
       "apps/api/src/core/task-classification.ts",
       "apps/api/src/classifiers/clef.ts",
-      "apps/api/src/interfaces/task-classifier.ts"
+      "apps/api/src/interfaces/core-classifier.ts"
     ],
     "invariants": [
       "OnlyCompleteDecisions",
@@ -899,6 +899,59 @@
       "NoIdlePolling",
       "SlowWhenUnchanged",
       "BackOffOnError"
+    ],
+    "properties": []
+  },
+  "RecurringOccurrence": {
+    "sources": [
+      "apps/api/src/core/recurrences.ts",
+      "apps/api/src/routes/planning.ts"
+    ],
+    "invariants": [
+      "SkipSurvivesReplay"
+    ],
+    "properties": []
+  },
+  "WorkSessionApproval": {
+    "sources": [
+      "apps/api/src/core/planning-schedules.ts",
+      "apps/api/src/core/schedule-allocation.ts",
+      "apps/web/client/find-time.tsx"
+    ],
+    "invariants": [
+      "ReviewedRevisionApplied"
+    ],
+    "properties": []
+  },
+  "EmailFilterConsentRace": {
+    "sources": [
+      "apps/api/src/connectors/connection.ts",
+      "apps/api/src/agents/incoming-email.ts"
+    ],
+    "invariants": [
+      "DisallowedNeverPublishes"
+    ],
+    "properties": []
+  },
+  "EmailThreadAmendment": {
+    "sources": [
+      "apps/api/src/core/mail-attention.ts",
+      "apps/api/src/core/agent-inbox.ts"
+    ],
+    "invariants": [
+      "NeverDuplicatesTask"
+    ],
+    "properties": []
+  },
+  "EmailSendIdempotency": {
+    "sources": [
+      "apps/api/src/connectors/email-outbound.ts",
+      "apps/api/src/connectors/connection.ts",
+      "apps/api/src/core/agent-inbox.ts"
+    ],
+    "invariants": [
+      "AtMostOnceSend",
+      "StaleNeverSendsUnforced"
     ],
     "properties": []
   }

@@ -76,6 +76,11 @@ it("shows Gmail search and agent permissions only in Agents settings", () => {
   expect(connections).toContain("Disconnect Gmail search");
   expect(connections).not.toContain("Fitbit recovery");
   expect(dataAccess).toContain("Gmail triage");
+  expect(dataAccess).toContain("Inbox categories");
+  expect(dataAccess).toContain("Primary");
+  expect(dataAccess).toContain("Updates");
+  expect(dataAccess).toContain("Promotions");
+  expect(dataAccess).toContain("Custom Gmail labels");
   expect(dataAccess).toContain("Let Copilot read synced sleep, resting heart rate, and HRV");
   expect(agents).not.toContain("intake@example.test");
 });

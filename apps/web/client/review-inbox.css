@@ -118,6 +118,102 @@
 	border-top: 1px solid var(--line);
 	font-size: 0.85rem;
 }
+.email-card-context {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem 0.75rem;
+	margin: 0.35rem 0 0.55rem;
+	font-size: 0.8rem;
+	color: var(--muted);
+}
+.email-teach-controls {
+	margin-top: 0.65rem;
+	padding-top: 0.5rem;
+	border-top: 1px solid var(--line);
+}
+.teach-email-menu summary {
+	cursor: pointer;
+	font-size: 0.8rem;
+	color: var(--muted);
+}
+.teach-email-menu[open] > summary {
+	margin-bottom: 0.45rem;
+}
+.email-learning-prompt {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0.55rem 0.7rem;
+	margin-bottom: 0.55rem;
+	border: 1px solid var(--line);
+	border-radius: 0.4rem;
+	background: var(--rail);
+	font-size: 0.82rem;
+}
+.email-preview-card {
+	margin: 0.65rem 0;
+	padding: 0.75rem;
+	border: 1px solid var(--line);
+	border-radius: 0.45rem;
+	background: var(--paper);
+}
+.email-preview-headers {
+	margin: 0 0 0.55rem;
+	display: grid;
+	gap: 0.2rem;
+	font-size: 0.8rem;
+}
+.email-preview-headers > div {
+	display: grid;
+	grid-template-columns: 3rem minmax(0, 1fr);
+	gap: 0.45rem;
+}
+.email-preview-headers dt {
+	color: var(--muted);
+}
+.email-preview-headers dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+.email-preview-warning {
+	margin: 0.45rem 0;
+	padding: 0.45rem 0.65rem;
+	border-radius: 0.35rem;
+	border: 1px solid var(--danger);
+	color: var(--danger);
+	font-size: 0.82rem;
+}
+.email-preview-editor {
+	display: grid;
+	gap: 0.55rem;
+}
+.email-preview-editor label {
+	display: grid;
+	gap: 0.25rem;
+	font-size: 0.8rem;
+	color: var(--muted);
+}
+.email-preview-editor input,
+.email-preview-editor textarea {
+	width: 100%;
+	padding: 0.4rem 0.55rem;
+	border: 1px solid var(--line);
+	border-radius: 0.35rem;
+	background: var(--panel);
+	color: var(--ink);
+	font: inherit;
+	font-size: 0.86rem;
+}
+.email-preview-body {
+	margin: 0.35rem 0 0.55rem;
+	white-space: pre-wrap;
+	font: inherit;
+	font-size: 0.85rem;
+	color: var(--ink);
+}
 .recent-decision small {
 	color: var(--muted);
 }
@@ -196,6 +292,65 @@
 .inbox-card > p { overflow-wrap: anywhere; white-space: pre-wrap; }
 .inbox-answer label { display: grid; flex: 1 1 100%; gap: .4rem; }
 .inbox-card .actions { flex-wrap: wrap; }
+/* Keep provider prompts readable in both the full timeline and the narrow chat panel. */
+.chat-log .inbox-card[data-provider-request] { max-inline-size: 44rem; padding: 1rem; }
+.provider-question { display: block; margin: .65rem 0 0; }
+.provider-question fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.provider-question .provider-message, .provider-follow-up p, .provider-outcome {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.provider-request > label, .provider-request > .provider-choices { margin-block-start: 1rem; }
+.provider-message > :first-child { margin-top: 0; }
+.provider-message > :last-child { margin-bottom: 0; }
+.provider-message + .provider-choices { margin-block-start: 1rem; }
+.provider-choice-buttons { display: inline-flex; }
+.provider-choice-buttons:has(> :nth-child(2)) > :first-child { border-radius: .4rem 0 0 .4rem; }
+.provider-choice-buttons > :nth-child(2) { border-radius: 0 .4rem .4rem 0; }
+.provider-choices legend { padding: 0; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.provider-choice-list {
+  display: grid;
+  gap: .35rem;
+  margin-block-start: .5rem;
+}
+.provider-choices .provider-choice {
+  display: flex;
+  align-items: baseline;
+  gap: .65rem;
+  min-inline-size: 0;
+  padding: .6rem .8rem;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  background: var(--panel);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.provider-choice:hover { background: var(--soft); }
+.provider-choice:has(input:checked) { border-color: var(--accent); background: var(--soft); }
+.provider-choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.provider-choice input[type="radio"] {
+  flex: none;
+  align-self: center;
+  inline-size: 1rem;
+  block-size: 1rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: inherit;
+}
+.provider-request:disabled .provider-choice { cursor: default; opacity: .65; }
+.provider-question .provider-actions, .provider-follow-up {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin: .85rem 0 0;
+}
+.provider-follow-up { justify-content: space-between; }
 .agent-settings label { display: grid; gap: .25rem; }
 .agent-settings form, .agent-settings .rule-fields { display: grid; gap: .7rem; }
 .agent-settings fieldset { border: 1px solid var(--line); margin: .7rem 0; padding: .8rem; }

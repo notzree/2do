@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { Task } from "@2do/api/plan";
-import type { TaskDetails, TaskSubtype, WriteTaskSubtype } from "@2do/api/task-plugins";
+import { supportsKind, type TaskDetails, type TaskSubtype, type WriteTaskSubtype } from "@2do/api/task-plugins";
 import { saveTaskSubtype, useTaskPlugins } from "./task-plugin-api.ts";
 import { SubtypeCard, SubtypeRemoval, useTaskDetails, type Subtype } from "./task-subtypes.tsx";
 import { TaskTypeIcon } from "./task-type-icon.tsx";
@@ -174,7 +174,8 @@ export function InlineTaskProperties({
   if (!plugins.plugins || !details) return loadError || <small role="status">Loading types…</small>;
   const definitions = plugins.plugins
     .filter((plugin) => plugin.enabled)
-    .flatMap((plugin) => plugin.subtypes);
+    .flatMap((plugin) => plugin.subtypes)
+    .filter((type) => supportsKind(type.appliesTo, task.kind));
   if (!definitions.length)
     return (
       <div>

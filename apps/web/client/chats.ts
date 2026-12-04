@@ -96,7 +96,7 @@ export function setDraft(id: string, draft: string, replyTarget?:Composer["reply
 }
 export function setAttachment(id:string, attachment?: Composer["attachment"]) { update(id,{attachment}); }
 export function chatClient(id: string,scope?:string[],claim?:string): FlueClient {
-	const client = createFlueClient({ url: "/api/agents/copilot/" + id, headers:{...(claim&&{"X-2do-Device-Claim":claim}),...(scope?.length && {"X-2do-Context-Scope":JSON.stringify(scope)}),...(getVerifiedScope() && {"X-Planner-Scope":getVerifiedScope()!})} });
+	const client = createFlueClient({ url: "/api/agents/copilot/" + encodeURIComponent(id), headers:{...(claim&&{"X-2do-Device-Claim":claim}),...(scope?.length && {"X-2do-Context-Scope":JSON.stringify(scope)}),...(getVerifiedScope() && {"X-Planner-Scope":getVerifiedScope()!})} });
 	return { ...client, observe: (options) => client.observe({ limit: 200, ...options }) };
 }
 export async function registerDraftChat(id:string,title:string){
@@ -174,7 +174,8 @@ export async function sendChat(id: string, message: string, afterMessage?: strin
 		if (owner && getVerifiedScope() === owner) {
 			await followDeviceSubmission(owner,id,receipt,prefs,originUrl,client,draft,admission.acknowledged);
 		} else {
-			await client.wait({...receipt,streamUrl:new URL("/api/agents/copilot/"+id,location.origin).href});
+			admission.acknowledged();
+			await client.wait({...receipt,streamUrl:new URL("/api/agents/copilot/"+encodeURIComponent(id),location.origin).href});
 		}
 	} catch (e) {
 		if (e instanceof FlueExecutionError && e.failure === "aborted") return;

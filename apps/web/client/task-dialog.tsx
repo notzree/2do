@@ -1,9 +1,11 @@
+import {ItemPlanning} from "./planning-items.tsx";
+import { ItemDescription } from "./item-description.tsx";
 import { PlannerDatePicker } from "./planner-date-picker.tsx";
 import { EventCalendarLink } from "./connections.tsx";
 import { useInspectorPrompts } from "./task-summary-api.ts";
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, FileText, GitBranch, PanelRight, PencilLine, Shapes, X } from "lucide-react";
+import { Check, FileText, GitBranch, Mail, PanelRight, PencilLine, Shapes, X } from "lucide-react";
 import { taskCapture } from "@2do/api/notebook";
 import { kind, type Task, type Plan } from "@2do/api/plan";
 import { dayKey, scheduleStart, timeRange } from "./calendar.ts";
@@ -13,7 +15,8 @@ import { api } from "./query.ts";
 import { InspectorPrompt, SkippedHints } from "./task-hints.tsx";
 import { ProposeTime } from "./review-inbox.tsx";
 import { TaskGoalLinks } from "./planner-goals.tsx";
-import { TaskSubtypes } from "./task-subtypes.tsx";
+import { TaskSubtypes, useTaskDetails } from "./task-subtypes.tsx";
+import { gmailSourceLink } from "./agent-inbox-api.ts";
 import { shiftDate, taskForm, prepareTaskEdit, type TaskForm } from "./task-edits.ts";
 import { InspectorSection } from "./inspector-section.tsx";
 import "./task-inspector.css";
@@ -200,6 +203,41 @@ function OriginalInput({ id }: { id: string }) {
   );
 }
 
+function EmailProvenance({ task, active }: { task: Task; active: boolean }) {
+  const { details } = useTaskDetails(task, active);
+  const sources = details?.emailProvenance;
+  if (!sources?.length) return null;
+  return (
+    <InspectorSection title="From email" icon={Mail} count={sources.length} initiallyOpen>
+      <div className="inspector-source">
+        {sources.map((entry, idx) => {
+          const link = gmailSourceLink(entry.sourceUrl);
+          return (
+            <div key={`${entry.provider}-${entry.receivedAt}-${idx}`}>
+              <strong>{entry.subject || "Email message"}</strong>
+              {entry.sender && <small>{entry.sender}</small>}
+              {entry.evidence && <blockquote>{entry.evidence}</blockquote>}
+              <small>
+                {entry.role === "amended" ? "Updated from email" : "Created from email"} ·{" "}
+                <time dateTime={new Date(entry.receivedAt).toISOString()}>
+                  {new Date(entry.receivedAt).toLocaleString()}
+                </time>
+              </small>
+              {link && (
+                <div>
+                  <a href={link} target="_blank" rel="noreferrer">
+                    Open in Gmail ↗
+                  </a>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </InspectorSection>
+  );
+}
+
 export function TaskInspector({
   plan,
   task,
@@ -301,7 +339,10 @@ export function TaskInspector({
         )}
         {graph && <DependencyGraph plan={plan} task={task} select={select} />}
         <div className="inspector-sections" hidden={graph}>
+          <ItemDescription task={task} update={mutate.updateTask} busy={busy} />
+          <ItemPlanning task={task} plan={plan} mutate={mutate} day={day} busy={busy} />
           {task.kind === "event" && <EventCalendarLink key={task.id} id={task.id} revision={task.revision} scheduled={task.schedule?.type === "day" || task.schedule?.type === "fixed"} />}
+          <EmailProvenance task={task} active={!graph} />
           <InspectorSection title="Original input" icon={FileText}>
             <OriginalInput id={task.id} />
           </InspectorSection>
@@ -348,6 +389,7 @@ export function TaskInspector({
                 Add subtask
               </button>
             </form>
+            {plan.edges.some(edge=>edge.from===task.id) && <><h3>Unblocks</h3>{plan.edges.filter(edge=>edge.from===task.id).map(edge=><button type="button" className="relation" key={edge.to} onClick={()=>select(edge.to)}>{taskTitles.get(edge.to)}</button>)}</>}
             <h3>Prerequisites</h3>
             {Array.from(before, (id) => (
               <div className="section-head" key={id}>

@@ -2,6 +2,7 @@ import {
   Client,
   StreamableHTTPClientTransport,
   isInputRequiredResult,
+  type InputRequiredResult,
   SdkError,
   SdkErrorCode,
 } from "@modelcontextprotocol/client";
@@ -25,13 +26,14 @@ export interface ElicitingProvider {
   consentOrigins: ReadonlySet<string>;
 }
 export type ElicitationRound =
-  | { kind: "complete"; text: string }
+  | { kind: "complete"; text: string; mailResult?: import("../interfaces/gmail-search.ts").ApprovedMailResult }
   | { kind: "question"; view: ElicitationView; continuation: McpContinuation };
 const primitive = z.strictObject({
   type: z.enum(["string", "number", "integer", "boolean"]),
   title: z.string().max(200).optional(),
   description: z.string().max(1000).optional(),
   enum: z.array(z.string().max(200)).min(1).max(64).optional(),
+  enumNames: z.array(z.string().max(200)).max(64).optional(),
   minimum: z.number().optional(),
   maximum: z.number().optional(),
   minLength: z.int().nonnegative().optional(),
@@ -51,7 +53,7 @@ const form = z
 
 function displayRequest(
   raw: unknown,
-  config: ElicitingProvider,
+  config: Pick<ElicitingProvider, "name" | "consentOrigins">,
   fields: ReadonlySet<string>,
 ): ElicitationView {
   const params = z
@@ -68,8 +70,9 @@ function displayRequest(
   const common = { provider: config.name, message: params.message };
   if (params.mode === "url") {
     const target = new URL(params.url ?? "");
+    const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(target.hostname);
     if (
-      target.protocol !== "https:" ||
+      (target.protocol !== "https:" && !(loopback && target.protocol === "http:")) ||
       target.username ||
       target.password ||
       !config.consentOrigins.has(target.origin)
@@ -89,12 +92,14 @@ function displayRequest(
       if (!fields.has(name) || ["constructor", "prototype", "__proto__"].includes(name))
         throw new UnsupportedElicitation("The provider requested an unregistered input.");
       if (prop.enum && prop.type !== "string") throw new Error("Unsupported choice field.");
+      if (prop.enumNames && prop.enumNames.length !== prop.enum?.length) throw new Error("Invalid choice labels.");
       return {
         name,
         type: prop.type,
         label: prop.title ?? name,
         required: schema.required?.includes(name) ?? false,
         options: prop.enum,
+        optionLabels: prop.enumNames,
         min: prop.minimum,
         max: prop.maximum,
         minLength: prop.minLength,
@@ -102,6 +107,46 @@ function displayRequest(
       };
     }),
   });
+}
+
+export function providerQuestion(
+  result: InputRequiredResult,
+  provider: Pick<ElicitingProvider, "id" | "name" | "consentOrigins">,
+  start: { workflow: string; tool: string; args: Record<string, unknown> },
+  fields: ReadonlySet<string>,
+  round: number,
+  limit = 4,
+): Extract<ElicitationRound, { kind: "question" }> {
+  const requests = Object.entries(result.inputRequests ?? {});
+  if (round > limit || requests.length !== 1 || (result.requestState?.length ?? 0) > 4096)
+    throw new UnsupportedElicitation(
+      "Unsupported connector interaction. Restart this operation from Connections.",
+    );
+  const [key, raw] = requests[0];
+  if (!key || key.length > 160) throw new Error("Invalid connector input key.");
+  let view: ElicitationView;
+  try {
+    view = displayRequest(raw, provider, fields);
+  } catch (error) {
+    if (error instanceof UnsupportedElicitation) throw error;
+    throw new UnsupportedElicitation(
+      "This provider requested a form or interaction 2do does not support.",
+    );
+  }
+  return {
+    kind: "question", view,
+    continuation: { ...start, round, provider: provider.id, key, requestState: result.requestState },
+  };
+}
+
+export function providerResponse(saved: McpContinuation, reply: ElicitationReply) {
+  return {
+    requestState: saved.requestState,
+    inputResponses: { [saved.key]: {
+      action: reply.action,
+      ...(reply.action === "accept" && reply.values && { content: reply.values }),
+    } },
+  };
 }
 
 export async function runElicitingTool(
@@ -167,17 +212,7 @@ export async function runElicitingTool(
     const params = {
       name: tool,
       arguments: args,
-      ...(saved &&
-        resume && {
-          requestState: saved.requestState,
-          inputResponses: {
-            [saved.key]: {
-              action: resume.reply.action,
-              ...(resume.reply.action === "accept" &&
-                resume.reply.values && { content: resume.reply.values }),
-            },
-          },
-        }),
+      ...(saved && resume && providerResponse(saved, resume.reply)),
     };
     const result = await client.request(
       { method: "tools/call", params },
@@ -193,36 +228,7 @@ export async function runElicitingTool(
           .slice(0, 2000),
       };
     }
-    const requests = Object.entries(result.inputRequests ?? {}),
-      round = (saved?.round ?? 0) + 1;
-    if (round > 4 || requests.length !== 1 || (result.requestState?.length ?? 0) > 4096)
-      throw new UnsupportedElicitation(
-        "Unsupported connector interaction. Restart this operation from Connections.",
-      );
-    const [key, raw] = requests[0];
-    if (!key || key.length > 160) throw new Error("Invalid connector input key.");
-    let view: ElicitationView;
-    try {
-      view = displayRequest(raw, provider, registered.fields);
-    } catch (error) {
-      if (error instanceof UnsupportedElicitation) throw error;
-      throw new UnsupportedElicitation(
-        "This provider requested a form or interaction 2do does not support.",
-      );
-    }
-    return {
-      kind: "question",
-      view,
-      continuation: {
-        workflow,
-        round,
-        provider: provider.id,
-        tool,
-        args,
-        key,
-        requestState: result.requestState,
-      },
-    };
+    return providerQuestion(result, provider, start, registered.fields, (saved?.round ?? 0) + 1);
   } finally {
     await client.close();
   }

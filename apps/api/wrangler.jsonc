@@ -13,9 +13,8 @@
 	"ai": { "binding": "AI", "remote": true },
 	// The API deploy script supplies the production hostname and WorkOS client ID.
 	// Local development overrides APP_ENV and the connector origin in .dev.vars.
+	"keep_vars": true,
 	"vars": {
-		"PLANNER_HOSTNAME": "",
-		"WORKOS_CLIENT_ID": "",
 		"APP_ENV": "production",
 		"TASK_CLASSIFICATION_BATCH_SIZE": "8"
 	},

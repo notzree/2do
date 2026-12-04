@@ -239,7 +239,16 @@ export function mealEstimator(
           signal,
         );
     const raw = z.object({ response: z.unknown() }).parse(output).response;
-    const result = values.parse(typeof raw === "string" ? JSON.parse(raw) : raw);
+    const parsedRaw = typeof raw === "string" ? JSON.parse(raw) : raw;
+    const cleaned =
+      parsedRaw && typeof parsedRaw === "object" && !Array.isArray(parsedRaw)
+        ? Object.fromEntries(
+            Object.entries(parsedRaw as Record<string, unknown>).filter(
+              ([, value]) => value !== null && value !== undefined,
+            ),
+          )
+        : parsedRaw;
+    const result = values.parse(cleaned);
     if (!Object.keys(result).length) throw new Error("No nutrient estimate returned");
     return result;
   };

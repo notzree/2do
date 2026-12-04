@@ -1,3 +1,4 @@
+import {ReminderPicker} from "./item-reminder.tsx";
 import { RecoveryRange,RecoverySummary } from "./recovery.tsx";
 import { ChartNoAxesColumn, Columns3 } from "lucide-react";
 import { TaskTitle } from "./task-title.tsx";
@@ -48,7 +49,7 @@ export function MonthCalendar({ date, weekStart, tasks, update, open, select, op
     .flatMap((task) =>
       (filter || task.parentId === null) && task.schedule
         ? [{ task, start: scheduleStart(task.schedule) }]
-        : [],
+        : !task.deadlineEventId && task.due ? [{task,start:new Date(task.due.type === "day" ? task.due.date+"T00:00:00" : task.due.at)}] : [],
     )
     .sort((a, b) => +a.start - +b.start);
   const nextDay = offsetDay(date, 1);
@@ -120,6 +121,7 @@ export function MonthCalendar({ date, weekStart, tasks, update, open, select, op
                           title={task.title}
                           onClick={() => open(task)}
                         />
+                        {key===selected && !task.completed && <ReminderPicker task={task}/>}
                         <CommentMarkerButton task target={task.id} label={task.title}/>
                       </li>
                     ))}
@@ -144,7 +146,7 @@ export function MonthCalendar({ date, weekStart, tasks, update, open, select, op
                     {formatDate(start, { month: "short", day: "numeric" })}
                   </time>
                   <strong>{task.title}</strong>
-                  <span>{timeRange(task) || "All day"}</span>
+                  <span>{!task.schedule && task.due ? "Deadline" : timeRange(task) || "All day"}</span>
                 </TaskTitle>
               </li>
             ))}

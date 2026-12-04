@@ -233,6 +233,8 @@ function GoalInspector({ goal, edit }: { goal: PlannerGoal; edit: () => void }) 
     <div className="goal-detail">
       <div className="report-toolbar">
         <button onClick={edit}>Edit goal</button>
+        {goal.classification === "failed" && <button disabled={change.isPending}
+          onClick={() => change.mutate({action:"retry-classification"})}>Retry classification</button>}
         {(goal.manualAchievement || !goal.achieved) && (
           <button
             disabled={change.isPending}

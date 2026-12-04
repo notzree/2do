@@ -20,11 +20,11 @@ import {
 
 export type ClassificationJob = Pick<
 	typeof jobs.$inferSelect,
-	"taskId" | "token" | "attempts" | "rawInput"
+	"jobId" | "taskId" | "goalId" | "capture" | "token" | "attempts" | "rawInput"
 > & { leaseUntil: number };
 function lease(job: ClassificationJob) {
 	return and(
-		eq(jobs.taskId, job.taskId),
+		eq(jobs.jobId, job.jobId),
 		eq(jobs.token, job.token),
 		eq(jobs.attempts, job.attempts),
 	);
@@ -259,19 +259,62 @@ export class SqliteTaskPluginDatabase {
 	cancelClassification(taskId: string) {
 		this.db.delete(jobs).where(eq(jobs.taskId, taskId)).run();
 	}
-	enqueue(taskId: string, due: number, rawInput?: string) {
-		const changes = { token: crypto.randomUUID(), due, attempts: 0, rawInput: rawInput ?? null };
+	enqueue(taskId: string, due: number, rawInput?: string, capture?: import("../interfaces/core-type.ts").TaskCaptureContext) {
+		const changes = { token: crypto.randomUUID(), due, attempts: 0, rawInput: rawInput ?? null, capture: capture ?? null };
 		this.db
 			.insert(jobs)
 			.values({ taskId, ...changes })
 			.onConflictDoUpdate({ target: jobs.taskId, set: changes })
 			.run();
 	}
+	pendingCapture(taskId: string) {
+		const row = this.db.select({capture: jobs.capture}).from(jobs).where(eq(jobs.taskId, taskId)).get();
+		return row?.capture && row.capture.action !== "goal" ? row.capture : undefined;
+	}
+
+	protectCaptureEdit(task: import("../interfaces/plan.ts").Task, previous: import("../interfaces/plan.ts").Task,
+		patch?: import("../interfaces/plan.ts").PatchTask) {
+		const capture = this.pendingCapture(task.id);
+		if (!capture || capture.revision !== previous.revision) return;
+		const protectedFields = new Set(capture.protectedFields);
+		for (const field of ["schedule","due","durationMinutes","reminder","meeting","recurrence","study","currentDay"] as const) {
+			if (patch && Object.hasOwn(patch, field) || JSON.stringify(previous[field]) !== JSON.stringify(task[field])) protectedFields.add(field);
+		}
+		if (patch?.inheritReminder) protectedFields.add("reminder");
+		if (patch?.deadlineEventId !== undefined) protectedFields.add("due");
+		if (protectedFields.has("schedule")) protectedFields.add("currentDay");
+		this.db.update(jobs).set({capture: {...capture, revision:task.revision, protectedFields:[...protectedFields]}})
+			.where(eq(jobs.taskId, task.id)).run();
+	}
+
+	bindManualCapture(taskId: string, revision: string) {
+		this.db.update(jobs).set({ capture: sql`json_set(${jobs.capture}, '$.explicitRevision', ${revision})` })
+			.where(and(eq(jobs.taskId, taskId), isNotNull(jobs.capture))).run();
+	}
+
+	pendingGoal(goalId: string) {
+		return this.db.select({capture: jobs.capture, rawInput: jobs.rawInput, due: jobs.due})
+			.from(jobs).where(eq(jobs.goalId, goalId)).get();
+	}
+
+	retryGoal(goalId: string) {
+		return !!this.db.update(jobs).set({token: crypto.randomUUID(), due: Date.now(), attempts: 0})
+			.where(and(eq(jobs.goalId, goalId), isNull(jobs.due))).returning({id: jobs.jobId}).get();
+	}
+	enqueueGoal(goalId: string, rawInput: string, capture: import("../interfaces/core-type.ts").GoalCaptureContext) {
+		const changes = { token: crypto.randomUUID(), due: Date.now(), attempts: 0, rawInput, capture };
+		this.db.insert(jobs).values({goalId, ...changes})
+			.onConflictDoUpdate({target: jobs.goalId, set: changes}).run();
+	}
+	cancelGoalClassification(goalId: string) {
+		this.db.delete(jobs).where(eq(jobs.goalId, goalId)).run();
+	}
+
 	supersedeCaptureInput(taskId: string, now = Date.now()) {
 		// Give the rename a fresh lease and retry budget if a capture job already exists.
 		this.db
 			.update(jobs)
-			.set({ token: crypto.randomUUID(), due: now, attempts: 0, rawInput: null })
+			.set({ token: crypto.randomUUID(), due: now, attempts: 0, rawInput: null, capture: null })
 			.where(and(eq(jobs.taskId, taskId), isNotNull(jobs.rawInput)))
 			.run();
 	}
@@ -279,7 +322,7 @@ export class SqliteTaskPluginDatabase {
 		const job = this.db.select({ due: jobs.due }).from(jobs).where(eq(jobs.taskId, taskId)).get();
 		return classificationStatus(job?.due);
 	}
-	requestClassification(taskId: string, due: number) {
+	requestClassification(taskId: string, due: number, directInput?: string) {
 		// An active lease already represents this request. A failed lease retains its capture input.
 		const capture = this.db
 			.select({ document: taskCaptures.document })
@@ -288,7 +331,7 @@ export class SqliteTaskPluginDatabase {
 			.get();
 		this.db
 			.insert(jobs)
-			.values({ taskId, due, token: crypto.randomUUID(), rawInput: capture?.document.rawInput })
+			.values({ taskId, due, token: crypto.randomUUID(), rawInput: capture?.document.rawInput ?? directInput })
 			.onConflictDoUpdate({
 				target: jobs.taskId,
 				set: { due, token: crypto.randomUUID(), attempts: 0 },
@@ -327,15 +370,15 @@ export class SqliteTaskPluginDatabase {
 		// SQLite orders equal deadlines by rowid in the existing due index. A UUID
 		// tiebreaker would sort every row sharing a capture window before applying LIMIT.
 		const ready = this.db.select({
-			taskId: jobs.taskId, token: jobs.token, attempts: jobs.attempts, rawInput: jobs.rawInput,
+			jobId: jobs.jobId, taskId: jobs.taskId, goalId: jobs.goalId, capture: jobs.capture, token: jobs.token, attempts: jobs.attempts, rawInput: jobs.rawInput,
 		}).from(jobs).where(lte(jobs.due, now)).orderBy(jobs.due, sql`rowid`).limit(limit + lookAhead).all();
-		const expired = ready.filter(job => job.attempts >= maxAttempts).map(job => job.taskId);
-		if (expired.length) this.db.update(jobs).set({ due: null }).where(inArray(jobs.taskId, expired)).run();
+		const expired = ready.filter(job => job.attempts >= maxAttempts).map(job => job.jobId);
+		if (expired.length) this.db.update(jobs).set({ due: null }).where(inArray(jobs.jobId, expired)).run();
 		const eligible = ready.filter(job => job.attempts < maxAttempts);
 		const claimed = eligible.slice(0, limit);
 		if (claimed.length) this.db.update(jobs)
 			.set({ due: leaseUntil, attempts: sql`${jobs.attempts} + 1` })
-			.where(inArray(jobs.taskId, claimed.map(job => job.taskId))).run();
+			.where(inArray(jobs.jobId, claimed.map(job => job.jobId))).run();
 		return {
 			jobs: claimed.map(job => ({ ...job, attempts: job.attempts + 1, leaseUntil })),
 			waiting: eligible.length - claimed.length,

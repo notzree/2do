@@ -7,7 +7,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } fr
 import type { FlueConversationMessage, FlueConversationPart } from "@flue/sdk";
 import { InboxCardById } from "./review-inbox.tsx";
 import { toolInboxItem } from "./agent-inbox-api.ts";
-import { resolveDeviceChange, useDeviceReceipts } from "./agent-workspace.ts";
+import { resolveDeviceChange, useDeviceErrors, useDeviceReceipts } from "./agent-workspace.ts";
 import {
   ArrowDown,
   Check,
@@ -88,6 +88,7 @@ function ToolActivity({
   part: Extract<FlueConversationPart, { type: "dynamic-tool" }>;
 }) {
   const receipt = useDeviceReceipts((state) => state.receipts[part.toolCallId]);
+  const error = useDeviceErrors((state) => state.errors[part.toolCallId]);
   const itemId = toolInboxItem(part) ?? deviceItem;
   if (itemId) return <InboxCardById id={itemId} inChat compact={compact} />;
   if (compact && receipt?.status !== "waiting") return null;
@@ -100,12 +101,13 @@ function ToolActivity({
             {change.field} · {change.before} → {change.after}
           </div>
         ))}
+        {error && <p role="alert">{error}</p>}
         {receipt.status === "waiting" && (
           <div className="actions">
-            <button type="button" onClick={() => resolveDeviceChange(part.toolCallId, true)}>
+            <button type="button" onClick={() => void resolveDeviceChange(part.toolCallId, true)}>
               Apply on this device
             </button>
-            <button type="button" onClick={() => resolveDeviceChange(part.toolCallId, false)}>
+            <button type="button" onClick={() => void resolveDeviceChange(part.toolCallId, false)}>
               Decline
             </button>
           </div>
@@ -417,17 +419,20 @@ export const ChatTranscript = memo(function ChatTranscript({
       const el = Array.from(container?.querySelectorAll<HTMLElement>(selector) ?? []).find(
         (el) => el.getAttribute(selector.slice(1, -1)) === anchor,
       );
-      if (el && (anchored.current !== key || !el.hasAttribute("data-target"))) {
+      if (!el) return false;
+      if (anchored.current !== key || !el.hasAttribute("data-target")) {
         el.dataset.target = "";
         el.tabIndex = -1;
         el.scrollIntoView({ block: "center" });
         el.focus({ preventScroll: true });
         anchored.current = key;
       }
+      return true;
     };
-    focus();
-    const observer = new MutationObserver(focus);
-    if (container) observer.observe(container, { childList: true, subtree: true });
+    const observer = new MutationObserver(() => {
+      if (focus()) observer.disconnect();
+    });
+    if (!focus() && container) observer.observe(container, { childList: true, subtree: true });
     return () => {
       observer.disconnect();
       container

@@ -477,3 +477,23 @@ button.theme-card[aria-pressed="true"] {
 .connection-actions, .connection-card fieldset { display: flex; flex-wrap: wrap; gap: .75rem; }
 .connection-card fieldset { margin: 1rem 0; }
 .connection-card label { display: inline-flex; align-items: center; gap: .35rem; }
+
+.email-playbook-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.email-playbook-rules ul { list-style: none; padding: 0; margin: 0.75rem 0 0; display: grid; gap: 0.75rem; }
+.email-playbook-rule { border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.85rem; background: var(--panel); }
+.email-playbook-rule-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.email-rule-badge { font-size: 0.75rem; padding: 0.15rem 0.5rem; border-radius: 999px; border: 1px solid var(--line); background: var(--rail); color: var(--ink); }
+.email-rule-instruction { font-style: italic; }
+.email-playbook-form { display: grid; gap: 0.7rem; margin: 0.9rem 0; max-width: 34rem; }
+.email-playbook-form > label { display: grid; gap: 0.25rem; align-items: stretch; }
+.email-playbook-form input:not([type="checkbox"]),
+.email-playbook-form select,
+.email-playbook-form textarea { padding: 0.35rem 0.5rem; border: 1px solid var(--line); border-radius: 0.35rem; background: var(--paper); color: var(--ink); }
+.email-playbook-chips { list-style: none; padding: 0; margin: 0.5rem 0; display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.email-chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.55rem; border-radius: 999px; border: 1px solid var(--line); background: var(--rail); font-size: 0.82rem; }
+.email-chip button { border: 0; background: transparent; padding: 0 0.15rem; cursor: pointer; color: var(--muted); }
+.email-mute-form { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.email-mute-suggestions { margin: 0.85rem 0; padding: 0.75rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--rail); display: grid; gap: 0.55rem; }
+.email-mute-suggestion { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.approval-locked-note { display: block; color: var(--muted); font-size: 0.78rem; margin-top: 0.35rem; }
+.email-memory-summary { margin-top: 0.65rem; font-size: 0.85rem; }

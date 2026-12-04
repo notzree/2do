@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { classificationThreshold } from "./task-classifier.ts";
-import { fieldName } from "./subtype-field-values.ts";
+import { classificationThreshold } from "./core-classifier.ts";
+import { fieldName, readFieldValue } from "./subtype-field-values.ts";
 import {
 	pluginInstallation,
 	type TaskSubtypeDefinition,
@@ -135,4 +135,16 @@ export function validateSubtypeDefinition<Data extends PluginData, View>(
 			throw new Error("Invalid or duplicate prompt " + manifest.id + "." + prompt.id);
 		promptIds.add(prompt.id);
 	}
+}
+
+export function missingFields(definition: TaskSubtypeDefinition<PluginData, unknown>, data: PluginData) {
+  return (definition.editor ?? []).flatMap((group) =>
+    group.fields.flatMap((field) => {
+      const path = fieldName(group, field);
+      const instructions = definition.extraction?.[path];
+      return instructions && readFieldValue(data, path) === undefined
+        ? [{ path, kind: field.kind, ...(field.kind === "choice" && { options: field.options }), instructions }]
+        : [];
+    }),
+  );
 }

@@ -11,7 +11,7 @@ export function shiftSchedule(
   schedule: Task["schedule"],
   date: string,
   zone: string,
-): Task["schedule"] {
+): NonNullable<Task["schedule"]> {
   if (!schedule) return { type: "day", date };
   const days = Temporal.PlainDate.from(scheduleDay(schedule, zone)!).until(date).days;
   if (schedule.type === "day")

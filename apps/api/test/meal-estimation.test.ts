@@ -231,6 +231,12 @@ it("sends the uploaded bytes and portion note to the vision model and uses the t
       }),
       { returnRawResponse: true, signal },
     ]);
+    run.mockResolvedValueOnce(
+      Response.json({
+        response: { calories: 340, proteinGrams: 18, carbohydrateGrams: null, fatGrams: null },
+      }),
+    );
+    expect(await estimate({ note }, signal)).toEqual({ calories: 340, proteinGrams: 18 });
     run.mockResolvedValueOnce(Response.json({ response: { proteinGrams: -1 } }));
     await expect(estimate({ note }, signal)).rejects.toThrow();
   });

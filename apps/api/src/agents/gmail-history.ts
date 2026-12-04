@@ -38,15 +38,16 @@ export function gmailHistoryConnection(bindings: Env, owner: string) {
     }));
     server.setRequestHandler("tools/call", async ({ params }) => {
       const turn = agentTurn(owner);
-      if (params.name !== "readRequestedGmail" || !turn?.mailRequest || turn.origin !== "chat")
+      if (params.name !== "readRequestedGmail" || (!turn?.mailRequest && !turn?.mailPage) || (turn.origin !== "chat" && !turn.mailPage))
         throw new Error("Gmail history requires a current user request in Main.");
       if (!turn.mailGeneration)
         throw new Error("Connect Gmail search in Settings → Agents before looking up email.");
       const page = params.arguments?.page ?? 0;
       if (typeof page !== "number") throw new Error("Invalid page.");
+      if (turn.mailPage && page < turn.mailPage) throw new Error("Request the next page of the approved search.");
       turn.usedMail = true;
       const result = await conn.historyRequest(
-        turn.mailRequest,
+        turn.mailRequest ?? "",
         turn.submission,
         JSON.stringify(turn.calendar ?? new Date().toISOString()),
         page,
@@ -64,6 +65,6 @@ export function gmailHistoryConnection(bindings: Env, owner: string) {
       url: "https://gmail.internal/mcp",
       fetch: (input, init) => handler.fetch(new Request(input, init)),
     }),
-    close: (turn: string) => conn.closeHistoryTurn(turn),
+    close: (turn: string, approved: boolean) => conn.closeHistoryTurn(turn, approved),
   };
 }

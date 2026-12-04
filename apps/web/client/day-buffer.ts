@@ -27,7 +27,16 @@ export class DayBuffer {
 	get = this.store.getState;
 	getState = this.store.getState;
 	getInitialState = this.store.getInitialState;
-	subscribe = this.store.subscribe;
+	private subscriberCount = 0;
+	private disposed = false;
+	subscribe = (listener: (state: Snapshot, prevState: Snapshot) => void) => {
+		this.subscriberCount++;
+		const unsubscribe = this.store.subscribe(listener);
+		return () => {
+			unsubscribe();
+			this.subscriberCount = Math.max(0, this.subscriberCount - 1);
+		};
+	};
 	private get state() {
 		return this.store.getState();
 	}
@@ -72,6 +81,24 @@ export class DayBuffer {
 	get hasChanges() {
 		return this.dirty || !!this.running;
 	}
+	get idle() {
+		return (
+			!this.dirty &&
+			!this.running &&
+			!this.opening &&
+			!this.heldByDeletion() &&
+			this.subscriberCount === 0 &&
+			this.deletionListeners.size === 0
+		);
+	}
+	dispose() {
+		this.disposed = true;
+		clearTimeout(this.timer);
+		this.timer = undefined;
+		this.journal?.release();
+		this.journal = undefined;
+		this.scope = undefined;
+	}
 	onTaskDeleted(listener: (id: string) => void) {
 		this.deletionListeners.add(listener);
 		return () => { this.deletionListeners.delete(listener); };
@@ -113,7 +140,15 @@ export class DayBuffer {
 		this.replacePage(page);
 	}
 	private async restoreDraft(page: DayPage, scope: string) {
-		try { this.journal = await this.openDraft(scope, this.date); } catch { /* Editing can continue while connected. */ }
+		try {
+			const opened = await this.openDraft(scope, this.date);
+			if (this.disposed) {
+				opened.release();
+				return;
+			}
+			this.journal = opened;
+		} catch { /* Editing can continue while connected. */ }
+		if (this.disposed) return;
 		const draft = this.journal?.recovered;
 		if (!draft) { this.replacePage(page); return; }
 		this.revision = draft.current.revision;
@@ -314,12 +349,25 @@ function referenceIds(doc: NotebookDoc) {
 		),
 	);
 }
+const maxCachedDays = 32;
 const days = new Map<string, DayBuffer>();
 export function dayBuffer(date: string) {
 	let buffer = days.get(date);
-	if (!buffer) {
-		buffer = new DayBuffer(date);
+	if (buffer) {
+		days.delete(date);
 		days.set(date, buffer);
+		return buffer;
+	}
+	buffer = new DayBuffer(date);
+	days.set(date, buffer);
+	if (days.size > maxCachedDays) {
+		for (const [key, candidate] of days) {
+			if (days.size <= maxCachedDays) break;
+			if (key !== date && candidate.idle) {
+				candidate.dispose();
+				days.delete(key);
+			}
+		}
 	}
 	return buffer;
 }

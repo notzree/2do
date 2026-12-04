@@ -147,3 +147,32 @@ it("recovers older device calls without reading history before the submitting me
   const { useDeviceReceipts } = await import("./agent-workspace.ts");
   expect(useDeviceReceipts.getState().receipts["call-1"].status).toBe("waiting");
 });
+
+it("encodes chat IDs in receipt/stream URLs and survives sessionStorage write errors (H13, H14)", async () => {
+  const api = await import("./device-delivery.ts");
+  const transport = client({ command: "appearance", mode: "light" });
+  const acknowledged = vi.fn();
+  vi.stubGlobal("sessionStorage", {
+    getItem: (key: string) => records.get(key) ?? null,
+    setItem: () => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    },
+  });
+  await api.followDeviceSubmission(
+    owner,
+    "bad/../chat",
+    receipt,
+    defaults,
+    pageUrl,
+    transport,
+    undefined,
+    acknowledged,
+  );
+  expect(acknowledged).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(transport.wait).mock.calls[0][0].streamUrl).toBe(
+    "https://planner.test/api/agents/copilot/bad%2F..%2Fchat",
+  );
+  await vi.waitFor(() =>
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => url === "/api/chats/bad%2F..%2Fchat/device-receipt")).toBe(true),
+  );
+});

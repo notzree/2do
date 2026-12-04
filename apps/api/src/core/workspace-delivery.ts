@@ -8,6 +8,8 @@ import { defaultChatModel } from "../interfaces/chats.ts";
 type Receipt = { submissionId: string; uid: string; acceptedAt: string };
 
 const retryDelay = (n: number) => Math.min(300_000, 2000 * 2 ** Math.min(n, 8));
+const maxDeliveryAttempts = 12;
+const maxFlightWaitMs = 15 * 60_000;
 const waitingForTurn = "This chat is finishing another submission. Retry shortly.";
 type HistoryJob = {
   chat: string;
@@ -31,6 +33,13 @@ export class WorkspaceDelivery {
     private readonly storage: DurableObjectStorage,
     private readonly commit: CommitTaskWrite,
     private readonly env: Env,
+    private readonly settleRoutine?: (id: string, key: string) => void,
+    private readonly readHistory?: (
+      env: Env,
+      owner: string,
+      chat: string,
+      before: string | null,
+    ) => Promise<Response>,
   ) {}
   private get sql() {
     return this.storage.sql;
@@ -165,8 +174,8 @@ export class WorkspaceDelivery {
           id: "start/" + chat + "/" + receipt.submissionId,
           chat: routine ? "me" : chat,
           kind: "trigger",
-          title: routine ? "Scheduled routine started" : "Main received a milestone",
-          body: routine ? "Scheduled automation" : "Side-chat update",
+          title: signal === "gmail_routine" ? "Gmail routine started" : routine ? "Scheduled routine started" : "Main received a milestone",
+          body: signal === "gmail_routine" ? "Matching email arrived" : routine ? "Scheduled automation" : "Side-chat update",
           at: receipt.acceptedAt,
         });
       this.schedule(chat);
@@ -198,7 +207,7 @@ export class WorkspaceDelivery {
               attributes: JSON.parse(job.attributes),
             },
           },
-          job.type === "side_milestone" || job.type==="gmail_attention",
+          job.type === "side_milestone" || (job.type==="gmail_attention" || job.type==="email_attention"),
         );
         await this.commit(() => {
           this.sql.exec(
@@ -207,13 +216,16 @@ export class WorkspaceDelivery {
           );
         });
       } catch {
+        const exhausted = job.attempts >= maxDeliveryAttempts;
         const delay = Math.min(job.type === "side_milestone" ? 10_000 : 300_000, retryDelay(job.attempts - 1));
         await this.commit(() => {
           this.sql.exec(
             "UPDATE agent_delivery SET due=? WHERE id=? AND token=?",
-            Date.now() + delay, job.id, token,
+            exhausted ? null : Date.now() + delay, job.id, token,
           );
         });
+        if (exhausted)
+          console.warn(JSON.stringify({ event: "agent_delivery_exhausted", id: job.id, target: job.target, attempts: job.attempts }));
       }
     }
     const flight = await this.commit(() => this.sql
@@ -225,10 +237,21 @@ export class WorkspaceDelivery {
       )
       .toArray()[0]);
     if (flight) {
+      const attemptKey = "flight-attempts:" + flight.chat + "/" + flight.key;
       try {
         await this.admit(owner, flight.chat, JSON.parse(flight.payload), !!flight.report);
+        this.storage.kv.delete(attemptKey);
       } catch {
-        /* The original admission key is safe to replay. */
+        const attempts = (this.storage.kv.get<number>(attemptKey) ?? 0) + 1;
+        if (attempts >= maxDeliveryAttempts) {
+          await this.commit(() => {
+            this.sql.exec("DELETE FROM agent_flight WHERE chat=? AND key=? AND receipt IS NULL", flight.chat, flight.key);
+            this.storage.kv.delete(attemptKey);
+          });
+          console.warn(JSON.stringify({ event: "agent_flight_exhausted", chat: flight.chat, key: flight.key, attempts }));
+        } else {
+          this.storage.kv.put(attemptKey, attempts);
+        }
       }
     }
     const historyToken = crypto.randomUUID();
@@ -240,13 +263,17 @@ export class WorkspaceDelivery {
     ).toArray()[0]);
     if (history) await this.project(owner, history, historyToken);
   }
+  private async fetchHistory(owner: string, chat: string, before: string | null) {
+    if (this.readHistory) return this.readHistory(this.env, owner, chat, before);
+    const { readWorkspaceHistory } = await import("../agents/workspace-runtime.ts");
+    return readWorkspaceHistory(this.env, owner, chat, before);
+  }
   async requireMainMessage(id: string, owner?: string) {
     if (!owner) throw new PlannerError(404, "Source conversation unavailable.");
-    const { readWorkspaceHistory } = await import("../agents/workspace-runtime.ts");
     let cursor: string | null = null;
     let generation = "original";
-    do {
-      const response = await readWorkspaceHistory(this.env, owner, "me", cursor);
+    for (let pages = 0; pages < 25; pages++) {
+      const response = await this.fetchHistory(owner, "me", cursor);
       if (!response.ok) break;
       const page = await response.json<{
         messages: FlueConversationMessage[];
@@ -263,26 +290,38 @@ export class WorkspaceDelivery {
         )
       )
         return generation;
-      if (page.before === cursor) break;
-      cursor = page.before ?? null;
-    } while (cursor);
+      if (!page.before || page.before === cursor) break;
+      cursor = page.before;
+    }
     throw new PlannerError(404, "The source message is unavailable.");
   }
   private async project(owner: string, job: HistoryJob, token: string) {
     try {
-      const { readWorkspaceHistory } = await import("../agents/workspace-runtime.ts");
-      const response = await readWorkspaceHistory(this.env, owner, job.chat, job.beforeCursor);
+      const response = await this.fetchHistory(owner, job.chat, job.beforeCursor);
       if (response.status === 404 || response.status === 410) {
         await this.commit(() => {
+          if (response.status === 404) {
+            this.sql.exec("DELETE FROM agent_flight WHERE chat=? AND receipt IS NOT NULL", job.chat);
+          }
           const active = this.sql
             .exec("SELECT 1 FROM agent_flight WHERE chat=? LIMIT 1", job.chat)
             .toArray().length;
           const updated = this.sql.exec(
-            "UPDATE agent_history_job SET beforeCursor=NULL,due=CASE WHEN again=1 THEN ? ELSE ? END WHERE chat=? AND token=?",
-            Date.now(), response.status === 410 || active ? Date.now() + 2000 : null, job.chat, token,
+            "UPDATE agent_history_job SET beforeCursor=NULL,attempts=CASE WHEN ?=410 THEN attempts+1 ELSE 0 END,due=CASE WHEN again=1 THEN ? ELSE ? END WHERE chat=? AND token=?",
+            response.status,
+            Date.now(),
+            response.status === 410 && job.attempts + 1 < maxDeliveryAttempts
+              ? Date.now() + 2000
+              : active && response.status !== 410
+                ? Date.now() + 2000
+                : null,
+            job.chat,
+            token,
           );
           if (updated.rowsWritten && response.status === 404)
             this.sql.exec("DELETE FROM agent_message WHERE chat=?", job.chat);
+          if (response.status === 410 && job.attempts + 1 >= maxDeliveryAttempts)
+            this.sql.exec("DELETE FROM agent_flight WHERE chat=? AND receipt IS NOT NULL", job.chat);
         });
         return;
       }
@@ -301,8 +340,10 @@ export class WorkspaceDelivery {
         )
           return;
         const gen = String(page.incarnation ?? job.generation ?? "original");
-        if (job.generation && job.generation !== gen)
+        if (job.generation && job.generation !== gen) {
           this.sql.exec("DELETE FROM agent_message WHERE chat=?", job.chat);
+          this.sql.exec("DELETE FROM agent_flight WHERE chat=? AND receipt IS NOT NULL", job.chat);
+        }
         const isRoutine = job.chat.startsWith("routine:"),
           display = isRoutine ? "me" : job.chat;
         const existing = page.messages.some(
@@ -373,11 +414,11 @@ export class WorkspaceDelivery {
             job.chat,
             s.submissionId,
           );
-          this.sql.exec(
-            "DELETE FROM agent_flight WHERE chat=? AND json_extract(receipt,'$.submissionId')=?",
-            job.chat,
-            s.submissionId,
-          );
+          const finished = this.sql.exec<{key:string}>(
+            "DELETE FROM agent_flight WHERE chat=? AND json_extract(receipt,'$.submissionId')=? RETURNING key",
+            job.chat, s.submissionId,
+          ).toArray();
+          if (isRoutine && finished.length) this.settleRoutine?.(job.chat.slice(8), finished[0].key);
           if (s.timestamp)
             this.workspace.addEvent({
               id: JSON.stringify([job.chat, gen, s.submissionId]),
@@ -395,9 +436,21 @@ export class WorkspaceDelivery {
           !this.sql.exec("SELECT 1 FROM agent_flight WHERE chat='me' LIMIT 1").toArray().length
         ) {
           this.sql.exec(
-            "UPDATE agent_delivery SET due=min(due,?) WHERE type IN ('side_milestone','gmail_attention') AND due IS NOT NULL AND receipt IS NULL",
+            "UPDATE agent_delivery SET due=min(due,?) WHERE type IN ('side_milestone','gmail_attention','email_attention') AND due IS NOT NULL AND receipt IS NULL",
             Date.now(),
           );
+        }
+        // Drop orphaned settled-wait flights whose Flue settlement never arrived within maxFlightWaitMs.
+        const staleCutoff = Date.now() - maxFlightWaitMs;
+        for (const row of this.sql
+          .exec<{ key: string; acceptedAt: string | null }>(
+            "SELECT key, json_extract(receipt,'$.acceptedAt') AS acceptedAt FROM agent_flight WHERE chat=? AND receipt IS NOT NULL",
+            job.chat,
+          )
+          .toArray()) {
+          const accepted = row.acceptedAt ? Date.parse(row.acceptedAt) : NaN;
+          if (!Number.isFinite(accepted) || accepted <= staleCutoff)
+            this.sql.exec("DELETE FROM agent_flight WHERE chat=? AND key=? AND receipt IS NOT NULL", job.chat, row.key);
         }
         const before = existing && !job.beforeCursor ? null : (page.before ?? null);
         const active = this.sql
@@ -420,12 +473,16 @@ export class WorkspaceDelivery {
         );
       });
     } catch {
+      const nextAttempts = job.attempts + 1;
+      const exhausted = nextAttempts >= maxDeliveryAttempts;
       await this.commit(() => {
         this.sql.exec(
-          "UPDATE agent_history_job SET due=?,attempts=attempts+1 WHERE chat=? AND token=?",
-          Date.now() + retryDelay(job.attempts), job.chat, token,
+          "UPDATE agent_history_job SET due=?,attempts=? WHERE chat=? AND token=?",
+          exhausted ? null : Date.now() + retryDelay(job.attempts), nextAttempts, job.chat, token,
         );
       });
+      if (exhausted)
+        console.warn(JSON.stringify({ event: "agent_history_exhausted", chat: job.chat, attempts: nextAttempts }));
     }
   }
 }

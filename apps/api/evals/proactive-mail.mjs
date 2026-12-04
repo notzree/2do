@@ -1,7 +1,7 @@
 // Run with the signed-in cf CLI. Every message and planner record in this set is synthetic.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { triageMail } from "../src/connectors/mail-triage.ts";
+import { triageMail } from "../src/agents/email-triage.ts";
 const exec = promisify(execFile);
 const ai = {
   async run(model, input) {

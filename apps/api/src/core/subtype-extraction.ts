@@ -1,9 +1,10 @@
+import { missingFields } from "../interfaces/plugin-fields.ts";
 import { withProviderDeadline } from "./provider-deadline.ts";
 import { z } from "zod";
 import type { ExtractionClaim, ExtractionJob, ExtractionQueue } from "../db/subtype-extraction.ts";
 import type { TitleExtractor } from "../extractors/clairic.ts";
 import type { CommitTaskWrite, PlannerDatabase } from "../interfaces/database.ts";
-import { fieldGroupData, fieldName, readFieldValue } from "../interfaces/subtype-field-values.ts";
+import { fieldGroupData } from "../interfaces/subtype-field-values.ts";
 import type { Task } from "../interfaces/plan.ts";
 import type { TaskSubtype, TaskSubtypeDefinition } from "../interfaces/task-plugins.ts";
 import type { PluginData } from "../interfaces/plugin-workflows.ts";
@@ -13,18 +14,6 @@ type Definition = TaskSubtypeDefinition<PluginData, unknown>;
 const leaseMs = 60_000;
 const maxBatchSize = 4;
 const extractionInput = z.object({ text: z.string(), workflowRevision: z.string().optional() });
-
-function missingFields(definition: Definition, data: PluginData) {
-  return (definition.editor ?? []).flatMap((group) =>
-    group.fields.flatMap((field) => {
-      const path = fieldName(group, field);
-      const instructions = definition.extraction?.[path];
-      return instructions && readFieldValue(data, path) === undefined
-        ? [{ path, kind: field.kind, instructions }]
-        : [];
-    }),
-  );
-}
 
 export class SubtypeExtraction {
   constructor(
@@ -107,8 +96,11 @@ export class SubtypeExtraction {
         for (const { path } of fields) {
           if (!Object.hasOwn(values, path)) continue;
           const [key, nested] = path.split(".");
-          if (nested) data[key] = { ...fieldGroupData(data, key), [nested]: values[path] };
-          else data[key] = values[path];
+          const candidate = { ...data };
+          if (nested) candidate[key] = { ...fieldGroupData(data, key), [nested]: values[path] };
+          else candidate[key] = values[path];
+          if (!current.definition.schema.safeParse(candidate).success) continue;
+          data[key] = candidate[key];
           changed = true;
         }
         if (changed)

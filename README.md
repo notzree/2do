@@ -39,6 +39,12 @@ Set your default chat model in **Settings → Agent**. The model picker below th
 
 Open a task to edit its schedule, nest it under a parent, or add prerequisites. The Graph tab follows prerequisites from top to bottom across dates. A task's optional `parentId` controls its place in the outline. Deleting a parent promotes its direct children one level.
 
+In Week, **Backlog** or `g u` opens unassigned work beside the notebook. Select tasks to assign them to a date together or choose **Find time**. The clock beside each day heading previews available work sessions around busy events, prerequisites and deadlines. Applying a preview saves the sessions. Pin a session to keep its time during replanning.
+
+Use the bell beside a task or event for a quick alert. With Workers AI configured, notebook captures can extract recurrence, an explicit reminder, meeting details, study intent and named prerequisites. For example, `/event Design review every Tuesday at 10am in Room Cedar. Remind me 15 minutes before.` The inspector supports editing an occurrence, changing the series, skipping, and stopping. A task can also repeat after completion.
+
+**Overview** (`g v`) shows the selected week or month, contributing records, daily goals and enabled plugin metrics. Recorded Fitbit steps and daily average heart rate require the activity option in Connections. Missed-deadline history starts when tracking is installed in the planner. Copilot can read Overview, retrieve a calendar range, find backlog tasks and propose the same work sessions as the notebook.
+
 ## Google connectors
 
 Open **Settings → Connections** for proactive Gmail updates in Main, Google Calendar sync, Fitbit recovery in Week and Month, and workout tracking in completed todos. Main can search historical email on explicit request when Gmail MCP is configured. Publish individual scheduled events from their inspector. [OAuth, webhook setup and sync behavior](docs/google-connectors.md)
@@ -95,7 +101,7 @@ Enable the plugins you want under **Settings → Plugins**.
 | --- | --- | --- |
 | Fitness | `/activity`, `/workout`, `/cardio`, `/sport` | Record actual activity, minutes and optional distance. Track sessions per Monday–Sunday week or a distance and time reached on one run. |
 | Budgeting | `/expense` | Confirm the amount, currency and payment date. Set a monthly spending-limit goal in CAD, USD, EUR, GBP or JPY. Corrections replace the original payment. |
-| Productivity | `/work`, `/deadline` | Record focus minutes and weekly sessions. Deadlines are cutoff events. Deliverable tasks can share one deadline. |
+| Productivity | `/work`, `/deadline`, `/meeting` | Record focus minutes and weekly sessions, link deliverables to cutoff events, and capture meetings with an optional agenda and join link. |
 | Nutrition | `/meal` | Confirm meal intake and track existing daily metric targets. |
 
 Capture `/event ABC final Friday 9am–noon` for a calendar commitment. For example, `Draft proposal Thursday 2–3pm, due Friday 5pm` can have a scheduled work block and a distinct due marker. `/deadline Submit Lab 3 Friday` creates a date-only deadline. Choose **Edit event → Due by** to move the cutoff. In **Edit task**, choose its deadline event or enter an independent due date. Estimated effort and the first and last scheduled days can be set independently. Confirmed session and payment logs support corrections and removal, independently of planned duration or price.
@@ -143,7 +149,7 @@ For external stdio clients, run `npm run mcp:build` and restart the client conne
 
 Ordinary todos captured in chat go on the local day of the request. Ask for a different day or the backlog to override the default. When scheduling a timed event, Copilot asks for a missing start time.
 
-Open **Agents** for Main chat, Needs attention, All activity, side chats and archived objectives. Every fresh chat can search active workspace proposals and link an existing decision by ID. Open a queue row to review its saved diff or answer its question. The record survives its originating chat. Use **Continue in side chat** to branch from a Main exchange, **@** to reference other conversations for a turn, and **Report back to Main** in conversation settings to publish a milestone. Use **Settings → Agents** for approval rules, reminder schedules and device notifications.
+Open **Agents** for Main chat, Needs attention, All activity, side chats and archived objectives. Every fresh chat can search active workspace proposals and link an existing decision by ID. Open a queue row to review its saved diff or answer its question. The record survives its originating chat. Use **Continue in side chat** to branch from a Main exchange, **@** to reference other conversations for a turn, and **Report back to Main** in conversation settings to publish a milestone. Use **Settings → Agents** for approval rules, daily briefs and scheduled routines. **Settings → Notifications** controls item defaults, quiet hours and device delivery.
 
 Tell Copilot “Remember that I prefer deep work before noon” to save a preference for Main and side chats. Use **Settings → Agents → Memory** to inspect, edit, or forget saved preferences. Enable automatic memory there to save clear standing preferences from new chat messages. Conversation history is managed separately.
 

@@ -1,6 +1,8 @@
 import * as v from "valibot";
 
 export const navigationCommands = [
+  "backlog",
+  "overview",
   "week",
   "calendar",
   "nextDay",
@@ -37,7 +39,7 @@ export const workspaceAction = v.object({
   chatId: v.optional(v.union([v.literal("me"), v.pipe(v.string(), v.uuid())])),
   date: v.optional(v.pipe(v.string(), v.isoDate())),
   section: v.optional(
-    v.picklist(["appearance", "keybinds", "calendar", "connections", "plugins", "goals", "agent"]),
+    v.picklist(["appearance", "keybinds", "calendar", "connections", "plugins", "goals", "agent", "notifications"]),
   ),
   mode: v.optional(v.picklist(["light", "dark", "system"])),
   theme: v.optional(

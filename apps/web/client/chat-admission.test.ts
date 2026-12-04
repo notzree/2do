@@ -26,3 +26,19 @@ it("acknowledging one pending send preserves other unanswered sends", () => {
   a.acknowledged();
   expect(prepareAdmission("alice", "me", "two", "two", [], "two").pending.key).toBe(b.pending.key);
 });
+
+it("does not throw from acknowledged() when sessionStorage fails (H14)", () => {
+  const entry = prepareAdmission("alice", "me", "one", "one", [], "one");
+  vi.stubGlobal("sessionStorage", {
+    getItem: () => {
+      throw new Error("storage blocked");
+    },
+    setItem: () => {
+      throw new Error("storage blocked");
+    },
+    removeItem: () => {
+      throw new Error("storage blocked");
+    },
+  });
+  expect(() => entry.acknowledged()).not.toThrow();
+});

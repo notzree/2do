@@ -45,7 +45,7 @@ export function logWorkflow<T extends PluginData>(spec: {
   record(input: PluginData, current: WorkflowSnapshot): T;
   form(entry: T): Defaults;
   properties?(entry: T | undefined): { label: string; value: string | null }[];
-  measure(entry: T): MetricObservation[];
+  measure(entry: T, current: WorkflowSnapshot): MetricObservation[];
 }): PluginWorkflow<PluginData, { entry?: T }> {
   const clear = { id: "clear", label: "Remove log", fields: [] };
   function summaryStatus(state: { entry?: T }, task: WorkflowSnapshot["task"]) {
@@ -85,16 +85,17 @@ export function logWorkflow<T extends PluginData>(spec: {
             : { entry: spec.schema.parse(spec.record(event.input, current)) },
       };
     },
-    measure(_, state) {
-      return state.entry ? spec.measure(state.entry) : [];
+    measure(current, state) {
+      return state.entry ? spec.measure(state.entry, current) : [];
     },
   };
 }
-export function weeklySessions(id: string, label: string, metricId: string): GoalSubtypeDefinition {
+export function weeklySessions(id: string, label: string, metricId: string, instructions: string): GoalSubtypeDefinition {
   return {
     id,
     label,
     version: 1,
+    classification: { instructions },
     fields: [{ key: "count", kind: "number", min: 1, integer: true, label: "Sessions per week" }],
     metrics: [metricId],
     period(_, today) {

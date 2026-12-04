@@ -14,7 +14,7 @@ it("offers details on a task even before any optional prompts are eligible", () 
     schedule: null,
     durationMinutes: null,
   });
-  const markup = renderToStaticMarkup(<TaskHints task={task} inspect={() => {}} title="Dinner" />);
+  const markup = renderToStaticMarkup(<TaskHints task={task} update={async () => true} busy={false} inspect={() => {}} title="Dinner" />);
   expect(markup).toContain('data-task-enrich="true"');
   expect(markup).toContain('aria-expanded="false"');
   expect(markup).toContain("Details");
@@ -34,7 +34,7 @@ it("keeps each workflow status in the pill for its own type", () => {
   }]]);
   const markup = renderToStaticMarkup(
     <WeekTaskHints hints={{ summaries, failed: [], status: "Ready" }}>
-      <TaskHints task={task} title={task.title} inspect={() => {}} />
+      <TaskHints task={task} update={async () => true} busy={false} title={task.title} inspect={() => {}} />
     </WeekTaskHints>,
   );
   expect(markup).toContain('aria-label="Inspect Expense · Logged · User-selected"');

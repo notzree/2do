@@ -1,5 +1,97 @@
 import { z } from "zod";
-import { fixedSchedule, daySchedule } from "./plan.ts";
+import { fixedSchedule, daySchedule, meetingDetails } from "./plan.ts";
+
+export const gmailTriageFilter = z.enum(["exclude-promotions", "primary", "all-inbox"]);
+export type GmailTriageFilter = z.infer<typeof gmailTriageFilter>;
+export const defaultGmailTriageFilter: GmailTriageFilter = "exclude-promotions";
+
+export const emailCategory = z.enum(["primary", "updates", "social", "forums", "promotions"]);
+export type EmailCategory = z.infer<typeof emailCategory>;
+export const emailFilterConfig = z.strictObject({
+  categories: z.strictObject({
+    primary: z.boolean(),
+    updates: z.boolean(),
+    social: z.boolean(),
+    forums: z.boolean(),
+    promotions: z.boolean(),
+  }),
+  includeLabels: z.array(z.string().trim().min(1).max(128)).max(50).default([]),
+  excludeLabels: z.array(z.string().trim().min(1).max(128)).max(50).default([]),
+  skipSentBySelf: z.boolean().default(true),
+  skipAutomatedBulk: z.boolean().default(true),
+});
+export type EmailFilterConfig = z.infer<typeof emailFilterConfig>;
+export const defaultEmailFilterConfig: EmailFilterConfig = {
+  categories: { primary: true, updates: true, social: false, forums: false, promotions: false },
+  includeLabels: [],
+  excludeLabels: [],
+  skipSentBySelf: true,
+  skipAutomatedBulk: true,
+};
+export const gmailLabel = z.strictObject({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  type: z.enum(["system", "user"]),
+});
+export type GmailLabel = z.infer<typeof gmailLabel>;
+
+export const mailCapabilities = z.strictObject({
+  draft: z.boolean().default(false),
+  send: z.boolean().default(false),
+});
+export type MailCapabilities = z.infer<typeof mailCapabilities>;
+export const defaultMailCapabilities: MailCapabilities = { draft: false, send: false };
+
+export const emailComposeInput = z.strictObject({
+  to: z.array(z.string().trim().min(1).max(320)).min(1).max(20),
+  cc: z.array(z.string().trim().min(1).max(320)).max(20).optional(),
+  subject: z.string().trim().min(1).max(240),
+  body: z.string().trim().min(1).max(12_000),
+  threadId: z.string().trim().min(1).max(200).optional(),
+  inReplyTo: z.string().trim().min(1).max(320).optional(),
+  references: z.array(z.string().trim().min(1).max(320)).max(20).optional(),
+});
+export type EmailComposeInput = z.infer<typeof emailComposeInput>;
+
+export function legacyFilterToConfig(filter: GmailTriageFilter): EmailFilterConfig {
+  if (filter === "primary") {
+    return {
+      categories: { primary: true, updates: false, social: false, forums: false, promotions: false },
+      includeLabels: [],
+      excludeLabels: [],
+      skipSentBySelf: true,
+      skipAutomatedBulk: true,
+    };
+  }
+  if (filter === "all-inbox") {
+    return {
+      categories: { primary: true, updates: true, social: true, forums: true, promotions: true },
+      includeLabels: [],
+      excludeLabels: [],
+      skipSentBySelf: true,
+      skipAutomatedBulk: true,
+    };
+  }
+  return {
+    categories: { primary: true, updates: true, social: true, forums: true, promotions: false },
+    includeLabels: [],
+    excludeLabels: [],
+    skipSentBySelf: true,
+    skipAutomatedBulk: true,
+  };
+}
+
+export function configToLegacyFilter(config: EmailFilterConfig): GmailTriageFilter {
+  if (config.categories.promotions) return "all-inbox";
+  if (
+    config.categories.primary &&
+    !config.categories.updates &&
+    !config.categories.social &&
+    !config.categories.forums
+  )
+    return "primary";
+  return "exclude-promotions";
+}
 
 export const connectorKind = z.enum(["gmail", "google-calendar", "google-health"]);
 export type ConnectorKind = z.infer<typeof connectorKind>;
@@ -40,11 +132,11 @@ export interface WorkoutSource {
 export const directions = z.strictObject({ importEvents: z.boolean(), exportEvents: z.boolean() });
 export type Directions = z.infer<typeof directions>;
 export const healthOptions = z.strictObject({
-  recovery: z.boolean(), chatRecovery: z.boolean(), trackWorkouts: z.boolean(),
+  recovery: z.boolean(), overviewActivity:z.boolean().optional(), chatRecovery: z.boolean(), trackWorkouts: z.boolean(),
 });
 export type HealthOptions = z.infer<typeof healthOptions>;
 export const defaultHealthOptions: HealthOptions = { recovery: false, chatRecovery: false, trackWorkouts: false };
-export const recoveryMetric = z.enum(["sleep", "restingHr", "hrv"]);
+export const recoveryMetric = z.enum(["sleep", "restingHr", "hrv","steps","averageHr"]);
 export type RecoveryMetric = z.infer<typeof recoveryMetric>;
 export const recoveryReading = z.object({
   metric: recoveryMetric, value: z.number(), median: z.number().nullable(), samples: z.int(), synced: z.number(),
@@ -61,6 +153,11 @@ export const connectorStatus = z.object({
   account: z.string().nullable(),
   directions: directions,
   mailSuggestions: z.boolean().optional(),
+  mailFilter: gmailTriageFilter.optional(),
+  mailFilterConfig: emailFilterConfig.optional(),
+  mailCapabilities: mailCapabilities.optional(),
+  mailComposeAuthorized: z.boolean().optional(),
+  mailAnalysisRetry: z.object({ pending: z.number(), at: z.number(), quota: z.boolean() }).optional(),
   health: healthOptions.optional(),
   lastSync: z.number().nullable(),
   error: z.string().nullable(),
@@ -93,8 +190,21 @@ export interface Email {
     since: number,
     page?: string,
   ): Promise<{ messages: ReceivedEmail[]; nextPage?: string }>;
-  currentText?(id:string):Promise<string>;
-  excerpt?(id: string, since?:number): Promise<{subject:string; snippet:string; receivedAt:number} | null>;
+  eligible?(id:string, since:number):Promise<boolean>;
+  currentText?(id:string):Promise<string | null>;
+  excerpt?(id: string, since?:number): Promise<{
+    subject: string;
+    sender?: string;
+    snippet: string;
+    receivedAt: number;
+    labels?: string[];
+    rfcMessageId?: string;
+    inReplyTo?: string;
+    references?: string[];
+    icalUid?: string;
+    isCalendarInvite?: boolean;
+  } | null>;
+  labels?(): Promise<GmailLabel[]>;
   stop(): Promise<void>;
 }
 export type EmailReceiver = (mailbox: string, message: ReceivedEmail) => Promise<void>;
@@ -109,6 +219,8 @@ export interface CalendarEvent {
   version: string;
   fields: EventFields | null;
   personal: boolean;
+  meeting?: z.infer<typeof meetingDetails>;
+  icalUid?: string;
   cancelled?: boolean;
   ownerTag?: string;
 }

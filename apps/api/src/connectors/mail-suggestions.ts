@@ -1,9 +1,10 @@
+import { WorkersAiError } from "../workers-ai.ts";
 import type { ReceivedEmail } from "../interfaces/connectors.ts";
 import { invalidGoogleGrant } from "./auth.ts";
 
-import type { MailDecision } from "./mail-triage.ts";
-type SavedTriage = { id: string; since: number; receivedAt: number; decision: MailDecision };
-// Enqueue only IDs. Once analyzed, freeze the decision until the planner acknowledges delivery.
+import type { MailDecision } from "../agents/email-triage.ts";
+type SavedTriage = { subject?: string; matches?: import("../interfaces/incoming-email.ts").EmailRuleMatch[]; id: string; since: number; receivedAt: number; decision: MailDecision };
+// An outbox of recorded arrivals. Older queued entries may already contain a frozen decision.
 export class MailSuggestions {
   constructor(private readonly sql: SqlStorage) {
     sql.exec(`CREATE TABLE IF NOT EXISTS gmail_suggestion_job (
@@ -16,6 +17,8 @@ export class MailSuggestions {
         .some((c) => c.name === "result")
     )
       sql.exec("ALTER TABLE gmail_suggestion_job ADD COLUMN result TEXT");
+    if (!sql.exec<{name:string}>("PRAGMA table_info(gmail_suggestion_job)").toArray().some(c => c.name === "quota"))
+      sql.exec("ALTER TABLE gmail_suggestion_job ADD COLUMN quota INTEGER NOT NULL DEFAULT 0");
     sql.exec("CREATE INDEX IF NOT EXISTS gmail_suggestion_due ON gmail_suggestion_job(due, id)");
   }
 
@@ -37,16 +40,15 @@ export class MailSuggestions {
       .toArray()[0]?.result;
     return result ? JSON.parse(result) : undefined;
   }
-  saveResult(messageId: string, decision: SavedTriage) {
-    this.sql.exec(
-      "UPDATE gmail_suggestion_job SET result=? WHERE id=?",
-      JSON.stringify(decision),
-      messageId,
-    );
-  }
-
   clear() {
     this.sql.exec("DELETE FROM gmail_suggestion_job");
+  }
+
+  retryStatus() {
+    const {pending, at, quota} = this.sql.exec<{pending:number; at:number|null; quota:number|null}>(
+      "SELECT count(*) pending, min(due) at, max(quota) quota FROM gmail_suggestion_job WHERE attempts>0",
+    ).one();
+    return at === null ? undefined : { pending, at, quota: !!quota };
   }
 
   nextDue() {
@@ -68,10 +70,18 @@ export class MailSuggestions {
     } catch (error) {
       if (invalidGoogleGrant(error)) throw error;
       // Keep the original idempotency key even if the proposal was published before a lost response.
-      const delay = Math.min(3_600_000, 30_000 * 2 ** Math.min(job.attempts, 7));
+      const attempts = job.attempts + 1;
+      const quota = error instanceof WorkersAiError && error.dailyQuotaExceeded;
+      if (!quota && attempts >= 8) {
+        console.warn({event:"gmail_triage_abandoned", attempt:attempts, reason:error instanceof Error ? error.name : "unknown"});
+        this.sql.exec("DELETE FROM gmail_suggestion_job WHERE id = ?", job.id);
+        return;
+      }
+      console.warn({event:"gmail_triage_retry", attempt:attempts, reason:error instanceof Error ? error.name : "unknown"});
+      const due = quota ? new Date(now).setUTCHours(24, 0, 0, 0) : now + Math.min(3_600_000, 30_000 * 2 ** Math.min(job.attempts, 7));
       this.sql.exec(
-        "UPDATE gmail_suggestion_job SET attempts = attempts + 1, due = ? WHERE id = ?",
-        now + delay,
+        "UPDATE gmail_suggestion_job SET attempts = ?, due = ?, quota = ? WHERE id = ?",
+        attempts, due, Number(quota),
         job.id,
       );
       return;

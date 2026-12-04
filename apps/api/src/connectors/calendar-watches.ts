@@ -1,4 +1,20 @@
 import type { CalendarNotifications } from "../interfaces/connectors.ts";
+import { constantTimeEqual, hmacHex } from "../core/constant-time.ts";
+import { invalidGoogleGrant } from "./auth.ts";
+
+export function signWatchToken(tokenKey: string, owner: string, channelId: string, secret: string) {
+  return hmacHex(tokenKey, `calendar-watch:${owner}:${channelId}:${secret}`);
+}
+
+export function verifyWatchToken(
+  tokenKey: string,
+  owner: string,
+  channelId: string,
+  secret: string,
+  mac: string,
+) {
+  return constantTimeEqual(signWatchToken(tokenKey, owner, channelId, secret), mac);
+}
 
 interface Channel {
   id: string;
@@ -6,20 +22,22 @@ interface Channel {
   calendar: string;
   resource?: string;
   expires: number;
+  signed?: boolean;
 }
 const hour = 3_600_000;
 export class CalendarWatches {
   constructor(
     private kv: DurableObjectStorage["kv"],
     private owner: string,
+    private tokenKey?: string,
   ) {}
   matches(id: string, secret: string, resource: string) {
     const channel = this.kv.get<Channel>("channel:" + id);
     return (
       !!channel &&
       channel.expires > Date.now() &&
-      channel.secret === secret &&
-      (!channel.resource || channel.resource === resource)
+      constantTimeEqual(channel.secret, secret) &&
+      (!channel.resource || constantTimeEqual(channel.resource, resource))
     );
   }
   async refresh(notices: CalendarNotifications, endpoint: string, calendars: string[]) {
@@ -31,7 +49,13 @@ export class CalendarWatches {
     for (const calendar of calendars) {
       if (
         !endpoint.startsWith("https://") ||
-        active.some((c) => c.calendar === calendar && c.resource && c.expires > now + hour)
+        active.some(
+          (c) =>
+            c.calendar === calendar &&
+            c.resource &&
+            c.expires > now + hour &&
+            (!this.tokenKey || c.signed),
+        )
       )
         continue;
       const retryKey = "watchRetry:" + calendar;
@@ -41,22 +65,27 @@ export class CalendarWatches {
         id: crypto.randomUUID(),
         secret: crypto.randomUUID(),
         expires: now + hour,
+        signed: Boolean(this.tokenKey),
       };
       // The initial Google notification may arrive before subscribe resolves.
       this.kv.put("channel:" + channel.id, channel);
+      const wireToken = this.tokenKey
+        ? `${this.owner}.${channel.secret}.${signWatchToken(this.tokenKey, this.owner, channel.id, channel.secret)}`
+        : `${this.owner}.${channel.secret}`;
       try {
         const result = await notices.subscribe(
           calendar,
           endpoint,
           channel.id,
-          this.owner + "." + channel.secret,
+          wireToken,
         );
         Object.assign(channel, result);
         this.kv.put("channel:" + channel.id, channel);
         active.push(channel);
         this.kv.delete(retryKey);
-      } catch {
+      } catch (error) {
         this.kv.delete("channel:" + channel.id);
+        if (invalidGoogleGrant(error)) throw error;
         // Domain/watch registration failures must not stop periodic sync.
         this.kv.put(retryKey, now + hour);
       }

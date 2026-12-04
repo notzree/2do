@@ -28,6 +28,15 @@ const appendedToolNames = [
   "reportMilestoneToMain",
   "rememberPreference",
   "forgetPreference",
+  ...["previewItemReminder","readCalendarRange","assignTaskDay","readOverview","proposeSchedule","applySchedule","readScheduleChange","editSeries"].map(name=>plannerToolPrefix+name),
+  "readHandlingInstructions",
+  "updateHandlingInstructions",
+  "listEmailPlaybookRules",
+  "upsertEmailPlaybookRule",
+  "deleteEmailPlaybookRule",
+  "muteEmailSender",
+  "mcp__google__proposeEmailDraft",
+  "mcp__google__proposeEmailReply",
 ];
 
 export const copilotPlannerTools = [

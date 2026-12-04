@@ -65,6 +65,7 @@ function fixture() {
         },
       ],
     });
+    await expect.poll(async () => (await details(id)).classification, {timeout: 10000}).toBe("idle");
     return details(id);
   }
   async function log(id: string, typeId: string, action: string, input: object) {
@@ -362,7 +363,8 @@ it("abstains on malformed, conflicting, or multiple payment amounts", () => {
 });
 
 function restoreSchemaBeforeNotebookComments(sql: SqlStorage) {
-  sql.exec(`DROP TABLE chat_title_job; DROP TRIGGER notebook_proposal_insert; DROP VIEW notebook_proposal_targets; DROP VIEW notebook_item_chat;
+  sql.exec(`DROP TRIGGER IF EXISTS inbox_time_update; DROP TRIGGER IF EXISTS inbox_time_delete;
+    DROP TABLE chat_title_job; DROP TRIGGER notebook_proposal_insert; DROP VIEW notebook_proposal_targets; DROP VIEW notebook_item_chat;
     DROP TABLE notebook_item_target; DROP INDEX notebook_item_owner; ALTER TABLE agent_item_link DROP COLUMN ownsComment;
     DROP INDEX side_comment_task; ALTER TABLE side_chat DROP COLUMN comment;`);
 }
@@ -390,7 +392,7 @@ it("protects pre-upgrade confirmed logs and leaves an unconfirmed suggestion tit
     sql.exec("DROP TABLE chat_model_setting");
     sql.exec("DROP TABLE connected_workout_metric; DROP TABLE connected_workout");
     sql.exec("DROP TRIGGER agent_activity_insert; DROP TRIGGER agent_activity_transition; DROP TRIGGER agent_activity_origin; DROP TABLE agent_message_fts; DROP TABLE agent_message; DROP TABLE agent_item_link; DROP TABLE agent_activity; DROP TABLE agent_delivery; DROP TABLE agent_history_job; DROP TABLE agent_turn_scope; DROP TABLE agent_flight; DROP TABLE agent_device_origin; DROP TABLE agent_milestone_source; DROP TABLE agent_delivery_settlement; ALTER TABLE side_chat DROP COLUMN branch; ALTER TABLE side_chat DROP COLUMN archivedAt");
-    sql.exec("DROP TRIGGER inbox_time_insert; DROP TRIGGER inbox_time_update; DROP TRIGGER inbox_time_delete; DROP TABLE agent_inbox");
+    sql.exec("DROP TRIGGER IF EXISTS inbox_time_insert; DROP TRIGGER IF EXISTS inbox_time_update; DROP TRIGGER IF EXISTS inbox_time_delete; DROP TABLE agent_inbox");
     const step = migrations.journal.entries.find((e) => e.tag.endsWith("preserve_confirmed_logs"))!;
     sql.exec("DELETE FROM __drizzle_migrations WHERE created_at >= ?", step.when);
     await migratePlanner(drizzle(ctx.storage));
@@ -560,4 +562,74 @@ it("migrates active deadline subtypes once while preserving the original deliver
   expect((await f.details(event.id)).subtypes[0].typeId).toBe("productivity.deadline");
   expect((await f.details(task.id)).task).toMatchObject({kind: "task", completed: true, deadlineEventId: event.id});
   expect((await f.goals())[0]).toMatchObject({achieved: true, links: [{taskId: task.id}]});
+});
+
+it("does not merge space-separated trailing numbers into budgeting amounts (H10)", () => {
+  const extract = budgetingPlugin.subtypes[0].fromTitle!;
+  expect(extract("Pay plumber $90 302 Oak Ave")).toEqual({ amount: 90 });
+  expect(extract("Dinner $45 7pm")).toEqual({ amount: 45 });
+  expect(extract("Pay $50 2026-12-03")).toEqual({ amount: 50 });
+  expect(extract("Paid 1\u202f250,50 €")).toEqual({ amount: 1250.5, currency: "EUR" });
+});
+
+it("returns live classification status on goal create/edit, clears stale goal jobs, and measures live task.study on work-session logs (L6, L11)", async () => {
+  const f = fixture();
+  await runInDurableObject(f.stub, (_, ctx) => {
+    ctx.storage.kv.put("test:title-extractor", "pass");
+    ctx.storage.kv.put("test:provider", "hold");
+  });
+  await evictDurableObject(f.stub);
+  await f.enable("productivity");
+
+  // L6: create() returns classification='pending' immediately when a goal classification job is queued.
+  const created = plannerGoal.parse(
+    await f.ok("planner-goals", "POST", {
+      id: crypto.randomUUID(),
+      title: "Study 4 times per week",
+    }),
+  );
+  expect(created.classification).toBe("pending");
+
+  // Renaming while switching to a manual subtype clears the pending classification job and returns idle (undefined).
+  const edited = plannerGoal.parse(
+    await f.change(created.id, created.revision, {
+      action: "edit",
+      title: "Focus 3 times per week",
+      targetDate: null,
+      nextCheckIn: null,
+      subtype: { typeId: "productivity.weekly-work", version: 1, data: { count: 3 } },
+    }),
+  );
+  expect(edited.classification).toBeUndefined();
+  const remainingGoalJobs = await runInDurableObject(f.stub, (_, ctx) =>
+    ctx.storage.sql
+      .exec("SELECT goalId FROM task_classification WHERE goalId=?", created.id)
+      .toArray(),
+  );
+  expect(remainingGoalJobs).toEqual([]);
+
+  // Release provider hold before capturing a work-session task for L11.
+  await runInDurableObject(f.stub, (_, ctx) => {
+    ctx.storage.kv.put("test:provider", "pass");
+  });
+
+  // L11: productivity.work-session reads task.study dynamically in measure() when toggled after logging.
+  const day = "2026-11-25";
+  const work = await f.capture("productivity.work-session", "Read chapter 4");
+  await f.log(work.task.id, "productivity.work-session", "log", { day, minutes: 45 });
+  const studyCount = async () =>
+    (
+      await f.ok(
+        `plugin-metrics/productivity.study-sessions/series?from=${day}&to=2026-11-26`,
+      )
+    ).buckets[0].value;
+  expect(await studyCount()).toBeNull();
+
+  const rev1 = (await f.details(work.task.id)).task.revision;
+  await f.ok("tasks/" + work.task.id, "PATCH", { revision: rev1, study: true });
+  expect(await studyCount()).toBe(1);
+
+  const rev2 = (await f.details(work.task.id)).task.revision;
+  await f.ok("tasks/" + work.task.id, "PATCH", { revision: rev2, study: false });
+  expect(await studyCount()).toBeNull();
 });

@@ -38,13 +38,11 @@ class WorkerCookies extends CookieSessionStorage<Request, Response> {
 
 function callbackUrl(env: AuthBindings) {
   if (env.PLANNER_HOSTNAME) return "https://" + env.PLANNER_HOSTNAME + "/auth/callback";
-  if (appEnvironment(env.APP_ENV) === "development" && env.WORKOS_REDIRECT_URI) {
+  if (appEnvironment(env.APP_ENV) === "development" && env.WORKOS_REDIRECT_URI && URL.canParse(env.WORKOS_REDIRECT_URI)) {
     const url = new URL(env.WORKOS_REDIRECT_URI);
     if (loopbackHosts.includes(url.hostname) && url.pathname === "/auth/callback") return url.href;
   }
 }
-
-let cached: { config: AuthKitConfig; service: AuthService<Request, Response> } | undefined;
 
 export function workosAuth(env: AuthBindings) {
   const clientId = env.WORKOS_CLIENT_ID;
@@ -52,17 +50,14 @@ export function workosAuth(env: AuthBindings) {
   const redirectUri = callbackUrl(env);
   if (!clientId || !cookiePassword || cookiePassword.length < 32 || !redirectUri) return;
   const issuer = env.WORKOS_ISSUER || "https://api.workos.com/user_management/" + clientId;
-  if (!cached || cached.config.clientId !== clientId || cached.config.apiKey !== env.WORKOS_API_KEY ||
-      cached.config.redirectUri !== redirectUri || cached.config.cookiePassword !== cookiePassword ||
-      cached.config.issuer !== issuer) {
-    const config: AuthKitConfig = {
-      clientId, apiKey: env.WORKOS_API_KEY, cookiePassword, redirectUri, issuer,
-      cookieName: sessionCookie, cookieMaxAge: 60 * 60 * 24 * 30, cookieSameSite: "lax", apiHttps: true,
-    };
-    const client = new WorkOS({ clientId, apiKey: env.WORKOS_API_KEY });
-    cached = { config, service: new AuthService(config, new WorkerCookies(config), client, sessionEncryption) };
-  }
-  return cached;
+  const config: AuthKitConfig = {
+    clientId, apiKey: env.WORKOS_API_KEY, cookiePassword, redirectUri, issuer,
+    cookieName: sessionCookie, cookieMaxAge: 60 * 60 * 24 * 30, cookieSameSite: "lax", apiHttps: true,
+  };
+  const client = new WorkOS({ clientId, apiKey: env.WORKOS_API_KEY });
+  // Instantiate per request so AuthKitCore.inflightRefreshes never shares a
+  // fetch() promise across Cloudflare Workers request I/O contexts.
+  return { config, service: new AuthService(config, new WorkerCookies(config), client, sessionEncryption) };
 }
 
 export function appendCookies(target: Headers, bag?: HeadersBag) {

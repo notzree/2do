@@ -1,6 +1,7 @@
 import type { ExtractionField, TitleExtractor } from "./clairic.ts";
 
-export type TaskOutline = { title: string; children: string[] };
+import type { TaskOutline } from "../interfaces/core-type.ts";
+export type { TaskOutline } from "../interfaces/core-type.ts";
 
 const headingFields: ExtractionField[] = [
   {
@@ -30,10 +31,13 @@ const itemFields: ExtractionField[] = [
 export async function extractSubtasks(
   extract: TitleExtractor | undefined,
   text: string,
+  parentSignal?: AbortSignal,
 ): Promise<TaskOutline | undefined> {
   if (!extract) return;
+  const timeout = AbortSignal.timeout(15_000);
+  const signal = parentSignal ? AbortSignal.any([timeout, parentSignal]) : timeout;
   try {
-    const { parent, body } = await extract(text, headingFields, AbortSignal.timeout(15_000));
+    const { parent, body } = await extract(text, headingFields, signal);
     if (typeof parent !== "string" || typeof body !== "string") return;
     const title = parent.trim();
     if (
@@ -44,7 +48,7 @@ export async function extractSubtasks(
       !text.includes(body)
     )
       return;
-    const result = await extract(body, itemFields, AbortSignal.timeout(15_000));
+    const result = await extract(body, itemFields, signal);
     if (!Array.isArray(result.children)) return;
     const children = result.children.map((item) => item.trim());
     if (children.length < 2 || children.length > 100 || new Set(children).size !== children.length)

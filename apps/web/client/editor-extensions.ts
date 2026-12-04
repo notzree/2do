@@ -6,12 +6,13 @@ import Italic from "@tiptap/extension-italic";
 import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
 import Underline from "@tiptap/extension-underline";
-import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import { NotebookReference } from "./notebook-reference.tsx";
 
 const Strong = Bold.extend({ name: "strong" });
 const Em = Italic.extend({ name: "em" });
+const assetIdPattern = /^[a-f0-9]{64}$/;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function referenceNode(name: "taskRef" | "graphRef" | "goalRef") {
 	return Node.create({
@@ -29,9 +30,10 @@ function referenceNode(name: "taskRef" | "graphRef" | "goalRef") {
 			return [
 				{
 					tag: `div[data-ref="${name}"]`,
-					getAttrs: (element) => ({
-						id: (element as HTMLElement).dataset.id,
-					}),
+					getAttrs: (element) => {
+						const id = (element as HTMLElement).dataset.id;
+						return id && uuidPattern.test(id) ? { id } : false;
+					},
 				},
 			];
 		},
@@ -79,7 +81,9 @@ export function editorExtensions(): Extensions {
 					tag: "img[data-asset]",
 					getAttrs: (element) => {
 						const image = element as HTMLImageElement;
-						return { id: image.dataset.asset, alt: image.alt };
+						const id = image.dataset.asset;
+						if (!id || !assetIdPattern.test(id)) return false;
+						return { id, alt: (image.alt ?? "").slice(0, 240) };
 					},
 				},
 			];
@@ -91,7 +95,7 @@ export function editorExtensions(): Extensions {
 				{
 					"data-asset": node.attrs.id,
 					alt: node.attrs.alt,
-					src: `/api/images/${node.attrs.id}`,
+					src: `/api/images/${encodeURIComponent(String(node.attrs.id ?? ""))}`,
 				},
 			];
 		},
@@ -111,8 +115,4 @@ export function editorExtensions(): Extensions {
 		Image,
 		History,
 	];
-}
-
-export function notebookDocument(doc: ProseMirrorNode) {
-	return doc.toJSON();
 }

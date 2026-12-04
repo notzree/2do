@@ -91,7 +91,7 @@ function RecentWorkouts() {
 }
 
 const descriptions: Record<Kind, string> = {
-  gmail: "Sync new inbox arrivals with 2do. Manage email triage and mailbox search in Agents.",
+  gmail: "Sync new inbox arrivals with 2do. Manage inbox filters, Email Playbook rules, and mailbox search in Agents.",
   "google-calendar": "Import your primary calendar and publish selected events to a dedicated 2do calendar.",
   "google-health": "See daily sleep, resting heart rate and HRV in your planner. Fitness can import recorded activities for goals and complete matching todos. Workout history starts 30 days back. Disconnecting clears imported measurements and goal credit.",
 };
@@ -144,8 +144,8 @@ function Connection({ kind }: { kind: Kind }) {
         </p>
       )}
       {status?.account && kind==="google-health" && <fieldset disabled={healthAction.isPending}><legend>Use Fitbit data</legend>
-        {([["recovery","Show recovery in Week and Month"],["trackWorkouts","Track workouts in todos with Fitness"]] as const).map(([field,label])=>
-          <label key={field}><input type="checkbox" checked={health[field]}
+        {([["recovery","Show recovery in Week and Month"],["overviewActivity","Include steps and daily average heart rate in Overview"],["trackWorkouts","Track workouts in todos with Fitness"]] as const).map(([field,label])=>
+          <label key={field}><input type="checkbox" checked={!!health[field]}
             onChange={e=>healthAction.mutate({...health,[field]:e.target.checked})}/>{label}</label>)}
       </fieldset>}
       {status?.account && kind==='google-health' && health.trackWorkouts && <BackfillWorkouts/>}

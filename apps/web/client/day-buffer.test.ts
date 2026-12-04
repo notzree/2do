@@ -260,3 +260,24 @@ it.each([false, true])("keeps a newer read across the PUT acknowledgement (addit
   expect(queryClient.getQueryData(pageQuery(date).queryKey)).toMatchObject({ revision: 2, doc: remote });
   expect(api.PUT).toHaveBeenCalledTimes(1);
 });
+
+it("evicts idle dayBuffer entries past the LRU limit and releases their NotebookDraft locks (L2)", async () => {
+  const released = vi.fn();
+  const opened = new DayBuffer("2028-01-01", async () => ({
+    save: vi.fn(),
+    clear: vi.fn(),
+    release: released,
+  } as never));
+  await opened.receive({ ...emptyPage(), plannerScope: "scope-l2" });
+  expect(opened.idle).toBe(true);
+  opened.dispose();
+  expect(released).toHaveBeenCalledTimes(1);
+
+  const first = dayBuffer("2029-01-01");
+  const disposeSpy = vi.spyOn(first, "dispose");
+  for (let i = 2; i <= 34; i++) {
+    dayBuffer(`2029-02-${String(i).padStart(2, "0")}`);
+  }
+  expect(disposeSpy).toHaveBeenCalledTimes(1);
+  expect(dayBuffer("2029-01-01")).not.toBe(first);
+});

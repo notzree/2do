@@ -1,3 +1,6 @@
+import {OAuth2Client} from "google-auth-library";
+import {RecoveryStore,sleepScope,vitalsScope} from "../src/connectors/recovery.ts";
+import { googleHealth } from "../src/connectors/google-health.ts";
 import { reconciledSessions, replacementIds } from "../src/connectors/workout-reconciliation.ts";
 import { importWorkoutPage } from "../src/connectors/workout-intake.ts";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
@@ -331,4 +334,112 @@ it("uses the newest exercise revision and keeps ambiguous simultaneous recording
   expect(reconciledSessions([walk, simultaneous, earlierEdit])).toHaveLength(3);
   expect(replacementIds([walk, simultaneous], [earlierEdit]).size).toBe(0);
   expect(replacementIds([walk], [earlierEdit, simultaneous]).size).toBe(0);
+});
+
+it("reads only opted-in daily wearable rollups and retains real zero steps", async()=>{
+  const stub=env.USER_PLANNER.getByName(crypto.randomUUID());
+  await runInDurableObject(stub,async(_,ctx)=>{
+    const service=new RecoveryStore(ctx.storage);
+    const auth=new OAuth2Client({transporterOptions:{fetchImplementation:(url,init)=>fetch(url,init)}});auth.setCredentials({access_token:"synthetic"});
+    const now=Date.parse("2026-12-01T12:00:00Z"), scopes=["https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly",vitalsScope];
+    const sample={year:2026,month:12,day:1};
+    const transport=vi.spyOn(globalThis,"fetch").mockImplementation(async(input)=>{
+      const url=new URL(input instanceof Request?input.url:String(input));
+      const steps=url.pathname.includes("/steps/");
+      expect(url.pathname.endsWith("dataPoints:dailyRollUp")).toBe(true);
+      return Response.json({rollupDataPoints:[{civilStartTime:{date:sample},...(steps?{steps:{countSum:"0"}}:{heartRate:{beatsPerMinuteAvg:73}})}]});
+    });
+    try{
+      await service.sync(auth,scopes,now,false,false);expect(transport).not.toHaveBeenCalled();
+      for(let i=0;i<8;i++)await service.sync(auth,scopes,now+i,false,true);
+      expect(service.days("2026-12-01","2026-12-02")[0].readings).toEqual(expect.arrayContaining([expect.objectContaining({metric:"steps",value:0}),expect.objectContaining({metric:"averageHr",value:73})]));
+      service.restrict(scopes,false,false);
+      expect(service.days("2026-12-01","2026-12-02")).toEqual([]);
+    } finally {transport.mockRestore();}
+  });
+});
+
+it("skips single malformed Google Health workouts without aborting the page and backs off RecoveryStore errors with Retry-After (M15)", async () => {
+  const auth = new OAuth2Client({
+    transporterOptions: { fetchImplementation: (url, init) => fetch(url, init) },
+  });
+  auth.setCredentials({ access_token: "synthetic", expiry_date: Date.now() + 3_600_000 });
+  const now = Date.parse("2026-12-01T12:00:00Z");
+  const start = new Date(now - 3_600_000).toISOString();
+  const end = new Date(now - 1_800_000).toISOString();
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const transport = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    Response.json({
+      dataPoints: [
+        { dataPointName: "bad-incomplete", exercise: { exerciseType: "RUNNING" } },
+        {
+          dataPointName: "bad-distance",
+          exercise: {
+            exerciseType: "RUNNING",
+            interval: { startTime: start, endTime: end },
+            metricsSummary: { distanceMillimeters: -500 },
+          },
+        },
+        {
+          dataPointName: "good-run",
+          exercise: {
+            exerciseType: "RUNNING",
+            interval: { startTime: start, endTime: end },
+            metricsSummary: { distanceMillimeters: 5_000_000 },
+          },
+        },
+      ],
+    }),
+  );
+  try {
+    const page = await googleHealth(auth).workouts("2026-12-01", "2026-12-02");
+    expect(page.workouts).toHaveLength(1);
+    expect(page.workouts[0]).toMatchObject({ id: "good-run", km: 5, minutes: 30 });
+    expect(warn).toHaveBeenCalledTimes(2);
+  } finally {
+    warn.mockRestore();
+    transport.mockRestore();
+  }
+
+  // RecoveryStore Retry-After + exponential backoff + reset on success.
+  const stub = env.USER_PLANNER.getByName(crypto.randomUUID());
+  await runInDurableObject(stub, async (_, ctx) => {
+    const service = new RecoveryStore(ctx.storage);
+    let call = 0;
+    const retryTransport = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      call++;
+      if (call === 1)
+        return new Response(JSON.stringify({ error: { message: "rate limited" } }), {
+          status: 429,
+          headers: { "Content-Type": "application/json", "Retry-After": "180" },
+        });
+      if (call === 2)
+        return Response.json({ error: { message: "temp" } }, { status: 503 });
+      return Response.json({ rollupDataPoints: [], dataPoints: [] });
+    });
+    try {
+      const first = await service.sync(auth, [sleepScope], now, true, false);
+      expect(first.error).toBe(true);
+      expect(first.delay).toBeGreaterThanOrEqual(180_000);
+
+      // Advance past first backoff: second consecutive failure backs off to 120s (2 * 60s).
+      const second = await service.sync(auth, [sleepScope], now + first.delay, true, false);
+      expect(second.error).toBe(true);
+      expect(second.delay).toBe(120_000);
+
+      // Advance past second backoff: success clears failure count and schedules normal 15m poll.
+      const third = await service.sync(
+        auth,
+        [sleepScope],
+        now + first.delay + second.delay,
+        true,
+        false,
+      );
+      expect(third.error).toBe(false);
+      expect(third.delay).toBe(900_000);
+      expect(ctx.storage.kv.get("recovery-failures/sleep")).toBeUndefined();
+    } finally {
+      retryTransport.mockRestore();
+    }
+  });
 });

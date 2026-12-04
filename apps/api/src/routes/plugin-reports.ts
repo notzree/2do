@@ -119,13 +119,16 @@ export const reportOperations = {
   }),
 };
 
-export function pluginReportRoutes(reports: PluginReports) {
+export function pluginReportRoutes(reports: PluginReports, onTimeZoneChange?: () => void) {
   const app = new OpenAPIHono();
   const op = reportOperations;
   app.openapi(op.getReportSettings, (c) => c.json(reports.db.settings(), 200));
   app.openapi(op.setReportSettings, (c) => {
     const { timeZone, onlyIfUnset } = c.req.valid("json");
-    return c.json(reports.db.setTimeZone(timeZone, onlyIfUnset), 200);
+    const before = reports.db.timeZone();
+    const updated = reports.db.setTimeZone(timeZone, onlyIfUnset);
+    if (updated.timeZone !== before) onTimeZoneChange?.();
+    return c.json(updated, 200);
   });
   app.openapi(op.listPluginMetrics, (c) => c.json(reports.metrics(), 200));
   app.openapi(op.readMetricSeries, (c) =>

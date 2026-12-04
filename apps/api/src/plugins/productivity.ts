@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { TaskPlugin } from "../interfaces/task-plugins.ts";
-import { textField } from "../interfaces/plugin-fields.ts";
+import { textField, textListField } from "../interfaces/plugin-fields.ts";
 import {
   dateField,
   logDay,
@@ -15,17 +15,24 @@ const project = textField({
   maxLength: 120,
   inlayLabel: "Project",
 });
-const entry = z.strictObject({ day: z.iso.date(), minutes: z.number().positive().optional() });
+const agenda = textListField({
+  key: "agenda",
+  label: "Agenda topics",
+  maxItems: 30,
+  maxLength: 240,
+});
+const entry = z.strictObject({study:z.boolean().optional(), day: z.iso.date(), minutes: z.number().positive().optional() });
 export const productivityPlugin: TaskPlugin = {
   id: "productivity",
   label: "Productivity",
-  description: "Plan focused work and track deliverables.",
+  description: "Plan focused work, prepare for meetings, and track deliverables.",
   metrics: [
     metric("productivity.sessions", "Work sessions", "sessions"),
+    metric("productivity.study-sessions","Study sessions","sessions"),
     metric("productivity.minutes", "Focus time", "min"),
   ],
   goalSubtypes: [
-    weeklySessions("productivity.weekly-work", "Weekly work sessions", "productivity.sessions"),
+    weeklySessions("productivity.weekly-work", "Weekly work sessions", "productivity.sessions", "Is this a goal for a weekly number of focused work or study sessions?"),
   ],
   subtypes: [
     {
@@ -55,11 +62,12 @@ export const productivityPlugin: TaskPlugin = {
           return { day: logDay(task, timeZone, today) };
         },
         record: (input) => entry.parse(input),
-        form: (e) => e,
-        measure: (e) => {
+        form: (e) => ({day:e.day,...(e.minutes!=null && {minutes:e.minutes})}),
+        measure: (e, current) => {
           const source = { metricVersion: 1, sourceKey: "work", day: e.day };
           return [
             { ...source, metricId: "productivity.sessions", value: 1 },
+            ...(current.task.study ? [{ ...source, metricId: "productivity.study-sessions", value: 1 }] : []),
             { ...source, metricId: "productivity.minutes", value: e.minutes ?? null },
           ];
         },
@@ -80,6 +88,25 @@ export const productivityPlugin: TaskPlugin = {
         instructions:
           "Does this event mark a cutoff for submissions, applications or another deliverable? Exclude exams, appointments and scheduled work sessions.",
       },
+    },
+    {
+      id: "productivity.meeting",
+      label: "Meeting",
+      appliesTo: "event",
+      captureCommand: "meeting",
+      icon: "calendar",
+      schemaVersion: 1,
+      schema: z.strictObject({ agenda: agenda.schema.optional() }),
+      initialData: {},
+      editor: [{ fields: [agenda.field] }],
+      extraction: {
+        agenda: "List only topics the user explicitly wants to discuss, in their original order. Omit when absent.",
+      },
+      classification: {
+        instructions:
+          "Is this event a conversation with other people, online, by phone, or in person? Include team standups, one-on-ones, interviews, and client calls. Exclude solo focus blocks, deadlines, exams, and work to prepare for or follow up on a meeting.",
+      },
+      view: (_, data) => data,
     },
   ],
 };

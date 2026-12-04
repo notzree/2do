@@ -70,6 +70,8 @@ export function invalidGoogleGrant(error: unknown) {
     "invalid_grant"
   );
 }
+export const gmailComposeScope = "https://www.googleapis.com/auth/gmail.compose";
+
 const featureScopes: Record<ConnectorKind, (options: Directions) => string[]> = {
   gmail: () => ["gmail.readonly"],
   "google-health": () => ["googlehealth.activity_and_fitness.readonly"],
@@ -106,6 +108,7 @@ export async function consent(client: OAuth2Client, requested: string[]) {
       code_challenge_method: CodeChallengeMethod.S256,
       access_type: "offline",
       prompt: "consent",
+      include_granted_scopes: true,
       scope: ["openid", "email", ...requested],
     }),
   };

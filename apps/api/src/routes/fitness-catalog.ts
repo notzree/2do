@@ -10,6 +10,7 @@ import type { CommitTaskWrite } from "../interfaces/database.ts";
 import type { FitnessCatalog } from "../core/fitness-catalog.ts";
 import { PlannerError } from "../core/planner-error.ts";
 import { accessErrors, conflict, jsonBody, jsonErrors, jsonResponse } from "./responses.ts";
+import { jsonLimits } from "./json-body.ts";
 
 const path = "/api/fitness/catalog";
 export const fitnessOperations = {
@@ -23,6 +24,7 @@ export const fitnessOperations = {
     method: "post",
     path: path + "/activities",
     operationId: "createFitnessActivity",
+    middleware: jsonLimits(),
     request: { body: jsonBody(createFitnessActivity) },
     responses: {
       200: jsonResponse(fitnessActivity),
@@ -35,6 +37,7 @@ export const fitnessOperations = {
     method: "put",
     path: path + "/mapping",
     operationId: "changeFitnessMapping",
+    middleware: jsonLimits(),
     request: { body: jsonBody(changeFitnessMapping) },
     responses: { 200: jsonResponse(fitnessCatalog), 409: conflict, ...jsonErrors, ...accessErrors },
   }),

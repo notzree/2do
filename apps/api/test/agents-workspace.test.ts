@@ -1,9 +1,11 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import type { UserPlanner } from "../src/user-planner.ts";
 import { stableInboxKey } from "../src/core/agent-keys.ts";
 import { AgentsWorkspace } from "../src/core/agents-workspace.ts";
+import { WorkspaceDelivery } from "../src/core/workspace-delivery.ts";
+import { AgentCalendarReceipts } from "../src/core/agent-calendar-receipts.ts";
 import { contextMatches } from "../src/interfaces/agents-workspace.ts";
 import { sideConversation } from "../src/agents/chat-identity.ts";
 import { plannerConnection, setAgentTurn } from "../src/mcp/connection.ts";
@@ -436,4 +438,114 @@ it("lets task and proposal comments read their selected records and chats for on
       expect((await client.callTool({name: "readReferencedRecord", arguments: {kind: "task", id: event.id}})).isError).toBe(true);
     });
   }
+});
+
+it("clears orphaned agent_flight rows on Flue 404 or incarnation change and caps failed deliveries", async () => {
+  const w = workspace();
+  await w.read("tasks");
+  await runInDurableObject(w.planner, async (_, { storage }) => {
+    const sql = storage.sql;
+    const commit = async <T>(write: () => T) => storage.transactionSync(write);
+    const agentWorkspace = new AgentsWorkspace(sql);
+    const chat = "me";
+    const receipt = JSON.stringify({
+      submissionId: "sub-orphaned",
+      uid: "u-1",
+      acceptedAt: new Date().toISOString(),
+    });
+    const makeDelivery = (fetchHistory: () => Response) =>
+      new WorkspaceDelivery(
+        agentWorkspace,
+        storage,
+        commit,
+        env as unknown as Env,
+        undefined,
+        async () => fetchHistory(),
+      );
+
+    storage.kv.put("agent:routing-owner", w.owner);
+    sql.exec(
+      "INSERT INTO agent_flight(chat,key,report,payload,receipt,due) VALUES(?,'k1',1,'{}',?,NULL)",
+      chat,
+      receipt,
+    );
+    sql.exec("INSERT OR REPLACE INTO agent_history_job(chat,due,attempts) VALUES(?,?,0)", chat, Date.now() - 1);
+
+    // Flue 404 clears the orphaned reported flight instead of deadlocking the chat forever.
+    await makeDelivery(() => new Response("not found", { status: 404 })).process();
+    expect(sql.exec("SELECT count(*) n FROM agent_flight WHERE chat=?", chat).one().n).toBe(0);
+    expect(sql.exec<{ due: number | null }>("SELECT due FROM agent_history_job WHERE chat=?", chat).one().due).toBeNull();
+
+    // Incarnation change also clears orphaned reported flights from the previous incarnation.
+    sql.exec(
+      "INSERT INTO agent_flight(chat,key,report,payload,receipt,due) VALUES(?,'k2',1,'{}',?,NULL)",
+      chat,
+      receipt,
+    );
+    sql.exec("INSERT OR REPLACE INTO agent_history_job(chat,generation,due,attempts) VALUES(?,'old-gen',?,0)", chat, Date.now() - 1);
+    await makeDelivery(() =>
+      Response.json({ incarnation: "new-gen", messages: [], settlements: [], before: null }),
+    ).process();
+    expect(sql.exec("SELECT count(*) n FROM agent_flight WHERE chat=?", chat).one().n).toBe(0);
+
+    // Non-transient delivery failures stop retrying after 12 attempts instead of spinning forever.
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      sql.exec(
+        "INSERT INTO agent_delivery(id,target,type,body,attributes,due,attempts) VALUES('d-cap',?,'note','hi','{}',?,11)",
+        chat,
+        Date.now() - 1,
+      );
+      await makeDelivery(() => new Response("bad gateway", { status: 502 })).process();
+      expect(sql.exec<{ due: number | null; attempts: number }>("SELECT due, attempts FROM agent_delivery WHERE id='d-cap'").one()).toEqual({ due: null, attempts: 12 });
+    } finally {
+      warn.mockRestore();
+    }
+
+    // L1: AgentCalendarReceipts.prune drops 30d+ settled outcomes while preserving awaiting-provider and recent outcomes.
+    const receipts = new AgentCalendarReceipts(storage.kv, () => {});
+    const oldEntry = {
+      receiptId: "r-old",
+      taskId: "t1",
+      account: "acc",
+      remoteId: "rem-1",
+      expected: null,
+      detach: true,
+    };
+    const pendingEntry = {
+      receiptId: "r-pending",
+      taskId: "t2",
+      account: "acc",
+      remoteId: "rem-2",
+      expected: null,
+      detach: true,
+    };
+    receipts.remember(oldEntry);
+    receipts.remember(pendingEntry);
+    receipts.resolve("t1", "rem-1", "acc", { kind: "detach" }, false);
+    expect(receipts.state("r-old")).toBe("applied");
+    expect(receipts.prune(Date.now() + 31 * 86_400_000)).toBe(1);
+    expect(receipts.state("r-old")).toBeNull();
+    expect(receipts.state("r-pending")).toBe("awaiting-provider");
+
+    // L5: requireMainMessage bounds history pagination to 25 pages even if cursors never terminate.
+    let historyCalls = 0;
+    const bounded = new WorkspaceDelivery(
+      agentWorkspace,
+      storage,
+      commit,
+      env as unknown as Env,
+      undefined,
+      async (_env, _owner, _chat, before) => {
+        historyCalls++;
+        return Response.json({
+          incarnation: "inc-1",
+          messages: [],
+          before: "cursor-" + (before ? historyCalls : 1),
+        });
+      },
+    );
+    await expect(bounded.requireMainMessage("missing-msg", w.owner)).rejects.toThrow(/source/i);
+    expect(historyCalls).toBe(25);
+  });
 });

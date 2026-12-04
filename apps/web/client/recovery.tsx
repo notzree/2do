@@ -7,16 +7,17 @@ import { api } from "./query.ts";
 
 const RecoveryContext = createContext<RecoveryDay[]>([]);
 const labels: Record<RecoveryMetric, string> = {
+  steps:"Steps",averageHr:"Average HR",
   sleep: "Sleep",
   restingHr: "Resting HR",
   hrv: "HRV",
 };
-const icons = { sleep: Moon, restingHr: Heart, hrv: Activity };
+const icons = {steps:Activity,averageHr:Heart, sleep: Moon, restingHr: Heart, hrv: Activity };
 function measurement(metric: RecoveryMetric, value: number) {
   const rounded = Math.round(value);
   if (metric === "sleep")
     return { value: Math.floor(rounded / 60) + "h " + (rounded % 60), unit: "m" };
-  return { value: rounded, unit: metric === "hrv" ? "ms" : "bpm" };
+  return { value: rounded, unit: metric === "hrv" ? "ms" : metric==="steps"?"steps":"bpm" };
 }
 export function RecoveryRange({
   from,
@@ -45,6 +46,7 @@ export function RecoverySummary({ day }: { day: string }) {
   const readings = (["sleep", "restingHr", "hrv"] as const).flatMap(
     (metric) => rows.find((row) => row.metric === metric) ?? [],
   );
+  if(!readings.length)return null;
   const synced = new Date(Math.min(...readings.map((r) => r.synced)));
   return (
     <section className="recovery-summary" aria-label={"Fitbit health stats for " + day}>

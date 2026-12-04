@@ -1,5 +1,7 @@
 import { createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Ellipsis, EyeOff } from "lucide-react";
+import {ReminderPicker} from "./item-reminder.tsx";
+import {describeReminder} from "./reminder-display.ts";
 import { InspectorSection } from "./inspector-section.tsx";
 import { useMutation } from "@tanstack/react-query";
 import type { Task } from "@2do/api/plan";
@@ -8,6 +10,8 @@ import { summariesKey, type usePlannerTaskHints } from "./task-summary-api.ts";
 import { api, queryClient } from "./query.ts";
 import { PromptFields } from "./task-subtypes.tsx";
 import { InlineTaskProperties } from "./inline-task-properties.tsx";
+import { ItemDescription } from "./item-description.tsx";
+import type { Mutate } from "./use-plan.ts";
 import { TaskTypeIcon } from "./task-type-icon.tsx";
 import "./task-hints.css";
 import { CommentMarkerButton } from "./notebook-comments.tsx";
@@ -128,12 +132,16 @@ export function SkippedHints({
 
 export function TaskHints({
   task,
+  update,
+  busy,
   inspect,
   title,
   meta,
   subtasks = [],
 }: {
   task: Task;
+  update: Mutate["updateTask"];
+  busy: boolean;
   inspect: () => void;
   title: ReactNode;
   meta?: string;
@@ -154,7 +162,7 @@ export function TaskHints({
           ? inlay.label + " · " + inlay.value
           : inlay.value,
       ),
-      meta,
+      meta,task.meeting?.location,task.reminder && describeReminder(task.reminder),
       task.carriedFrom?.length &&
         (task.createdDate ? "Created " + task.createdDate : "Carried from " + task.carriedFrom[0]) +
           " · carried " +
@@ -170,6 +178,8 @@ export function TaskHints({
       <div className="hint-heading">
         {title}
         <div className="hint-tags">
+          {!task.completed && <ReminderPicker task={task}/>}
+          {(task.recurrence||task.seriesId) && <button type="button" className="hint-chip" onClick={inspect}>{task.recurrence?"Repeats "+task.recurrence.frequency:"Repeats"}</button>}
           <CommentMarkerButton task target={task.id} label={task.title} prompt={task.completed ? prompts[0]?.label : undefined}/>
           {subtasks.length > 0 && <span className="hint-chip">
             {subtasks.filter(child => child.completed).length}/{subtasks.length} {subtasks.length === 1 ? "subtask" : "subtasks"}
@@ -242,6 +252,7 @@ export function TaskHints({
       </div>
       {panel !== "initial" && (
         <div className="hint-body" id={bodyId} ref={body} hidden={!expanded}>
+          <ItemDescription key={task.id} task={task} update={update} busy={busy} />
           <InlineTaskProperties
             task={task}
             active={expanded}

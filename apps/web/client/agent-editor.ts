@@ -7,6 +7,9 @@ let lastEditor: Editor | undefined;
 export function rememberChatEditor(editor: Editor) {
   lastEditor = editor;
 }
+export function forgetChatEditor(editor: Editor) {
+  if (lastEditor === editor) lastEditor = undefined;
+}
 export function captureDraftSelection() {
   const editor = lastEditor;
   if (!editor || editor.isDestroyed || !editor.view.dom.isConnected) return;
@@ -59,9 +62,20 @@ export function prepareDraftEdit({ editor, state }: DraftSelection, action: Work
       },
     ],
     apply: () => {
-      if (editor.isDestroyed || !editor.view.dom.isConnected || editor.state !== state)
+      if (editor.isDestroyed || !editor.view.dom.isConnected || !editor.state.doc.eq(state.doc))
         return false;
-      editor.view.dispatch(tr);
+      if (command === "undoDraft" || command === "redoDraft") {
+        let liveTr: Transaction | undefined;
+        (command === "undoDraft" ? undo : redo)(editor.state, (candidate) => {
+          liveTr = candidate;
+        });
+        if (!liveTr || !liveTr.doc.eq(tr.doc)) return false;
+        editor.view.dispatch(liveTr);
+        return true;
+      }
+      const liveTr = editor.state.tr;
+      for (const step of tr.steps) liveTr.step(step);
+      editor.view.dispatch(liveTr);
       return true;
     },
   };

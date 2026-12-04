@@ -4,15 +4,19 @@ import { runJsonModel, type PlannerAiBinding } from "../workers-ai.ts";
 export type ExtractionField = {
   path: string;
   modelKey?: string;
+  optionalAnswer?:boolean;
   kind: "number" | "text-list" | "text" | "choice" | "date" | "time" | "duration" | "boolean";
+  options?: readonly string[];
+  ground?: string;
   instructions: string;
 };
-export type TitleExtractor = (
+export type PlanningIntent = "repeat"|"alert"|"backlog"|"meeting"|"study"|"deadline"|"dependency";
+export type TitleExtractor = ((
   title: string,
   fields: ExtractionField[],
   signal: AbortSignal,
   referenceDate?: string,
-) => Promise<Record<string, number | string | string[] | boolean>>;
+) => Promise<Record<string, number | string | string[] | boolean>>) & {planningIntents?:(title:string,signal:AbortSignal)=>Promise<PlanningIntent[]>};
 
 const answer = z.object({
   value: z.unknown(),
@@ -47,26 +51,43 @@ export function clairicExtractor(ai: PlannerAiBinding): TitleExtractor {
         signal,
       ),
     );
-    if (result.truncated) throw new Error("Incomplete title extraction");
+    if (result.truncated && !fields.every(f=>f.optionalAnswer)) throw new Error("Incomplete title extraction");
     const values: Awaited<ReturnType<TitleExtractor>> = {};
     for (const [i, field] of fields.entries()) {
       const item = result.answers[field.modelKey ?? "f" + i];
-      if (!item || item.valid === false || item.complete === false)
+      if (!item || item.valid === false || item.complete === false){
+        if(field.optionalAnswer)continue;
         throw new Error("Invalid title extraction");
+      }
+      if(field.optionalAnswer && item.value!=null){
+        const expected=field.kind==="date"||field.kind==="time"||field.kind==="choice"||field.kind==="text"?"string":field.kind==="duration"?"number":field.kind;
+        if(expected==="text-list"?!Array.isArray(item.value)||item.value.some(s=>typeof s!=="string"):typeof item.value!==expected)continue;
+      }
       if (item.value == null) continue;
+      const ground = field.ground ?? title;
       if (field.kind === "number" || field.kind === "duration")
         values[field.path] = z.number().parse(item.value);
       else if (field.kind === "date" || field.kind === "time")
         values[field.path] = z.string().parse(item.value);
       else if (field.kind === "boolean") values[field.path] = z.boolean().parse(item.value);
-      else if (field.kind === "text" || field.kind === "choice") {
-        if (typeof item.value === "string" && item.value.trim() && title.includes(item.value))
+      else if (field.kind === "text") {
+        if (typeof item.value === "string" && item.value.trim() && ground.includes(item.value))
           values[field.path] = item.value;
+      } else if (field.kind === "choice") {
+        if (typeof item.value === "string") {
+          const choice = item.value.trim();
+          const matched = field.options
+            ? field.options.find((option) => option === choice) ??
+              field.options.find((option) => option.toLowerCase() === choice.toLowerCase())
+            : choice || undefined;
+          if (matched) values[field.path] = matched;
+        }
       } else {
         const items = z
-          .array(z.string().min(1))
+          .array(z.string())
           .parse(item.value)
-          .filter((text) => title.includes(text));
+          .map((text) => text.trim())
+          .filter((text) => text.length > 0 && ground.includes(text));
         if (items.length) values[field.path] = items;
       }
     }

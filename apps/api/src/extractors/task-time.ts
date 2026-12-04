@@ -1,11 +1,11 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { z } from "zod";
-import type { Task } from "../interfaces/plan.ts";
-import type { ExtractionField, TitleExtractor } from "./clairic.ts";
+import type { ExtractionField, TitleExtractor, PlanningIntent } from "./clairic.ts";
 
-export type TaskTiming = Partial<Pick<Task, "schedule" | "durationMinutes" | "due">>;
+import type { TaskTiming } from "../interfaces/core-type.ts";
+export type { TaskTiming } from "../interfaces/core-type.ts";
 
-type TimingContext = {
+export type TimingContext = {
   timeZone: string;
   referenceDate?: string;
   defaultDate?: string;
@@ -54,7 +54,7 @@ function timingFields(deadline: boolean): ExtractionField[] {
       path: "start_time",
       kind: "time",
       instructions:
-        "Starting clock time of a scheduled appointment or work block, read only from the title. E.g. at 7 am -> 07:00:00. No deadline time, no ambiguous or alternative times. " +
+        "Ignore times requested only for reminders. Starting clock time of a scheduled appointment or work block, read only from the title. E.g. at 7 am -> 07:00:00. No deadline time, no ambiguous or alternative times. " +
         due,
     },
     {
@@ -127,6 +127,145 @@ function timingFields(deadline: boolean): ExtractionField[] {
   return fields.map((field) => ({ ...field, modelKey: field.path }));
 }
 
+function planningFields(intents: PlanningIntent[]) {
+  const fields: ExtractionField[] = [
+    {
+      path: "dependency_titles",
+      kind: "text-list",
+      instructions:
+        "Exact titles of previously named tasks or events this work must wait for, copied from the input. Exclude dates, general timing, subtasks and vague descriptions.",
+    },
+    {
+      path: "repeat_phrase",
+      kind: "text",
+      instructions:
+        "Exact phrase explicitly requesting repetition, e.g. every other Tuesday. Null for one-time dates.",
+    },
+    {
+      path: "repeat_weekdays_only",
+      kind: "boolean",
+      instructions:
+        "True only for every weekday or workday (Monday to Friday). False for every week or a single named weekday.",
+    },
+    {
+      path: "repeat_weekday_names",
+      kind: "text-list",
+      instructions:
+        "Copy only the weekday names explicitly listed in the recurrence, e.g. Monday and Thursday. Null if none.",
+    },
+    {
+      path: "repeat_days",
+      kind: "number",
+      instructions:
+        "For explicit daily or weekly recurrence, number of calendar days per repetition. Every Tuesday = 7, every other week = 14. Null for monthly or yearly.",
+    },
+    {
+      path: "repeat_months",
+      kind: "number",
+      instructions:
+        "Month interval for explicit monthly or annual recurrence. Yearly = 12. Otherwise null.",
+    },
+    {
+      path: "repeat_after_completion",
+      kind: "boolean",
+      instructions:
+        "True only if the next occurrence is explicitly relative to completing the previous one.",
+    },
+    {
+      path: "repeat_until",
+      kind: "date",
+      instructions: "Inclusive last day of an explicitly bounded repeat. Otherwise null.",
+    },
+    {
+      path: "alert_phrase",
+      kind: "text",
+      instructions: "Exact words requesting a reminder. Null for just a due date.",
+    },
+    {
+      path: "alert_minutes",
+      kind: "number",
+      instructions:
+        "Minutes before the start or deadline that the user explicitly wants an alert. At start is 0. Null for a reminder without an offset.",
+    },
+    {
+      path: "alert_clock_phrase",
+      kind: "text",
+      instructions:
+        "Copy the exact clock time requested for sending the notification, including AM/PM. No phrase for relative offsets such as 15 minutes before, and no meeting time.",
+    },
+    {
+      path: "alert_time",
+      kind: "time",
+      instructions:
+        "Unambiguous local clock time for an explicitly timed reminder. Null for offsets and ambiguous times.",
+    },
+    {
+      path: "alert_date_phrase",
+      kind: "text",
+      instructions:
+        "Copy the words giving the date for the alert, such as tomorrow. Null when absent.",
+    },
+    {
+      path: "alert_date",
+      kind: "date",
+      instructions:
+        "Date explicitly requested for the reminder, resolved against the calendar reference. Ignore a separate due date or appointment.",
+    },
+    {
+      path: "alert_is_work_time",
+      kind: "boolean",
+      instructions:
+        "Is the reminder clock explicitly also the task or meeting start? False if the time describes only the alert.",
+    },
+    {
+      path: "alert_time_zone",
+      kind: "text",
+      instructions: "Time zone specifically stated for the reminder, null if absent.",
+    },
+    {
+      path: "alert_at_deadline",
+      kind: "boolean",
+      instructions: "True if requested alert is relative to a deadline rather than the start.",
+    },
+    {
+      path: "backlog_phrase",
+      kind: "text",
+      instructions:
+        "Exact words requesting unscheduled backlog or someday placement, null otherwise.",
+    },
+    {
+      path: "meeting_location",
+      kind: "text",
+      instructions:
+        "Exact meeting location stated in the input, excluding times and URLs. Otherwise null.",
+    },
+    {
+      path: "meeting_link",
+      kind: "text",
+      instructions: "Exact HTTPS video meeting join URL present in the title. Otherwise null.",
+    },
+  ];
+  return fields
+    .filter((f) => intents.some((intent) => f.path.startsWith(intent + "_")))
+    .map((f) => ({ ...f, modelKey: f.path, optionalAnswer: true }));
+}
+async function planningValues(
+  extract: TitleExtractor,
+  title: string,
+  state: string,
+  reference: string,
+  signal: AbortSignal,
+) {
+  if (!extract.planningIntents) return {};
+  const intents = await extract.planningIntents(title, signal);
+  const fields = planningFields(intents);
+  const values = fields.length ? await extract(state, fields, signal, reference) : {};
+  return {
+    ...values,
+    has_deadline: intents.includes("deadline"),
+    ...(intents.includes("study") && { study: true }),
+  };
+}
 function calendarReference(reference: Temporal.PlainDate) {
   const days = Array.from({ length: 7 }, (_, offset) => {
     const day = reference.add({ days: offset });
@@ -165,28 +304,148 @@ function localInstant(day: string, clock: string, timeZone: string) {
     .toInstant();
 }
 
+async function groundedClock(extract: TitleExtractor, phrase: string, signal: AbortSignal) {
+  try {
+    const result = await extract(
+      phrase,
+      [
+        {
+          path: "clock_time",
+          modelKey: "clock_time",
+          kind: "time",
+          instructions:
+            "Convert this unambiguous clock time to 24-hour HH:mm:ss. Return null if AM/PM is ambiguous.",
+        },
+      ],
+      signal,
+    );
+    return valid(time, result.clock_time);
+  } catch {
+    return undefined;
+  }
+}
 /** Clairic interprets the title. Only typed values reach the calendar conversion. */
 export async function extractTaskTime(
   extract: TitleExtractor | undefined,
   title: string,
   context: TimingContext,
+  subtypeFields?: { fields: ExtractionField[]; receive(values: Awaited<ReturnType<TitleExtractor>>): void; signal: AbortSignal },
 ): Promise<TaskTiming> {
   if (!extract) return {};
   const reference = context.referenceDate
     ? Temporal.PlainDate.from(context.referenceDate)
     : Temporal.Now.plainDateISO(context.timeZone);
   const fallbackDay = context.defaultDate ?? reference.toString();
-  const signal = AbortSignal.timeout(15_000);
+  const timeout = AbortSignal.timeout(15_000);
+  const signal = subtypeFields ? AbortSignal.any([timeout, subtypeFields.signal]) : timeout;
   let values: Awaited<ReturnType<TitleExtractor>>;
   try {
     const state = "Task title: " + title + "\n\n" + calendarReference(reference);
-    values = await extract(state, timingFields(!!context.deadline), signal, reference.toString());
-  } catch {
+    const groundedSubtypes = (subtypeFields?.fields ?? []).map((f) => ({ ...f, ground: title }));
+    const [timing, planning] = await Promise.allSettled([
+      extract(state, [...timingFields(!!context.deadline), ...groundedSubtypes], signal, reference.toString()),
+      planningValues(extract, title, state, reference.toString(), signal),
+    ]);
+    if (subtypeFields) {
+      if (timing.status === "rejected") throw timing.reason;
+      if (planning.status === "rejected") throw planning.reason;
+      subtypeFields.receive(timing.value);
+    }
+    values = {
+      ...(timing.status === "fulfilled" && timing.value),
+      ...(planning.status === "fulfilled" && planning.value),
+    };
+  } catch (error) {
+    if (subtypeFields) throw error;
     console.warn(JSON.stringify({ event: "task_time_extraction_unavailable" }));
     return {};
   }
 
   const result: TaskTiming = {};
+  if (Array.isArray(values.dependency_titles))
+    result.prerequisiteTitles = values.dependency_titles
+      .filter((t) => typeof t === "string" && title.includes(t))
+      .slice(0, 8);
+  if (values.study === true) result.study = true;
+  if (titlePhrase(title, values.backlog_phrase)) result.backlog = true;
+  if (titlePhrase(title, values.repeat_phrase)) {
+    const months = valid(z.int().positive().max(366), values.repeat_months);
+    const days = valid(z.int().positive().max(366), values.repeat_days);
+    const names = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+    const weekdays =
+      values.repeat_weekdays_only === true
+        ? [1, 2, 3, 4, 5]
+        : Array.isArray(values.repeat_weekday_names)
+          ? [
+              ...new Set(
+                values.repeat_weekday_names
+                  .map((v) => {
+                    const norm = v.trim().toLowerCase().replace(/\.$/, "").replace(/s$/, "");
+                    return (
+                      names.findIndex(
+                        (n) => n === norm || (norm.length >= 3 && n.startsWith(norm)),
+                      ) + 1
+                    );
+                  })
+                  .filter(Boolean),
+              ),
+            ]
+          : [];
+    if (months || days || weekdays.length) {
+      const frequency = months
+        ? months % 12 === 0
+          ? "yearly"
+          : "monthly"
+        : days! % 7 === 0
+          ? "weekly"
+          : "daily";
+      result.recurrence = {
+        frequency: weekdays.length ? "weekly" : frequency,
+        ...(weekdays.length && { weekdays }),
+        interval: weekdays.length
+          ? Math.max(1, Math.round((days ?? 7) / 7))
+          : months
+            ? frequency === "yearly"
+              ? months / 12
+              : months
+            : frequency === "weekly"
+              ? days! / 7
+              : days!,
+        timeZone: context.timeZone,
+        ...(values.repeat_after_completion === true && { afterCompletion: true }),
+        ...(valid(date, values.repeat_until) && { until: String(values.repeat_until) }),
+      };
+    }
+  }
+  const lead = valid(z.int().min(0).max(43200), values.alert_minutes);
+  if (titlePhrase(title, values.alert_phrase) && lead !== undefined)
+    result.reminder = {
+      anchor: values.alert_at_deadline === true ? "due" : "start",
+      minutes: lead,
+    };
+  const alertPhrase = titlePhrase(title, values.alert_clock_phrase);
+  const alertTime =
+    alertPhrase &&
+    (valid(time, values.alert_time) ??
+      (values.due_time_phrase === alertPhrase ? valid(time, values.due_time) : undefined) ??
+      (await groundedClock(extract, alertPhrase, signal)));
+  if (titlePhrase(title, values.alert_phrase) && alertTime) {
+    try {
+      const at = localInstant(
+        valid(date, values.alert_date) ?? fallbackDay,
+        alertTime,
+        timeZoneFor(title, values.alert_time_zone, context.timeZone),
+      );
+      result.reminder = { anchor: "at", at: at.toString({ smallestUnit: "millisecond" }) };
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+    }
+  }
+  const rawLocation = titlePhrase(title, values.meeting_location)?.trim();
+  const location = rawLocation ? rawLocation.slice(0, 400) : undefined;
+  const joinUrl = valid(z.url({ protocol: /^https$/ }).max(2048), titlePhrase(title, values.meeting_link));
+  if (location || joinUrl)
+    result.meeting = { ...(location && { location }), ...(joinUrl && { joinUrl }) };
   const minutes =
     typeof values.duration_seconds === "number"
       ? valid(duration, values.duration_seconds / 60)
@@ -222,40 +481,35 @@ export async function extractTaskTime(
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
     }
-  } else if (
-    scheduledDate &&
-    values.start_time === undefined &&
-    !endTime &&
-    values.ambiguous_schedule !== true
-  ) {
+  } else if (scheduledDate && values.start_time === undefined && !endTime) {
     result.schedule = { type: "day", date: scheduledDate };
   }
 
-  if (!context.deadline && !titlePhrase(title, values.deadline_phrase)) return result;
+  if (
+    result.reminder?.anchor === "at" &&
+    result.schedule?.type === "fixed" &&
+    Date.parse(result.schedule.start) === Date.parse(result.reminder.at) &&
+    !values.alert_is_work_time
+  )
+    delete result.schedule;
+  if (
+    result.reminder?.anchor === "at" &&
+    result.schedule?.type === "day" &&
+    values.alert_date_phrase === values.scheduled_date_phrase &&
+    values.alert_is_work_time === false
+  )
+    delete result.schedule;
+  if (
+    !context.deadline &&
+    (!titlePhrase(title, values.deadline_phrase) ||
+      (result.recurrence && values.has_deadline === false))
+  )
+    return result;
 
   const dueDate = valid(date, values.due_date);
   const duePhrase = titlePhrase(title, values.due_time_phrase);
   let dueTime = duePhrase && valid(time, values.due_time);
-  if (duePhrase && !dueTime) {
-    try {
-      const answer = await extract(
-        duePhrase,
-        [
-          {
-            path: "clock_time",
-            modelKey: "clock_time",
-            kind: "time",
-            instructions:
-              "Convert this unambiguous clock time to 24-hour HH:mm:ss. Return null if AM/PM is ambiguous.",
-          },
-        ],
-        signal,
-      );
-      dueTime = valid(time, answer.clock_time);
-    } catch {
-      // Keep the inferred date when the clock could not be resolved.
-    }
-  }
+  if (duePhrase && !dueTime) dueTime = await groundedClock(extract, duePhrase, signal);
   if (dueTime) {
     try {
       const timeZone = timeZoneFor(title, values.due_time_zone, context.timeZone);

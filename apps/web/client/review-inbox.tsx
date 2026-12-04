@@ -3,7 +3,7 @@ import { SavedProposalChanges } from "./proposal-changes.tsx";
 import { resolveDeviceChange, useDeviceReceipts, useDeviceErrors } from "./agent-workspace.ts";
 import { ProviderQuestion } from "./provider-question.tsx";
 import { useContext, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { ConversationInbox } from "./conversation-inbox.ts";
 import {
   Archive,
@@ -22,6 +22,7 @@ import { localTime } from "./task-edits.ts";
 import type { InboxItem } from "@2do/api/agent-inbox";
 import {
   gmailSourceLink,
+  inboxItemQuery,
   decideItem,
   inboxKey,
   markItem,
@@ -29,6 +30,8 @@ import {
 } from "./agent-inbox-api.ts";
 import { useOpenProposalComment, selectChat, setDraft } from "./chats.ts";
 import { openAgents } from "./agents-navigation.ts";
+import { extractSenderEmail } from "@2do/api/agent-memory";
+import { memoryKey } from "./email-playbook-settings.tsx";
 import "./review-inbox.css";
 
 export function ProposeTime({ task }: { task: Task }) {
@@ -290,11 +293,15 @@ function DecisionControls({
   );
 }
 function OutcomeActions({ item, feedback }: { item: InboxItem; feedback: (text: string) => void }) {
+  const linked=useQuery({queryKey:["planner","reminder-target",item.taskId],enabled:!!item.reminderId&&!!item.taskId,queryFn:async()=>(await api.GET("/api/tasks/{id}",{params:{path:{id:item.taskId!}}})).data!});
   const reminder = useMutation({
-    mutationFn: async (action: "snooze" | "dismiss") => {
+    mutationFn: async (action: "snooze" | "dismiss" | "complete") => {
       if (!item.reminderId) return;
       const params = { path: { id: item.reminderId } };
-      if (action === "snooze")
+      if(action==="complete" && linked.data?.kind==="task"){
+        await api.PATCH("/api/tasks/{id}",{params:{path:{id:linked.data.id}},body:{revision:linked.data.revision,completed:true}});
+        await queryClient.invalidateQueries({queryKey:["planner"]});
+      }else if (action === "snooze")
         await api.POST("/api/reminders/{id}/snooze", {
           params,
           body: { occurrence: item.id, minutes: 10 },
@@ -303,7 +310,7 @@ function OutcomeActions({ item, feedback }: { item: InboxItem; feedback: (text: 
       await queryClient.invalidateQueries({ queryKey: inboxKey });
     },
     onSuccess: (_, action) =>
-      feedback(action === "snooze" ? "Snoozed for 10 minutes." : "Reminder dismissed."),
+      feedback(action === "complete" ? "Task completed." : action === "snooze" ? "Snoozed for 10 minutes." : "Reminder dismissed."),
   });
   const undo = useMutation({
     mutationFn: async () => {
@@ -323,6 +330,7 @@ function OutcomeActions({ item, feedback }: { item: InboxItem; feedback: (text: 
           >
             Snooze 10 min
           </button>
+          {linked.data?.kind==="task" && !linked.data.completed && <button type="button" disabled={reminder.isPending} onClick={()=>reminder.mutate("complete")}>Complete task</button>}
           <button
             type="button"
             disabled={reminder.isPending}
@@ -340,8 +348,14 @@ function OutcomeActions({ item, feedback }: { item: InboxItem; feedback: (text: 
               new CustomEvent("agent-workspace-command", {
                 detail: {
                   action: { command: "inspectTask", taskId: item.taskId },
-                  reply: (ok: boolean) => {
-                    if (!ok) feedback("This task is unavailable.");
+                  reply: (ok: boolean | Promise<boolean>) => {
+                    void Promise.resolve(ok)
+                      .then((opened) => {
+                        if (!opened) feedback("This task is unavailable.");
+                      })
+                      .catch(() => {
+                        feedback("This task is unavailable.");
+                      });
                   },
                 },
               }),
@@ -416,6 +430,314 @@ function receiptHeading(item: InboxItem) {
   return item.title;
 }
 
+function ProviderFollowUp({ id, provider }: { id: string; provider: string }) {
+  const card = useContext(ConversationInbox).get(id);
+  const detail = useQuery({
+    ...inboxItemQuery(id),
+    enabled: !card,
+    refetchInterval: query => query.state.data?.status === "pending" ? 20_000 : false,
+  });
+  const status = (card?.item ?? detail.data)?.status;
+  return (
+    <div className="provider-follow-up">
+      <p>{status === "pending"
+        ? `${provider} is waiting for another response.`
+        : status === "answered"
+          ? "The next request was also answered."
+          : "Your response led to a follow-up request."}</p>
+      {status === "pending" && (
+        <button type="button" onClick={() => openAgents({ page: "item", id })}>
+          Review next request
+        </button>
+      )}
+    </div>
+  );
+}
+
+function EmailPreviewCard({
+  item,
+  feedback,
+}: {
+  item: InboxItem;
+  feedback: (text: string) => void;
+}) {
+  const preview = item.emailPreview!;
+  const editable =
+    item.status === "pending" || (item.status === "failed" && Boolean(preview.threadStale));
+  const [subject, setSubject] = useState(preview.subject);
+  const [body, setBody] = useState(preview.body);
+  const decide = useMutation({
+    mutationFn: (payload: InboxDecision) => decideItem(item.id, payload),
+    onSuccess: (_, payload) => {
+      if (payload.decision === "reject") feedback("Email proposal rejected.");
+      else if (payload.emailAction === "draft" || preview.mode === "draft" || !preview.allowSend)
+        feedback("Draft queued to save in Gmail.");
+      else feedback("Reply approved and queued to send.");
+    },
+  });
+
+  const canSend = preview.allowSend !== false;
+  const newRecipients = preview.newRecipients ?? [];
+  const editedEmail = { subject: subject.trim() || preview.subject, body: body.trim() || preview.body };
+
+  return (
+    <div className="email-preview-card" data-mode={preview.mode}>
+      <dl className="email-preview-headers">
+        <div>
+          <dt>From</dt>
+          <dd>{preview.account}</dd>
+        </div>
+        <div>
+          <dt>To</dt>
+          <dd>{preview.to.join(", ")}</dd>
+        </div>
+        {preview.cc && preview.cc.length > 0 && (
+          <div>
+            <dt>Cc</dt>
+            <dd>{preview.cc.join(", ")}</dd>
+          </div>
+        )}
+      </dl>
+
+      {newRecipients.length > 0 && (
+        <p className="email-preview-warning" role="alert">
+          New recipient not on the original thread: {newRecipients.join(", ")}
+        </p>
+      )}
+      {preview.threadStale && (
+        <p className="email-preview-warning" role="alert">
+          A newer reply arrived in this thread after this message was prepared. Review before sending.
+        </p>
+      )}
+
+      {editable ? (
+        <div className="email-preview-editor">
+          <label>
+            Subject
+            <input
+              aria-label="Email subject"
+              value={subject}
+              maxLength={240}
+              disabled={decide.isPending}
+              onChange={(e) => setSubject(e.target.value)}
+            />
+          </label>
+          <label>
+            Message
+            <textarea
+              aria-label="Email body"
+              rows={5}
+              maxLength={12000}
+              value={body}
+              disabled={decide.isPending}
+              onChange={(e) => setBody(e.target.value)}
+            />
+          </label>
+          <div className="actions">
+            {item.status === "failed" && preview.threadStale ? (
+              <>
+                {canSend && (
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={decide.isPending || !editedEmail.body}
+                    onClick={() =>
+                      decide.mutate({
+                        version: item.version,
+                        decision: "approve",
+                        emailAction: "send",
+                        editedEmail,
+                        forceStaleThread: true,
+                      })
+                    }
+                  >
+                    Send anyway
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={decide.isPending || !editedEmail.body}
+                  onClick={() =>
+                    decide.mutate({
+                      version: item.version,
+                      decision: "approve",
+                      emailAction: "draft",
+                      editedEmail,
+                    })
+                  }
+                >
+                  Save as Draft instead
+                </button>
+              </>
+            ) : (
+              <>
+                {preview.mode === "send" && canSend && (
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={decide.isPending || !editedEmail.body}
+                    onClick={() =>
+                      decide.mutate({
+                        version: item.version,
+                        decision: "approve",
+                        emailAction: "send",
+                        editedEmail,
+                      })
+                    }
+                  >
+                    Approve &amp; Send
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={preview.mode === "draft" || !canSend ? "primary" : undefined}
+                  disabled={decide.isPending || !editedEmail.body}
+                  onClick={() =>
+                    decide.mutate({
+                      version: item.version,
+                      decision: "approve",
+                      emailAction: "draft",
+                      editedEmail,
+                    })
+                  }
+                >
+                  {preview.mode === "send" && canSend ? "Save as Draft" : "Save Draft"}
+                </button>
+                <button
+                  type="button"
+                  disabled={decide.isPending}
+                  onClick={() => decide.mutate({ version: item.version, decision: "reject" })}
+                >
+                  Reject
+                </button>
+              </>
+            )}
+          </div>
+          {decide.error && <p role="alert">{decide.error.message}</p>}
+        </div>
+      ) : (
+        <div className="email-preview-readonly">
+          <p className="email-preview-subject">
+            <strong>{preview.subject}</strong>
+          </p>
+          <pre className="email-preview-body">{preview.body}</pre>
+          {preview.draftUrl && (
+            <a href={preview.draftUrl} target="_blank" rel="noopener noreferrer">
+              Open draft in Gmail ↗
+            </a>
+          )}
+          {preview.sentMessageId && <small role="status">Sent via Gmail</small>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EmailTeachControls({
+  item,
+  feedback,
+}: {
+  item: InboxItem;
+  feedback: (text: string) => void;
+}) {
+  const senderEmail = extractSenderEmail(item.emailMeta?.sender);
+  const memoryQuery = useQuery({
+    queryKey: memoryKey,
+    enabled: item.status === "rejected" && Boolean(senderEmail),
+    queryFn: async () => (await api.GET("/api/agents/memory")).data!,
+  });
+  const mute = useMutation({
+    mutationFn: (sender: string) =>
+      api.POST("/api/agents/memory/email-playbook/muted", { body: { sender } }),
+    onSuccess: (_, sender) => {
+      feedback(`Muted emails from ${sender}.`);
+      return queryClient.invalidateQueries({ queryKey: memoryKey });
+    },
+  });
+  const digestRule = useMutation({
+    mutationFn: (sender: string) =>
+      api.POST("/api/agents/memory/email-playbook/rules", {
+        body: {
+          label: `Digest ${sender}`,
+          match: { senders: [sender] },
+          action: "digest",
+        },
+      }),
+    onSuccess: (_, sender) => {
+      feedback(`Saved digest rule for ${sender}.`);
+      return queryClient.invalidateQueries({ queryKey: memoryKey });
+    },
+  });
+  const dismissSuggestion = useMutation({
+    mutationFn: (sender: string) =>
+      api.POST("/api/agents/memory/email-playbook/suggestions/dismiss", { body: { sender } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: memoryKey }),
+  });
+
+  const suggestion =
+    item.status === "rejected" && senderEmail
+      ? memoryQuery.data?.emailPlaybook.suggestedMutes?.find((s) => s.sender === senderEmail)
+      : undefined;
+  const busy = mute.isPending || digestRule.isPending || dismissSuggestion.isPending;
+  const error = mute.error ?? digestRule.error ?? dismissSuggestion.error;
+
+  function openCustomRuleInMain() {
+    selectChat("me");
+    setDraft(
+      "me",
+      senderEmail
+        ? `For incoming email from ${senderEmail}, `
+        : item.emailMeta?.subject
+          ? `For incoming email about “${item.emailMeta.subject}”, `
+          : "For incoming email, ",
+    );
+    openAgents({ page: "main", compose: true });
+  }
+
+  return (
+    <div className="email-teach-controls">
+      {suggestion && (
+        <div className="email-learning-prompt" role="status">
+          <span>
+            You’ve dismissed {suggestion.dismissals} emails from <strong>{suggestion.sender}</strong>. Mute this sender in Memory?
+          </span>
+          <div className="actions">
+            <button type="button" disabled={busy} onClick={() => mute.mutate(suggestion.sender)}>
+              Mute sender
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => dismissSuggestion.mutate(suggestion.sender)}
+            >
+              Not now
+            </button>
+          </div>
+        </div>
+      )}
+      <details className="teach-email-menu">
+        <summary>Teach 2do…</summary>
+        <div className="actions">
+          {senderEmail && (
+            <>
+              <button type="button" disabled={busy} onClick={() => mute.mutate(senderEmail)}>
+                Always ignore {senderEmail}
+              </button>
+              <button type="button" disabled={busy} onClick={() => digestRule.mutate(senderEmail)}>
+                Digest {senderEmail} instead
+              </button>
+            </>
+          )}
+          <button type="button" disabled={busy} onClick={openCustomRuleInMain}>
+            Create custom rule in Main…
+          </button>
+        </div>
+      </details>
+      {error && <small role="alert">{error.message}</small>}
+    </div>
+  );
+}
+
 export function InboxCard({
   item,
   detailed = false,
@@ -450,7 +772,7 @@ export function InboxCard({
     setDraft(id, "About “" + item.title + "” (" + item.id + "): ");
   }
   return (
-    <article data-item-id={item.id} className="proposal-card inbox-card" data-unread={!item.read}>
+    <article data-item-id={item.id} data-provider-request={item.elicitation ? true : undefined} className="proposal-card inbox-card" data-unread={!item.read}>
       <header>
         <button
           className="inbox-card-toggle"
@@ -458,6 +780,7 @@ export function InboxCard({
           aria-expanded={expanded}
           onClick={toggle}
         >
+          {item.elicitation?.provider === "Google Gmail" && <Mail size={15} aria-hidden="true" />}{" "}
           {compact && !expanded ? item.title : receiptHeading(item)}
         </button>
         <small className="receipt-status">
@@ -484,10 +807,16 @@ export function InboxCard({
             (!item.elicitation || item.body !== item.elicitation.message) && (
               <p className="receipt-reason">{item.body}</p>
             )}
-          {sourceLink && (
-            <a href={sourceLink} target="_blank" rel="noopener noreferrer">
-              Open source email in Gmail
-            </a>
+          {(sourceLink || item.emailMeta) && (
+            <div className="email-card-context">
+              {item.emailMeta?.sender && <small>From {item.emailMeta.sender}</small>}
+              {item.emailMeta?.subject && <small>Subject: {item.emailMeta.subject}</small>}
+              {sourceLink && (
+                <a href={sourceLink} target="_blank" rel="noopener noreferrer">
+                  Open source email in Gmail
+                </a>
+              )}
+            </div>
           )}
           {requestedAction && (
             <p role="status">
@@ -501,9 +830,18 @@ export function InboxCard({
               }
             </p>
           )}
-          {item.changes.length > 0 && <SavedProposalChanges item={item} />}
-          {item.answer && <p>Your answer · {item.answer}</p>}
-          {pending && (
+          {item.emailPreview && (
+            <EmailPreviewCard
+              key={item.id + ":" + item.version + ":" + item.status}
+              item={item}
+              feedback={setReceipt}
+            />
+          )}
+          {item.changes.length > 0 && !item.emailPreview && <SavedProposalChanges item={item} />}
+          {item.answer && !item.nextItemId && (item.elicitation
+            ? <p className="provider-outcome">{item.answer}</p>
+            : <p>Your answer · {item.answer}</p>)}
+          {pending && !item.emailPreview && (
             <DecisionControls
               key={item.id + ":" + item.version}
               item={item}
@@ -511,9 +849,7 @@ export function InboxCard({
             />
           )}
           {item.nextItemId && (
-            <button type="button" onClick={() => openAgents({ page: "item", id: item.nextItemId })}>
-              Continue with provider
-            </button>
+            <ProviderFollowUp id={item.nextItemId} provider={item.elicitation?.provider ?? "The provider"} />
           )}
           {item.replacementId && (
             <button
@@ -537,6 +873,9 @@ export function InboxCard({
                 </button>
               )}
           </div>
+          {(sourceLink || item.emailMeta) && (
+            <EmailTeachControls item={item} feedback={setReceipt} />
+          )}
         </>
       )}
       {error && <p role="alert">{error.message}</p>}

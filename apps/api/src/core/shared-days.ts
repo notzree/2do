@@ -4,6 +4,20 @@ import { emptyPage, writePage, type NotebookDoc } from "../interfaces/notebook.t
 import { frame, maxSharedBytes, packet, type ParagraphEdit } from "../interfaces/shared-day.ts";
 import { paragraphs, projection, syncProjection } from "./shared-day-document.ts";
 import { PlannerError } from "./planner.ts";
+import { constantTimeEqual, hmacHex } from "./constant-time.ts";
+
+export function signSharedInvite(secret: string, owner: string, day: string, nonce: string) {
+  return `${nonce}.${hmacHex(secret, `shared-day-invite:${owner}:${day}:${nonce}`)}`;
+}
+
+export function verifySharedInvite(secret: string, owner: string, day: string, token: string) {
+  const dot = token.indexOf(".");
+  if (dot <= 0) return false;
+  const nonce = token.slice(0, dot);
+  const mac = token.slice(dot + 1);
+  if (!/^[a-f0-9]{32}$/.test(mac)) return false;
+  return constantTimeEqual(hmacHex(secret, `shared-day-invite:${owner}:${day}:${nonce}`), mac);
+}
 
 import { readPresence, encodePresence, type Presence } from "./shared-presence.ts";
 
@@ -18,7 +32,10 @@ export class SharedDays {
   // Only live WebSocket writes reuse a document. Rollback-only agent previews
   // always read independently, and failed validation discards the candidate.
   private readonly active = new Map<string, { doc: Y.Doc; sizeBound: number }>();
-  constructor(private readonly ctx: DurableObjectState) {}
+  constructor(
+    private readonly ctx: DurableObjectState,
+    private readonly inviteSecret?: string,
+  ) {}
 
   // Run once from the Durable Object initialization gate, after the planner schema.
   // All DDL (including the marker table) is committed atomically on upgrade.
@@ -102,18 +119,26 @@ export class SharedDays {
   async addTask(notebook: Notebook, day: string, viewer: string, id: string, title: string) {
     this.requireRoom(day);
     if (this.hasReceipt(day, id, title)) return;
-    const current = notebook.readDay(day);
-    const next = writePage.parse({
-      ...current,
-      doc: { type: "doc", content: [...current.doc.content, { type: "taskRef", attrs: { id } }] },
-      newTasks: [{ id, title }],
-    });
-    if (new TextEncoder().encode(JSON.stringify(next)).length > maxSharedBytes)
-      throw new PlannerError(413, "Page is too large.");
-    await notebook.saveDay(day, next, () => {
-      this.authorize(day, viewer);
-      this.sql.exec("INSERT INTO shared_task_receipt(day,id,title) VALUES(?,?,?)", day, id, title);
-    });
+    const appendTask = (page: ReturnType<Notebook["readDay"]>) => {
+      const next = writePage.parse({
+        ...page,
+        doc: { type: "doc", content: [...page.doc.content, { type: "taskRef", attrs: { id } }] },
+        newTasks: [{ id, title }],
+      });
+      if (new TextEncoder().encode(JSON.stringify(next)).length > maxSharedBytes)
+        throw new PlannerError(413, "Page is too large.");
+      return next;
+    };
+    const next = appendTask(notebook.readDay(day));
+    await notebook.saveDay(
+      day,
+      next,
+      () => {
+        this.authorize(day, viewer);
+        this.sql.exec("INSERT INTO shared_task_receipt(day,id,title) VALUES(?,?,?)", day, id, title);
+      },
+      (latest) => (this.hasReceipt(day, id, title) ? null : appendTask(latest)),
+    );
   }
   requireRoom(day: string) {
     const room = this.sql
@@ -164,16 +189,23 @@ export class SharedDays {
     }
     return { doc };
   }
+  private closePeer(ws: WebSocket, code: number, reason: string) {
+    try {
+      ws.close(code, reason);
+    } finally {
+      this.disconnect(ws);
+    }
+  }
   private broadcast(day: string, data: ArrayBuffer, except?: WebSocket) {
     for (const peer of this.ctx.getWebSockets(day)) {
       if (peer === except || peer.readyState !== WebSocket.OPEN) continue;
       const { expires } = peer.deserializeAttachment() as Peer;
-      if (expires && expires <= Date.now()) peer.close(1008, "Sign in again");
+      if (expires && expires <= Date.now()) this.closePeer(peer, 4401, "Session refresh required");
       else {
         try {
           peer.send(data);
         } catch {
-          peer.close(1011, "Reconnect to sync");
+          this.closePeer(peer, 1011, "Reconnect to sync");
         }
       }
     }
@@ -269,8 +301,11 @@ export class SharedDays {
     const row = this.sql
       .exec<{ invite: string | null }>("SELECT invite FROM shared_day WHERE day=?", day)
       .one();
-    if (row.invite) return row.invite;
-    const token = crypto.randomUUID();
+    if (row.invite && (!this.inviteSecret || row.invite.includes("."))) return row.invite;
+    const nonce = row.invite ?? crypto.randomUUID();
+    const token = this.inviteSecret
+      ? signSharedInvite(this.inviteSecret, this.ctx.id.toString(), day, nonce)
+      : nonce;
     this.sql.exec("UPDATE shared_day SET invite=? WHERE day=?", token, day);
     return token;
   }
@@ -281,14 +316,14 @@ export class SharedDays {
     });
     for (const peer of this.ctx.getWebSockets(day)) {
       if ((peer.deserializeAttachment() as Peer).viewer !== this.ctx.id.toString())
-        peer.close(1008, "Page access revoked");
+        this.closePeer(peer, 1008, "Page access revoked");
     }
   }
   join(day: string, viewer: string, token: string) {
-    if (
-      !this.sql.exec("SELECT 1 FROM shared_day WHERE day=? AND invite=?", day, token).toArray()
-        .length
-    )
+    const row = this.sql
+      .exec<{ invite: string | null }>("SELECT invite FROM shared_day WHERE day=?", day)
+      .toArray()[0];
+    if (!row?.invite || !constantTimeEqual(row.invite, token))
       throw new PlannerError(403, "Invitation expired or invalid.");
     this.sql.exec("INSERT OR IGNORE INTO shared_day_member(day,viewer) VALUES(?,?)", day, viewer);
   }
@@ -323,25 +358,31 @@ export class SharedDays {
     return new Response(null, { status: 101, webSocket: client });
   }
   disconnect(ws: WebSocket) {
-    const peer = ws.deserializeAttachment() as Peer;
+    const peer = ws.deserializeAttachment() as Peer | null;
+    if (!peer) return;
     if (
       !this.ctx
         .getWebSockets(peer.day)
         .some((other) => other !== ws && other.readyState === WebSocket.OPEN)
     )
       this.active.delete(peer.day);
-    if (peer.presence)
+    if (peer.presence) {
+      ws.serializeAttachment({ ...peer, presence: undefined });
       this.broadcast(
         peer.day,
         packet(frame.awareness, encodePresence({ ...peer.presence, state: null })),
         ws,
       );
+    }
   }
   message(ws: WebSocket, message: string | ArrayBuffer) {
     const peer = ws.deserializeAttachment() as Peer;
     const { day, viewer } = peer;
     try {
-      if (peer.expires && peer.expires <= Date.now()) throw new PlannerError(403, "Sign in again");
+      if (peer.expires && peer.expires <= Date.now()) {
+        this.closePeer(ws, 4401, "Session refresh required");
+        return;
+      }
       this.authorize(day, viewer);
       if (typeof message === "string" || message.byteLength > maxSharedBytes + 1)
         throw new Error("Invalid frame");
@@ -416,7 +457,7 @@ export class SharedDays {
       if (accepted.update) this.broadcast(day, packet(frame.update, accepted.update));
       ws.send(packet(frame.ack));
     } catch (error) {
-      ws.close(1008, error instanceof PlannerError ? error.message : "Invalid notebook update");
+      this.closePeer(ws, 1008, error instanceof PlannerError ? error.message : "Invalid notebook update");
     }
   }
 }

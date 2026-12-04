@@ -14,7 +14,16 @@ export function plannerApi<E extends HonoEnv = HonoEnv>() {
 		if (error instanceof z.ZodError) return c.json({ error: z.prettifyError(error) }, 400);
 		if (error instanceof PlannerError || error instanceof HTTPException)
 			return c.json({ error: error.message }, error.status);
-		console.error("Planner request failed", error.name);
+		console.error(
+			JSON.stringify({
+				event: "planner_request_failed",
+				method: c.req.method,
+				path: c.req.path,
+				name: error.name,
+				message: error.message.slice(0, 500),
+				stack: error.stack?.split("\n").slice(0, 6).join("\n"),
+			}),
+		);
 		return c.json({ error: "Internal error" }, 500);
 	});
 	app.notFound((c) => c.json({ error: "Not found" }, 404));

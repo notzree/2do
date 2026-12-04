@@ -48,7 +48,7 @@ it("reads bounded batches, omits unknown and other planners' IDs, and works with
 	ids[1] = b.id;
 	ids[2] = a.id;
 	expect(await alice.summaries(...ids)).toEqual([
-		{ id: a.id, classification: "idle", types: [], prompts: [], inlays: [] },
+		{ id: a.id, revision: a.revision, classification: "idle", types: [], prompts: [], inlays: [] },
 	]);
 	expect(await bob.summaries(a.id)).toEqual([]);
 	expect((await alice.list([])).status).toBe(400);

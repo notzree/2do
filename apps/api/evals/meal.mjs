@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { ClefTaskClassifier } from "../src/classifiers/clef.ts";
-import { classificationThreshold } from "../src/interfaces/task-classifier.ts";
+import { ClefClassifier } from "../src/classifiers/clef.ts";
+import { classificationThreshold } from "../src/interfaces/core-classifier.ts";
 import { mealType } from "../src/plugins/meal.ts";
 
 // Synthetic planner entries. Each label says whether the author is having a meal.
@@ -31,7 +31,7 @@ const cases = [
 	["sweep the kitchen", false],
 ];
 
-const classifier = ClefTaskClassifier.using({
+const classifier = ClefClassifier.using({
 	run(model, payload) {
 		return new Response(
 			execFileSync("cf", ["ai", "run", model, "--body", JSON.stringify(payload)], {
@@ -45,7 +45,7 @@ const { instructions } = mealType.classification;
 const candidates = [{ typeId: mealType.id, instructions }];
 const results = [];
 for (const [title, expected] of cases) {
-	const [result] = await classifier.classify([{ taskId: title, title, candidates }]);
+	const [result] = await classifier.classify([{ id: title, kind: "task", rawInput: title, candidates }]);
 	const score = result.scores[mealType.id];
 	results.push({ title, expected, score, matched: score > classificationThreshold });
 }

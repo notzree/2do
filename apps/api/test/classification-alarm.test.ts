@@ -7,7 +7,7 @@ import {
 import { expect, it, vi } from "vite-plus/test";
 import { task } from "../src/interfaces/plan.ts";
 import { taskDetails } from "../src/interfaces/task-plugins.ts";
-import { ClefTaskClassifier } from "../src/classifiers/clef.ts";
+import { ClefClassifier } from "../src/classifiers/clef.ts";
 
 const dinner = "Get dinner at Nuri Village";
 async function fixture(mode: "hold" | "pass" | "fail") {
@@ -355,7 +355,7 @@ it("rolls back SQL changes when scheduling the capture or recovery alarm fails",
 it("passes the attempt deadline to each Clef call and skips later chunks after abort", async () => {
 	const controller = new AbortController();
 	let calls = 0;
-	const classifier = new ClefTaskClassifier(async ({ questions }, signal) => {
+	const classifier = new ClefClassifier(async ({ questions }, signal) => {
 		expect(signal).toBe(controller.signal);
 		calls++;
 		controller.abort();
@@ -368,7 +368,7 @@ it("passes the attempt deadline to each Clef call and skips later chunks after a
 		instructions: "Match",
 	}));
 	await expect(
-		classifier.classify([{ taskId: "one", title: "Sample", candidates }], controller.signal),
+		classifier.classify([{ id: "one", kind: "task", rawInput: "Sample", candidates }], controller.signal),
 	).rejects.toThrow();
 	expect(calls).toBe(1);
 });
@@ -388,4 +388,50 @@ it("recovers a missing alarm in a warm planner on an existing summary request", 
 	await hints.arrayBuffer();
 	await expect.poll(async () => (await f.read()).classification).toBe("idle");
 	expect(await f.stats()).toMatchObject({calls: 1, alarm: null});
+});
+
+it("isolates a failing alarm subsystem with backoff without dropping alarms for healthy subsystems", async () => {
+	const f = await fixture("pass");
+	const later = Date.now() + 60 * 60_000;
+	expect(
+		(
+			await f.call("reminders/" + crypto.randomUUID(), "PUT", {
+				title: "Healthy future reminder",
+				enabled: true,
+				trigger: { kind: "at", at: new Date(later).toISOString() },
+			})
+		).ok,
+	).toBe(true);
+	const locked = await (await f.call("tasks", "POST", {
+		id: f.id,
+		title: dinner,
+		schedule: { type: "day", date: "2026-11-23" },
+	})).json<{ id: string }>();
+	expect(
+		(await f.call("settings/carryover", "PUT", { enabled: true, timeZone: "UTC" })).ok,
+	).toBe(true);
+	await runInDurableObject(f.stub, async (instance, ctx) => {
+		// Force carryover due now against a calendar-deletion-locked task so carryover throws 409.
+		ctx.storage.kv.put("calendar:deleting:" + locked.id, 1);
+		ctx.storage.kv.put("planner:carryover", {
+			enabled: true,
+			timeZone: "UTC",
+			due: Date.parse("2026-11-24T06:00:00Z"),
+		});
+		await ctx.storage.deleteAlarm();
+		await instance.alarm!();
+		const backoff = ctx.storage.kv.get<Record<string, { attempts: number; until: number }>>("alarm:backoff");
+		expect(backoff?.carryover?.attempts).toBe(1);
+		expect(backoff?.carryover?.until).toBeGreaterThan(Date.now());
+		// The DO alarm MUST remain armed (not dropped) for retry + future reminder.
+		const armed = await ctx.storage.getAlarm();
+		expect(armed).toBe(backoff?.carryover?.until);
+
+		// Clearing the lock lets carryover succeed and clears its backoff, leaving the future reminder armed.
+		ctx.storage.kv.delete("calendar:deleting:" + locked.id);
+		ctx.storage.kv.put("alarm:backoff", { carryover: { attempts: 1, until: Date.now() - 1 } });
+		await instance.alarm!();
+		expect(ctx.storage.kv.get("alarm:backoff")).toBeUndefined();
+		expect(await ctx.storage.getAlarm()).toBeLessThanOrEqual(later);
+	});
 });

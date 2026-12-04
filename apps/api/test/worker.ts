@@ -1,9 +1,21 @@
 // The Worker under test mounts the app's Durable Objects directly, without Flue's build output.
 import { UserPlanner as Planner } from "../src/user-planner.ts";
 import type { EffectHandler } from "../src/interfaces/plugin-workflows.ts";
-import type { TaskClassifier } from "../src/interfaces/task-classifier.ts";
+import type { CoreClassifier } from "../src/interfaces/core-classifier.ts";
 
 export class UserPlanner extends Planner {
+  protected override createRoutineSources() {
+    const sources = super.createRoutineSources();
+    sources.set("fixture-second-mailbox", {
+      kind:"email.received", authorized: epoch => epoch === 1,
+      execute: async ({id,instructions}) => {
+        const key = "test:run/" + id;
+        const count = this.ctx.storage.kv.get<{count:number}>(key)?.count ?? 0;
+        this.ctx.storage.kv.put(key, {count:count + 1, instructions});
+      },
+    });
+    return sources;
+  }
 	protected override createExtractor(): import("../src/extractors/clairic.ts").TitleExtractor | undefined {
 		const kv = this.ctx.storage.kv;
 		if (!kv.get("test:title-extractor") && !kv.get("test:task-time")) return;
@@ -11,13 +23,19 @@ export class UserPlanner extends Planner {
 			if (fields.some((field) => field.path === "scheduled_date")) {
 				kv.put("test:timing-input", { title, fields, referenceDate });
 				const taskTitle = title.split("\n\nCalendar reference: ")[0].slice("Task title: ".length);
-				return kv.get<Record<string, Record<string, number | string>>>("test:task-time")?.[taskTitle] ?? {};
+				const timing = kv.get<Record<string, Record<string, number | string>>>("test:task-time")?.[taskTitle] ?? {};
+				const extra = fields.filter(f => f.path.startsWith("subtype_"));
+				if (extra.length) {
+					kv.put("test:extraction-input", { title: taskTitle, fields });
+					while (kv.get("test:title-extractor") === "hold") await scheduler.wait(10, { signal });
+				}
+				return {...timing, ...Object.fromEntries(extra.filter(f => f.instructions.includes("Foods or dishes")).map(f => [f.path, ["salmon","rice"]]))};
 			}
 			if (fields.some(f => f.path === "parent" || f.path === "children"))
 				return kv.get<Record<string, string | string[]>>("test:outline") ?? {};
 			kv.put("test:extraction-input", { title, fields });
 			while (kv.get("test:title-extractor") === "hold") await scheduler.wait(10, { signal });
-			return { foods: ["salmon", "rice"] };
+			return kv.get<Record<string, string | number | string[]>>("test:goal-values") ?? { foods: ["salmon", "rice"] };
 		};
 	}
 	protected override createEffects(): ReadonlyMap<string, EffectHandler> {
@@ -32,7 +50,7 @@ export class UserPlanner extends Planner {
 		}]]);
 	}
 
-	protected override createClassifier(): TaskClassifier | undefined {
+	protected override createClassifier(): CoreClassifier | undefined {
 		if (this.ctx.storage.kv.get("test:no-classifier")) return;
 		return {
 			classify: async (inputs, signal) => {
@@ -44,12 +62,13 @@ export class UserPlanner extends Planner {
 					if (kv.get("test:provider") === "fail") throw new Error("Test provider unavailable");
 				}
 				const forcedType = kv.get<string>("test:winning-subtype");
-				return inputs.map(({ taskId, title, candidates }) => ({
-					taskId,
+				if (kv.get("test:trace-classifier")) kv.put("test:classification-input", inputs);
+				return inputs.map(({ id, rawInput, candidates }) => ({
+					id,
 					scores: Object.fromEntries(
 						candidates.map(({ typeId }) => [
 							typeId,
-							(forcedType ? typeId === forcedType : title.includes("Get dinner at Nuri Village")) ? 0.99 : 0.1,
+							(forcedType ? typeId === forcedType : rawInput.includes("Get dinner at Nuri Village")) ? 0.99 : 0.1,
 						]),
 					),
 				}));

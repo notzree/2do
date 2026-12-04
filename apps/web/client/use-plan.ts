@@ -31,6 +31,9 @@ export function usePlan(enabled = true) {
         await Promise.all([
           client.invalidateQueries({ queryKey: planKey }),
           client.invalidateQueries({ queryKey: ["planner", "reports"] }),
+          client.invalidateQueries({ queryKey: ["planner", "calendar-change"] }),
+          client.invalidateQueries({ queryKey: ["planner", "overview"] }),
+          client.invalidateQueries({ queryKey: ["planner", "reminders"] }),
         ]);
       }
 			return data?.revision ?? 0;
@@ -57,7 +60,10 @@ export function usePlan(enabled = true) {
 			return false;
 		}
 	}
-	const edgeRevision = query.data && { expectedRevision: String(query.data.revision) };
+	const latestEdgeRevision = () => {
+		const current = client.getQueryData<typeof query.data>(planKey) ?? query.data;
+		return current ? { expectedRevision: String(current.revision) } : undefined;
+	};
 	return {
 		data: query.data,
 		error: (mutation.error ?? query.error)?.message ?? "",
@@ -76,9 +82,19 @@ export function usePlan(enabled = true) {
 				return result;
 			},
 			addDependency: (from: string, to: string) =>
-				run({ kind: "dependency" }, () => api.PUT("/api/dependencies/{from}/{to}", { params: { path: { from, to }, query: edgeRevision } })),
+				run({ kind: "dependency" }, () => api.PUT("/api/dependencies/{from}/{to}", { params: { path: { from, to }, query: latestEdgeRevision() } })),
 			removeDependency: (from: string, to: string) =>
-				run({ kind: "dependency" }, () => api.DELETE("/api/dependencies/{from}/{to}", { params: { path: { from, to }, query: edgeRevision } })),
+				run({ kind: "dependency" }, () => api.DELETE("/api/dependencies/{from}/{to}", { params: { path: { from, to }, query: latestEdgeRevision() } })),
 		},
 	};
+}
+
+export function useCalendarRange(from:string,to:string,active:boolean){
+  const client=useQueryClient();
+  useQuery({queryKey:["planner","calendar-range",from,to],enabled:active,staleTime:60_000,queryFn:async({signal})=>{
+    const {data}=await api.POST("/api/planning/calendar-range",{params:{query:{from,to}},signal});
+    const cached=client.getQueryData<ReturnType<typeof plan.parse>>(planKey);
+    if(data && (!cached || data.revision>cached.revision))await client.invalidateQueries({queryKey:planKey});
+    return data?.revision??0;
+  }});
 }

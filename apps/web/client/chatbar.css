@@ -386,14 +386,6 @@
 		transform: translateY(0);
 	}
 }
-@media (min-width: 70rem) {
-	.notebook-main:has(~ .copilot) {
-		margin-right: var(--chat-width);
-	}
-	.copilot {
-		box-shadow: none;
-	}
-}
 @media (max-width: 32rem) {
 	#root:has(> .copilot) > :is(.mobile-bar, .notebook-side, .notebook-main, .side-backdrop) {
 		visibility: hidden;

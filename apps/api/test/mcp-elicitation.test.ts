@@ -155,3 +155,52 @@ it("follows a connector form through its durable URL card and verifies the provi
     answer: expect.stringContaining("still disconnected"),
   });
 });
+
+it("permits loopback http consent URLs when explicitly registered in consentOrigins while blocking non-loopback http (M16)", async () => {
+  const handler = createMcpHandler(() => {
+    const s = new Server({ name: "fixture", version: "1" }, { capabilities: { tools: {} } });
+    s.setRequestHandler("tools/call", ({ params }) =>
+      inputRequired({
+        requestState: "opaque-token",
+        inputRequests: {
+          input: inputRequired.elicitUrl({
+            url: String(params.arguments?.target),
+            message: "Connect locally",
+          }),
+        },
+      }),
+    );
+    return s;
+  });
+  const baseProvider: ElicitingProvider = {
+    id: "fixture",
+    name: "Fixture provider",
+    endpoint: new URL("https://fixture.internal/mcp"),
+    tools: new Map([["connect", { replay: "read-only", fields: new Set<string>() }]]),
+    consentOrigins: new Set(["http://localhost:5173", "http://example.com"]),
+    fetch: (input, init) => handler.fetch(new Request(input, init)),
+  };
+  const allowed = await runElicitingTool(baseProvider, {
+    workflow: "fixture",
+    tool: "connect",
+    args: { target: "http://localhost:5173/settings?connect=gmail" },
+  });
+  expect(allowed).toMatchObject({
+    kind: "question",
+    view: { mode: "url", host: "localhost:5173" },
+  });
+  await expect(
+    runElicitingTool(baseProvider, {
+      workflow: "fixture",
+      tool: "connect",
+      args: { target: "http://localhost:5174/settings" },
+    }),
+  ).rejects.toThrow(/destination/);
+  await expect(
+    runElicitingTool(baseProvider, {
+      workflow: "fixture",
+      tool: "connect",
+      args: { target: "http://example.com/settings" },
+    }),
+  ).rejects.toThrow(/destination/);
+});

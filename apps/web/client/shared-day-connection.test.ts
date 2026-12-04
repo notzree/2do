@@ -165,3 +165,86 @@ it("offers the online editor with a warning when browser storage never finishes 
   expect(unavailable).toHaveBeenCalledWith(true);
   expect(Wire.instances).toHaveLength(1);
 });
+
+it("probes /session and reconnects on code 4401, terminating only when /session denies access (H2)", async () => {
+  vi.stubGlobal("indexedDB", { open: () => ({}) });
+  const wire = start();
+  wire.open();
+  wire.receive(frame.vector, Y.encodeStateVector(new Y.Doc()));
+  wire.readyState = 3;
+  wire.onclose?.({ code: 4401 });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(Wire.instances).toHaveLength(2);
+  expect(statuses).not.toContain("Access or edit rejected");
+
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 401 }));
+  const second = Wire.instances[1];
+  second.open();
+  second.readyState = 3;
+  second.onclose?.({ code: 4401 });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(statuses.at(-1)).toBe("Access or edit rejected");
+  expect(Wire.instances).toHaveLength(2);
+});
+
+it("flushes edits on visibilitychange and pagehide and prevents unload while edits are unacknowledged (H14)", () => {
+  const open: { onerror?: () => void } = {};
+  vi.stubGlobal("indexedDB", { open: () => open });
+  const docTarget = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal("document", docTarget);
+  const wire = start();
+  open.onerror!();
+  wire.open();
+  wire.receive(frame.vector, Y.encodeStateVector(new Y.Doc()));
+  wire.receive(frame.ack);
+
+  // Idle & acknowledged: beforeunload must not prompt.
+  const idleUnload = new Event("beforeunload", { cancelable: true });
+  win.dispatchEvent(idleUnload);
+  expect(idleUnload.defaultPrevented).toBe(false);
+
+  // Queued edit flushes immediately on visibilitychange when hidden.
+  const updatesBefore = wire.kinds().filter((k) => k === frame.update).length;
+  room.doc.getXmlFragment("default").insert(0, [new Y.XmlElement("paragraph")]);
+  docTarget.hidden = true;
+  docTarget.dispatchEvent(new Event("visibilitychange"));
+  expect(wire.kinds().filter((k) => k === frame.update).length).toBe(updatesBefore + 1);
+
+  // While unacknowledged, beforeunload prevents unload; after ack, it does not.
+  const pendingUnload = new Event("beforeunload", { cancelable: true });
+  win.dispatchEvent(pendingUnload);
+  expect(pendingUnload.defaultPrevented).toBe(true);
+  wire.receive(frame.ack);
+  const ackedUnload = new Event("beforeunload", { cancelable: true });
+  win.dispatchEvent(ackedUnload);
+  expect(ackedUnload.defaultPrevented).toBe(false);
+
+  // pagehide also flushes queued edits immediately.
+  const updatesBeforePagehide = wire.kinds().filter((k) => k === frame.update).length;
+  room.doc.getXmlFragment("default").insert(0, [new Y.XmlElement("paragraph")]);
+  win.dispatchEvent(new Event("pagehide"));
+  expect(wire.kinds().filter((k) => k === frame.update).length).toBe(updatesBeforePagehide + 1);
+});
+
+it("ignores non-binary, empty, and malformed WebSocket frames without throwing (M20)", () => {
+  vi.stubGlobal("indexedDB", { open: () => ({}) });
+  const wire = start();
+  wire.open();
+  wire.receive(frame.vector, Y.encodeStateVector(new Y.Doc()));
+  expect(() =>
+    wire.onmessage?.({ data: "unexpected-text" as unknown as ArrayBuffer }),
+  ).not.toThrow();
+  expect(() => wire.onmessage?.({ data: new ArrayBuffer(0) })).not.toThrow();
+  // Corrupt Yjs update & awareness payloads should be caught without breaking the handler.
+  expect(() =>
+    wire.receive(frame.update, new Uint8Array([0xff, 0xff, 0xff, 0xff, 0xff])),
+  ).not.toThrow();
+  expect(() =>
+    wire.receive(frame.awareness, new Uint8Array([0xff, 0xff, 0xff])),
+  ).not.toThrow();
+
+  // Valid frames after malformed ones still work.
+  wire.receive(frame.references);
+  expect(references).toHaveBeenCalledTimes(2);
+});

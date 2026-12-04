@@ -4,6 +4,13 @@ import { timeZone } from "./plan.ts";
 const localTime = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 const minutes = z.int().min(0).max(43200);
 export const reminderTrigger = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("gmail"),
+    condition: z.string().trim().min(1).max(500),
+    matchBy: z.enum(["meaning", "subject"]).optional(),
+    instruction: z.string().trim().min(1).max(2000),
+    action: z.enum(["notify", "notify-fixed", "propose-task"]),
+  }),
   z.strictObject({ kind: z.literal("at"), at: z.iso.datetime({ offset: true }) }),
   z.strictObject({ kind: z.literal("before"), anchor: z.enum(["start", "due"]), minutes }),
   z.strictObject({ kind: z.literal("due-tasks"), minutes }),
@@ -20,6 +27,13 @@ export const reminderTrigger = z.discriminatedUnion("kind", [
   }),
 ]);
 export type ReminderTrigger = z.infer<typeof reminderTrigger>;
+// Old clients serialized source subscriptions as reminder triggers. Normalize
+// them here so the scheduler deals only with clocks and external occurrences.
+export function routineEventKind(trigger: ReminderTrigger) {
+  if (trigger.kind === "routine") return "schedule.fired";
+  if (trigger.kind === "gmail") return "email.received";
+}
+
 export const reminderInput = z
   .strictObject({
     title: z.string().trim().min(1).max(240),
@@ -36,6 +50,8 @@ export type ReminderInput = z.infer<typeof reminderInput>;
 export const reminderRule = reminderInput.safeExtend({
   id: z.uuid(),
   nextAt: z.number().nullable(),
+  managed:z.boolean().optional(),
+  deliveryNote:z.string().optional(),
 });
 export type ReminderRule = z.infer<typeof reminderRule>;
 export const reminderSettings = z
@@ -43,6 +59,9 @@ export const reminderSettings = z
     timeZone,
     paused: z.boolean(),
     dayTime: localTime,
+    eventLead: minutes.nullable().optional(),
+    deadlineLead: minutes.nullable().optional(),
+    taskLead: minutes.nullable().optional(),
     quietStart: localTime.nullable(),
     quietEnd: localTime.nullable(),
   })

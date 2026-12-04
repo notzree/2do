@@ -14,6 +14,33 @@ export const inboxStatus = z.enum([
   "failed",
   "undone",
 ]);
+export const inboxEmailMeta = z.object({
+  sender: z.string().optional(),
+  subject: z.string().optional(),
+  provider: z.string().optional(),
+});
+export type InboxEmailMeta = z.infer<typeof inboxEmailMeta>;
+
+export const inboxEmailPreview = z.object({
+  account: z.string(),
+  mode: z.enum(["draft", "send"]),
+  to: z.array(z.string().min(1).max(320)).min(1).max(20),
+  cc: z.array(z.string().min(1).max(320)).max(20).default([]),
+  subject: z.string().max(240),
+  body: z.string().max(12_000),
+  threadId: z.string().max(200).optional(),
+  inReplyTo: z.string().max(320).optional(),
+  references: z.array(z.string().max(320)).max(20).optional(),
+  expectedThreadCount: z.int().nonnegative().optional(),
+  newRecipients: z.array(z.string()).default([]),
+  draftId: z.string().optional(),
+  draftUrl: z.string().optional(),
+  sentMessageId: z.string().optional(),
+  threadStale: z.boolean().optional(),
+  allowSend: z.boolean().default(true),
+});
+export type InboxEmailPreview = z.infer<typeof inboxEmailPreview>;
+
 export const inboxItem = z.object({
   id: z.string(),
   kind: z.enum(["proposal", "question", "notification"]),
@@ -39,6 +66,8 @@ export const inboxItem = z.object({
   expiresAt: z.iso.datetime().optional(),
   answer: z.string().optional(),
   source: z.string().optional(),
+  emailMeta: inboxEmailMeta.optional(),
+  emailPreview: inboxEmailPreview.optional(),
 });
 export const inboxCounts = z.object({
   unread: z.number().int(),
@@ -54,12 +83,15 @@ export const inboxEffect = z.enum([
   "local-delete",
   "workflow",
   "settings",
+  "external-draft",
   "external",
 ]);
+export const approvalOrigin = z.enum(["chat", "scheduled", "email"]);
+export type ApprovalOrigin = z.infer<typeof approvalOrigin>;
 export const approvalRule = z.strictObject({
   effect: inboxEffect,
   mode: z.enum(["ask", "allow"]),
-  origin: z.enum(["chat", "scheduled"]),
+  origin: approvalOrigin,
   operations: z.array(z.string().min(1).max(100)).min(1).max(64).optional(),
   resourceIds: z.array(z.string().min(1).max(300)).min(1).max(128).optional(),
   maxResources: z.int().min(1).max(10000).optional(),
@@ -75,6 +107,14 @@ export const inboxDecision = z.strictObject({
   elicitation: elicitationReply.optional(),
   decision: z.enum(["approve", "reject", "answer", "revise"]),
   answer: z.string().trim().min(1).max(2000).optional(),
+  emailAction: z.enum(["draft", "send"]).optional(),
+  editedEmail: z
+    .strictObject({
+      subject: z.string().trim().min(1).max(240),
+      body: z.string().trim().min(1).max(12_000),
+    })
+    .optional(),
+  forceStaleThread: z.boolean().optional(),
 });
 export const inboxMark = z
   .strictObject({ read: z.boolean().optional(), archived: z.boolean().optional() })

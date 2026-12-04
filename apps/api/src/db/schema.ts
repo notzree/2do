@@ -68,13 +68,16 @@ export const subtypes = sqliteTable(
 export const jobs = sqliteTable(
 	"task_classification",
 	{
-		taskId: taskReference().primaryKey(),
+		jobId: integer().primaryKey(),
+		taskId: text().unique().references(() => tasks.id, { onDelete: "cascade" }),
+		goalId: text().unique().references(() => plannerGoals.id, { onDelete: "cascade" }),
+		capture: text({ mode: "json" }).$type<import("../interfaces/core-type.ts").TaskCaptureContext | import("../interfaces/core-type.ts").GoalCaptureContext>(),
 		token: text().notNull(),
 		rawInput: text(),
 		due: integer(),
 		attempts: integer().notNull().default(0),
 	},
-	(t) => [index("task_classification_due").on(t.due)],
+	(t) => [index("task_classification_due").on(t.due), check("classification_owner", sql`(${t.taskId} IS NULL) <> (${t.goalId} IS NULL)`)],
 );
 
 export const days = sqliteTable("day_page", {
@@ -225,8 +228,11 @@ export type InboxDocument = {
 	title: string; body: string; choices?: string[];
 	changes?: import("../interfaces/agent-inbox.ts").InboxChange[];
 	conversation?: string; taskId?: string; reminderId?: string; source?: string; answer?: string; expiresAt?:string;
+	emailMeta?: import("../interfaces/agent-inbox.ts").InboxEmailMeta;
+	emailPreview?: import("../interfaces/agent-inbox.ts").InboxEmailPreview;
 	elicitation?:import("../interfaces/elicitation.ts").ElicitationView;
 	continuation?:import("../interfaces/elicitation.ts").McpContinuation;
+  mailResult?: import("../interfaces/gmail-search.ts").ApprovedMailResult;
 	nextItemId?:string; providerAnswer?:import("../interfaces/elicitation.ts").ElicitationReply;
 	command?: InboxCommand; authorization?: string; replaces?:string; replacementId?:string;
 };

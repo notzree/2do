@@ -9,6 +9,7 @@ import { frame, packet } from "@2do/api/shared-day";
 
 export type SyncStatus = "Connecting" | "Offline" | "Saving" | "Saved" | "Access or edit rejected";
 const network = Symbol("shared-day-network");
+const backup = Symbol("shared-day-backup");
 
 // Keep the y-indexeddb database name and update format so existing offline
 // edits survive the upgrade. A failed database transaction must never hold up
@@ -48,8 +49,8 @@ function openBackup(name: string, doc: Y.Doc, restored: () => void, unavailable:
       if (stopped) return;
       try {
         doc.transact(() => {
-          for (const bytes of read.result) Y.applyUpdate(doc, new Uint8Array(bytes), append);
-        }, append);
+          for (const bytes of read.result) Y.applyUpdate(doc, new Uint8Array(bytes), backup);
+        }, backup);
         store.clear();
         store.add(Y.encodeStateAsUpdate(doc));
       } catch {
@@ -59,7 +60,7 @@ function openBackup(name: string, doc: Y.Doc, restored: () => void, unavailable:
   }
 
   function append(bytes: Uint8Array, origin: unknown) {
-    if (origin === append || stopped) return;
+    if (origin === backup || stopped) return;
     try {
       const tx = transaction();
       tx.objectStore("updates").add(bytes);
@@ -120,6 +121,8 @@ export class SharedDayConnection {
   private live = false;
   private closed = false;
   private backupSettled = false;
+  private backupDown = false;
+  private dirtyOffline = false;
   private revealed = false;
   private attempts = 0;
   constructor(
@@ -132,7 +135,11 @@ export class SharedDayConnection {
   ) {
     this.doc.getXmlFragment("default");
     this.doc.on("update", (bytes: Uint8Array, origin: unknown) => {
-      if (origin === network || !this.live || this.closed) return;
+      if (origin === network || this.closed) return;
+      if (!this.live) {
+        if (origin !== backup) this.dirtyOffline = true;
+        return;
+      }
       this.queue.push(bytes);
       this.status("Saving");
       this.timer ??= setTimeout(() => this.flush(), 65);
@@ -157,6 +164,7 @@ export class SharedDayConnection {
     const backupState = (unavailable: boolean) => {
       if (this.closed) return;
       this.backupSettled = true;
+      this.backupDown = unavailable;
       backupUnavailable(unavailable);
       this.reveal();
     };
@@ -167,6 +175,10 @@ export class SharedDayConnection {
       () => backupState(true),
     );
     window.addEventListener("online", this.online);
+    window.addEventListener("pagehide", this.pageHide);
+    window.addEventListener("beforeunload", this.beforeUnload);
+    if (typeof document !== "undefined")
+      document.addEventListener("visibilitychange", this.visibilityChange);
     this.connect();
   }
   private reveal() {
@@ -184,6 +196,18 @@ export class SharedDayConnection {
     if (this.closed || this.socket || this.probe) return;
     clearTimeout(this.retry);
     void this.reconnect();
+  };
+  private pageHide = () => {
+    this.flush();
+  };
+  private visibilityChange = () => {
+    if (typeof document !== "undefined" && document.hidden) this.flush();
+  };
+  private beforeUnload = (event: BeforeUnloadEvent) => {
+    this.flush();
+    if (this.queue.length > 0 || this.outstanding > 0 || (this.dirtyOffline && this.backupDown)) {
+      event.preventDefault();
+    }
   };
   private send(kind: number, data?: Uint8Array) {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(packet(kind, data));
@@ -231,25 +255,33 @@ export class SharedDayConnection {
     };
     ws.onmessage = (event) => {
       if (this.closed || ws !== this.socket) return;
+      if (!(event.data instanceof ArrayBuffer) || event.data.byteLength < 1) return;
       const kind = new Uint8Array(event.data, 0, 1)[0],
         bytes = new Uint8Array(event.data, 1);
-      if (kind === frame.update) {
-        Y.applyUpdate(this.doc, bytes, network);
-      } else if (kind === frame.vector) {
-        this.live = true;
-        this.attempts = 0;
-        this.reveal();
-        this.referencesChanged();
-        this.outstanding++;
-        this.send(frame.update, Y.encodeStateAsUpdate(this.doc, bytes));
-        this.send(frame.awareness, encodeAwarenessUpdate(this.awareness, [this.doc.clientID]));
-      } else if (kind === frame.ack) {
-        this.outstanding = Math.max(0, this.outstanding - 1);
-        if (!this.queue.length && !this.outstanding) this.status("Saved");
-      } else if (kind === frame.awareness) {
-        applyAwarenessUpdate(this.awareness, bytes, network);
-      } else if (kind === frame.references) {
-        this.referencesChanged();
+      try {
+        if (kind === frame.update) {
+          Y.applyUpdate(this.doc, bytes, network);
+        } else if (kind === frame.vector) {
+          this.live = true;
+          this.attempts = 0;
+          this.reveal();
+          this.referencesChanged();
+          this.outstanding++;
+          this.send(frame.update, Y.encodeStateAsUpdate(this.doc, bytes));
+          this.send(frame.awareness, encodeAwarenessUpdate(this.awareness, [this.doc.clientID]));
+        } else if (kind === frame.ack) {
+          this.outstanding = Math.max(0, this.outstanding - 1);
+          if (!this.queue.length && !this.outstanding) {
+            this.dirtyOffline = false;
+            this.status("Saved");
+          }
+        } else if (kind === frame.awareness) {
+          applyAwarenessUpdate(this.awareness, bytes, network);
+        } else if (kind === frame.references) {
+          this.referencesChanged();
+        }
+      } catch {
+        // Ignore malformed frames so a bad packet cannot break the live connection handler.
       }
     };
     ws.onclose = (event) => {
@@ -273,6 +305,11 @@ export class SharedDayConnection {
         this.status("Access or edit rejected");
         return;
       }
+      if (event.code === 4401) {
+        this.status("Offline");
+        void this.reconnect();
+        return;
+      }
       this.status("Offline");
       this.retry = setTimeout(
         () => void this.reconnect(),
@@ -282,6 +319,10 @@ export class SharedDayConnection {
   }
   destroy() {
     window.removeEventListener("online", this.online);
+    window.removeEventListener("pagehide", this.pageHide);
+    window.removeEventListener("beforeunload", this.beforeUnload);
+    if (typeof document !== "undefined")
+      document.removeEventListener("visibilitychange", this.visibilityChange);
     this.flush();
     this.closed = true;
     this.probe?.abort();

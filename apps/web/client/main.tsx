@@ -1,4 +1,8 @@
 import "./style.css";
+import {Backlog} from "./planning-workspace.tsx";
+import {OverviewPage} from "./overview-page.tsx";
+import {NotebookReminderStatus} from "./item-reminder.tsx";
+import {FindTime} from "./find-time.tsx";
 import { currentAgents, notebookReturnHref, openAgents, returnToNotebook } from "./agents-navigation.ts";
 import { AgentsWorkspaceView } from "./agents-workspace.tsx";
 import { LazyChatbar } from "./lazy-chatbar.tsx";
@@ -7,7 +11,8 @@ import { selectChat, newSideChat, captureChatTask, useChats, chatClient } from "
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { WorkspaceCommandEvent } from "./agent-workspace.ts";
 import { recoverDeviceSubmissions } from "./device-delivery.ts";
-import { queryClient, getVerifiedScope } from "./query.ts";
+import { queryClient, useVerifiedScope } from "./query.ts";
+import { ErrorBoundary } from "./error-boundary.tsx";
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import type { Plan, Task } from "@2do/api/plan";
 import { flushSync } from "react-dom";
@@ -42,14 +47,14 @@ import {
   Keyboard,
   Sparkles,
 } from "lucide-react";
-import { TaskList, type ListActions } from "./agenda.tsx";
+import { type ListActions } from "./agenda.tsx";
 import { WorkspaceCommands, type CommandScope } from "./workspace-commands.tsx";
 import { useInboxCounts } from "./agent-inbox-api.ts";
 import { TaskInspector } from "./task-dialog.tsx";
 import { usePlannerTaskHints } from "./task-summary-api.ts";
 import { WeekTaskHints } from "./task-hints.tsx";
 import { usePlannerKeys } from "./vim.ts";
-import { planQuery, usePlan } from "./use-plan.ts";
+import { planQuery, usePlan,useCalendarRange } from "./use-plan.ts";
 import { Settings } from "./settings.tsx";
 import { sections, type Section } from "./settings-sections.ts";
 import { useReportSettings } from "./plugin-report-api.ts";
@@ -63,7 +68,7 @@ function readLocation() {
   const segment = url.pathname.split("/")[2];
   const params = url.searchParams;
   const settings = segment === "settings";
-  const view = views.find((v) => v === (settings ? params.get("from") : segment)) ?? "week";
+  const view = segment==="week" && params.get("backlog")==="1" ? "backlog" : views.find((v) => v === (settings ? params.get("from") : segment)) ?? "week";
   const section = settings
     ? (sections.find((s) => s.id === params.get("section"))?.id ?? "appearance")
     : null;
@@ -96,7 +101,7 @@ function LocalClock() {
 const weekRange = new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric" });
 
 function plannerHref(view: View, date: Date, focused: boolean, filter: SubtypeFilter) {
-  return withSubtypeFilter("/app/" + (focused && view === "week" ? "day" : view) + "?date=" + dayKey(date), filter);
+  return withSubtypeFilter("/app/" + (view==="backlog" ? "week" : focused && view === "week" ? "day" : view) + "?date=" + dayKey(date) + (view==="backlog"?"&backlog=1":""), filter);
 }
 
 function NotebookControls({ view, focused, today, shift, commands, inspect, inspectorOpen, filterControl }: {
@@ -133,7 +138,9 @@ function WeekHeading({ days, focused, tasks, selectedDate, weekStart, navigate, 
 }) {
   const start = days[0], end = days[days.length - 1];
   const scheduled = filter.ids.length ? tasks : tasks?.filter((t) => days.some((d) => onDay(t, d)));
-  const open = scheduled?.filter((t) => !t.completed).length ?? 0;
+  const work=scheduled?.filter(t=>t.kind==="task")??[];
+  const events=scheduled?.filter(t=>t.kind==="event").length??0;
+  const open=work.filter(t=>!t.completed).length;
   const range = focused ? formatDate(start, { weekday: "long", month: "short", day: "numeric" })
     : weekRange.formatRange(start, end);
   const week = "Week " + weekOfMonth(selectedDate, weekStart);
@@ -154,12 +161,13 @@ function WeekHeading({ days, focused, tasks, selectedDate, weekStart, navigate, 
         </ol>
       </nav>
       <div className="notebook-title-row"><h1>{range}</h1>{controls}</div>
-      {scheduled && <p className="week-meta">{open} open {open === 1 ? "task" : "tasks"} <i>·</i> {scheduled.length - open} done</p>}
+      {scheduled && <p className="week-meta">{open} open {open === 1 ? "task" : "tasks"} <i>·</i> {work.length - open} done{events>0 && <> <i>·</i> {events} {events===1?"event":"events"}</>}</p>}
     </div>
   );
 }
 
 type NotebookProps = {
+  backlogOpen:boolean;
   view: View;
   date: Date;
   days: Date[];
@@ -183,12 +191,12 @@ type NotebookProps = {
 };
 
 function WeekEntries({ days, focused, prefs, selectDay, go, shift, focusTarget, finishFocus, filter, changeFilter,
-  actions, hints, showLoose, setShowLoose }: Pick<NotebookProps,
+  actions, hints }: Pick<NotebookProps,
     "days" | "focused" | "prefs" | "selectDay" | "go" | "shift" | "focusTarget" | "finishFocus" | "filter" | "changeFilter"> & {
-    actions: ListActions; hints: ReturnType<typeof usePlannerTaskHints>; showLoose: boolean; setShowLoose: (open: boolean) => void;
+    actions: ListActions; hints: ReturnType<typeof usePlannerTaskHints>;
   }) {
   const filtering = filter.ids.length > 0;
-  const { visible, groups, loose } = hints;
+  const { visible, groups } = hints;
   return (
     <RecoveryRange from={dayKey(days[0])} to={dayKey(offsetDay(days[days.length-1],1))}><WeekTaskHints hints={hints} showErrors={!filtering}>
       {filtering ? <>
@@ -211,13 +219,6 @@ function WeekEntries({ days, focused, prefs, selectDay, go, shift, focusTarget, 
           />
         ))}
       </Suspense>}
-      {!focused && loose.length > 0 && (
-        <details className="unscheduled" data-contents-label="Unscheduled" open={showLoose}
-          onToggle={event => setShowLoose(event.currentTarget.open)}>
-          <summary>Unscheduled · {loose.length}</summary>
-          <TaskList tasks={loose} {...actions} />
-        </details>
-      )}
     </WeekTaskHints></RecoveryRange>
   );
 }
@@ -225,14 +226,16 @@ function WeekEntries({ days, focused, prefs, selectDay, go, shift, focusTarget, 
 function Notebook(props: NotebookProps) {
   const { view, date, days, focused, prefs, actions, error, go, navigateParent, shift,
     commands, inspect, inspectorOpen, renderFooter, openSettings, filter, changeFilter } = props;
-  const [showLoose, setShowLoose] = useState(true);
+  const {backlogOpen}=props;
   const filtering = filter.ids.length > 0;
   const tasks = actions?.plan.tasks ?? [];
   const hints = usePlannerTaskHints({
     days: view === "week" ? days : [], tasks, filter,
-    includeUnscheduled: view === "week" && !focused && (showLoose || filtering),
+    includeUnscheduled: view === "week" && !focused && (backlogOpen || filtering),
     calendar: view === "calendar" ? { date, weekStart: prefs.weekStart } : undefined,
   });
+  const rangeDays=view==="calendar"?monthDays(date,prefs.weekStart):days;
+  useCalendarRange(dayKey(rangeDays[0]),dayKey(offsetDay(rangeDays[rangeDays.length-1],1)),tasks.some(t=>!!t.recurrence));
   const { visible } = hints;
   const clearFilter = () => changeFilter(noSubtypeFilter);
   const entries = useRef<HTMLDivElement>(null);
@@ -263,10 +266,15 @@ function Notebook(props: NotebookProps) {
       <div className="paper notebook-page">
         <WeekHeading days={days} selectedDate={date} weekStart={prefs.weekStart} focused={focused}
           tasks={actions && (!filtering || !hints.loading) ? visible : undefined} navigate={navigateParent} controls={controls} filter={filter} />
+        {!focused && <div className="week-backlog">
+          <button type="button" aria-expanded={backlogOpen} aria-controls="week-backlog-content" onClick={()=>go(backlogOpen?"week":"backlog",date)}>Backlog · {visible.filter(t=>t.kind==="task"&&!t.completed&&!t.schedule&&!t.currentDay&&!t.workSessions?.length).length}</button>
+          {backlogOpen && actions && <Backlog plan={{...actions.plan,tasks:visible}} date={dayKey(date)} inspect={actions.open}/>}
+        </div>}
+        {focused && actions && <FindTime date={dayKey(date)} workspace={{plan:actions.plan,mutate:actions.mutate,inspect:actions.open}}/>}
         <PageContents key={(focused ? "day-" : "week-") + dayKey(days[0])} content={entries} focused={focused} />
         <div ref={entries} className="notebook-entries">
           {status}
-          {actions && <WeekEntries {...props} actions={actions} hints={hints} showLoose={showLoose} setShowLoose={setShowLoose} />}
+          {actions && <WeekEntries {...props} actions={actions} hints={hints} />}
         </div>
       </div>
     </main>
@@ -335,26 +343,8 @@ function openRequestedTask(taskId: string | undefined, cached: Plan | undefined,
   return cached ? inspect(cached) : queryClient.fetchQuery(planQuery).then(inspect);
 }
 
-function PlannerView({
-  prefs,
-  change,
-}: {
-  prefs: Preferences;
-  change: (patch: Partial<Preferences>) => void;
-}) {
-  const [{ view, date, section, focused, filter }, setLocation] = useState(readLocation);
-  const agents=currentAgents();
-  useReportSettings();
-  const settingsOpen = !agents && section !== null;
-  const inboxCounts = useInboxCounts();
-  useEffect(() => {
-    const target = new URLSearchParams(window.location.search).get("inbox");
-    if (target) openAgents({page:"item",id:target},true);
-  }, []);
-  const panel = useWorkspacePanels((s) => s.activePanel);
-  const [palette, setPalette] = useState<CommandScope | null>(null);
-  const { data, error, busy, mutate } = usePlan(!agents || !!palette || panel?.kind === "task");
-  const captureTarget = useRef<string | null>(null);
+function useCommandPalette(){
+  const [palette,setPalette]=useState<CommandScope|null>(null);
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
@@ -366,6 +356,46 @@ function PlannerView({
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
+  return [palette,setPalette] as const;
+}
+function usePushDestination(){
+  useEffect(() => {
+    const target = new URLSearchParams(window.location.search).get("inbox");
+    const task=new URLSearchParams(location.search).get("task");
+    if(task){void Promise.resolve(openRequestedTask(task,undefined,id=>setActivePanel({kind:"task",id,graph:false}))).catch(()=>{});return;}
+    if (target) openAgents({page:"item",id:target},true);
+  }, []);
+}
+
+function executeNavigation(command:Command,nav:{view:View;date:Date;focused:boolean;go:(view:View,date:Date,focused?:boolean,requestFocus?:boolean)=>void;chat:()=>void;settings:()=>void}){
+  if(command==="agents")return openAgents();
+  if(command==="settings")return nav.settings();
+  if(command==="copilot")return nav.chat();
+  if(command==="today")return nav.go(nav.view,new Date(),nav.focused);
+  if(command==="nextDay" || command==="nextWeek" || command==="nextMonth")return nav.go(nav.view,nextDate(nav.date,command),nav.focused,true);
+  if(command==="previousDay" || command==="previousWeek" || command==="previousMonth")return nav.go(nav.view,previousDate(nav.date,command),nav.focused,true);
+  nav.go(command,nav.date,false,true);
+}
+
+function PlannerView({
+  prefs,
+  change,
+}: {
+  prefs: Preferences;
+  change: (patch: Partial<Preferences>) => void;
+}) {
+  const [{ view:destination, date, section, focused, filter }, setLocation] = useState(readLocation);
+  const backlogOpen=destination==="backlog";
+  const view=backlogOpen?"week":destination;
+  const agents=currentAgents();
+  useReportSettings();
+  const settingsOpen = !agents && section !== null;
+  const inboxCounts = useInboxCounts();
+  usePushDestination();
+  const panel = useWorkspacePanels((s) => s.activePanel);
+  const [palette,setPalette]=useCommandPalette();
+  const { data, error, busy, mutate } = usePlan(!agents || !!palette || panel?.kind === "task");
+  const captureTarget = useRef<string | null>(null);
   const days = view === "week" && !focused ? weekDays(date, prefs.weekStart) : [date];
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const origin = useRef<HTMLElement | null>(null);
@@ -411,26 +441,8 @@ function PlannerView({
     setFocusTarget(null);
     setLocation({ view, date, section: nextSection, focused, filter });
   }
-  function runCommand(command: Command) {
-    if (command === "agents") return openAgents();
-    if (command === "settings") return openSettings();
-    if (command === "today") return go(view, new Date(), focused);
-    if (command === "nextDay" || command === "nextWeek" || command === "nextMonth") {
-      const target = nextDate(date, command);
-      go(view, target, focused, true);
-      return;
-    }
-    if (
-      command === "previousDay" ||
-      command === "previousWeek" ||
-      command === "previousMonth"
-    ) {
-      const target = previousDate(date, command);
-      go(view, target, focused, true);
-      return;
-    }
-    if (command === "copilot") return openNotebookChat();
-    go(command, date, false, true);
+  function runCommand(command:Command){
+    executeNavigation(command,{view,date,focused,go,chat:openNotebookChat,settings:openSettings});
   }
   function openNotebookChat() {
     const task = document.activeElement?.closest<HTMLElement>("[data-task], .embedded.taskRef");
@@ -484,7 +496,7 @@ function PlannerView({
     captureTarget.current = dateKey;
     go("week", date, view === "week" && focused, true, noSubtypeFilter);
   }
-  const plannerScope = getVerifiedScope();
+  const plannerScope = useVerifiedScope();
   useEffect(() => {
     if (!plannerScope) return;
     const recover = () => { void recoverDeviceSubmissions(plannerScope,chatClient).catch(()=>{}); };
@@ -519,7 +531,7 @@ function PlannerView({
         selectChat(action.chatId); break;
       case "commands": setPalette("commands"); break;
       case "capture": startCapture(); break;
-      case "week":
+      case "backlog": case "overview": case "week":
       case "calendar": go(action.command, action.date ? new Date(action.date + "T00:00:00") : date); break;
       case "editSelection": case "undoDraft": case "redoDraft": reply(false); return;
       default: runCommand(action.command);
@@ -594,8 +606,11 @@ function PlannerView({
           {renderFooter("Ready")}
         </>
     );
+    if(view==="overview")return <><OverviewPage date={date} weekStart={prefs.weekStart} inspect={openTask}/>{renderFooter("Ready")}</>;
+
     return (
         <Notebook
+          backlogOpen={backlogOpen}
           filter={filter}
           changeFilter={changeFilter}
           view={view}
@@ -644,12 +659,24 @@ function PlannerView({
         pendingReview={inboxCounts.data?.needsAction ?? 0} agents={agents}
         prefs={prefs}
       />
-      {renderWorkspace()}
-      {renderPanel()}
+      <NotebookReminderStatus active={!agents && !section}>
+        <ErrorBoundary
+          label="This view"
+          resetKey={agents ? `agents:${agents.page}:${agents.id ?? ""}` : section ? `settings:${section}` : `${view}:${dateKey}`}
+        >
+          {renderWorkspace()}
+        </ErrorBoundary>
+        <ErrorBoundary label="Panel" resetKey={panel?.kind === "task" ? `task:${panel.id}` : panel?.kind ?? "none"}>
+          {renderPanel()}
+        </ErrorBoundary>
+      </NotebookReminderStatus>
       {palette && <WorkspaceCommands scope={palette} review={()=>openAgents({page:"attention"})} prefs={prefs} tasks={data?.tasks ?? []}
         close={() => setPalette(null)} run={runCommand} help={() => openSettings("keybinds")}
         capture={startCapture}
-        inspect={(task) => actions?.open(task)} />}
+        inspect={(task) => {
+          if (section || agents) go(view, date, focused);
+          actions?.open(task);
+        }} />}
     </NotebookNavigation.Provider>
   );
 }

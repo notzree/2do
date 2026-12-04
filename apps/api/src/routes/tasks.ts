@@ -1,5 +1,6 @@
 import { extractTaskTime } from "../extractors/task-time.ts";
-import { extractSubtasks } from "../extractors/subtasks.ts";
+import { CoreInput } from "../interfaces/core-type.ts";
+import { parsePlannerInput } from "../core/core-capture.ts";
 import type { TitleExtractor } from "../extractors/clairic.ts";
 
 import { taskObservationsHeader } from "../interfaces/plugin-reports.ts";
@@ -18,7 +19,7 @@ import { jsonLimits } from "./json-body.ts";
 import { actionId, workflowCommand, workflowReceipt } from "../interfaces/plugin-workflows.ts";
 import type { Planner } from "../core/planner.ts";
 import { HTTPException } from "hono/http-exception";
-import type { TaskClassification } from "../core/task-classification.ts";
+import type { CoreClassification } from "../core/task-classification.ts";
 import type { PlannerCaller } from "./review.ts";
 import { sameTime } from "../interfaces/review.ts";
 import { deleteTaskReceipt } from "../interfaces/notebook.ts";
@@ -135,7 +136,7 @@ export const taskOperations = {
 		operationId: "createTask",
 		method: "post",
 		path: "/api/tasks",
-		summary: "Create a task, optionally splicing it before or after an anchor",
+		summary: "Create a task or event. Fixed intervals accept offset timestamps or local timestamps with a timeZone. Set reminder in the same request for an item alert.",
 		"x-mcp": true,
 		middleware: jsonLimits(),
 		request: { body: jsonBody(named(createTask, "CreateTask")) },
@@ -319,9 +320,10 @@ export function plannerRoutes(
 	planner: Planner,
 	plugins: TaskPlugins,
 	commit: CommitTaskWrite,
-	classification: TaskClassification | undefined,
+	classification: CoreClassification | undefined,
 	calendarStatus: (id: string) => string,
 	extract?: TitleExtractor,
+	emailProvenance?: (id: string) => import("../interfaces/task-plugins.ts").TaskEmailProvenance[],
 ) {
 	const app = new OpenAPIHono<PlannerCaller>();
 	const op = taskOperations;
@@ -347,17 +349,17 @@ export function plannerRoutes(
 	app.openapi(op.listTasks, (c) => c.json(planner.plan(), 200));
 	app.openapi(op.createTask, async (c) => {
 		const input = c.req.valid("json");
-		const [outline, timing] = await Promise.all([
-			input.kind === "task" ? extractSubtasks(extract, input.title) : undefined,
-			input.schedule === undefined || input.due === undefined || input.durationMinutes === undefined
-				? extractTaskTime(extract, input.title, {
-					...input.titleContext,
-					timeZone: input.titleContext?.timeZone ?? planner.titleZone(),
-					durationMinutes: input.durationMinutes,
-				})
-				: undefined,
-		]);
-		return c.json(await commit(() => planner.createOutline(input, outline, undefined, timing, c.env?.captureDate)), 201);
+		const raw = input.rawInput ?? input.title;
+		const deferred = !!extract && classification?.deferCapture(input.kind);
+		const parsed = deferred ? undefined : await parsePlannerInput(new CoreInput(input.kind, raw), {
+			...input.titleContext, timeZone: input.timeZone ?? input.titleContext?.timeZone ?? planner.titleZone(),
+			splitOutline: true, durationMinutes: input.durationMinutes,
+			skipTiming: input.schedule !== undefined && input.due !== undefined && input.durationMinutes !== undefined,
+		}, [], extract);
+		const fields = parsed?.coreParsed();
+		return c.json(await commit(() => planner.createOutline(input, fields?.outline, input.rawInput, fields, c.env?.captureDate, {
+			extractCore: !!deferred || !extract,
+		})), 201);
 	});
 	app.openapi(op.getTask, (c) => c.json(planner.get(c.req.valid("param").id), 200));
 	app.openapi(op.updateTask, async (c) => {
@@ -365,7 +367,10 @@ export function plannerRoutes(
 		const patch = c.req.valid("json");
 		const previous = planner.get(id);
 		const calendar = calendarStatus(id);
-		const timing = previous.revision === patch.revision && patch.title && patch.title !== previous.title &&
+		const deferred = !!extract && (patch.title !== undefined && patch.title !== previous.title || patch.kind !== undefined && patch.kind !== previous.kind) &&
+			calendar !== "imported" && !(c.env?.fromAgent && (calendar === "linked" || calendar === "conflict")) &&
+			classification?.deferCapture(patch.kind ?? previous.kind);
+		const timing = !deferred && previous.revision === patch.revision && patch.title && patch.title !== previous.title &&
 			calendar !== "imported" && !(c.env?.fromAgent && (calendar === "linked" || calendar === "conflict")) &&
 			((patch.due === undefined && !previous.due) ||
 				(patch.schedule === undefined && (!previous.schedule || previous.schedule.type === "day")) ||
@@ -393,13 +398,20 @@ export function plannerRoutes(
 			}
 			const reports = plugins.workflows.reports;
 			const previouslyMeasured = reports.hasObservations(id);
-			const updated = planner.update(id, patch, timing);
+			const updated = planner.update(id, patch, timing, {
+				extractCore: (!!deferred || !extract) && calendar !== "imported" && !(c.env?.fromAgent && (calendar === "linked" || calendar === "conflict")),
+			});
 			return { updated, measured: previouslyMeasured || reports.hasObservations(id) };
 		});
 		c.header(taskObservationsHeader, measured ? "1" : "0");
 		return c.json(updated, 200);
 	});
-	app.openapi(op.readTaskDetails, (c) => c.json(plugins.details(c.req.valid("param").id), 200));
+	app.openapi(op.readTaskDetails, (c) => {
+		const id = c.req.valid("param").id;
+		const details = plugins.details(id);
+		const provenance = emailProvenance?.(id);
+		return c.json(provenance?.length ? { ...details, emailProvenance: provenance } : details, 200);
+	});
 	app.openapi(op.writeTaskSubtype, async (c) => {
 		const { id, typeId } = c.req.valid("param");
 		return c.json(await commit(() => plugins.write(id, typeId, c.req.valid("json"))), 200);

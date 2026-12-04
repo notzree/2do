@@ -201,3 +201,17 @@ it("carries an undated child of a completed parent and respects an independently
     carriedFrom: ["2026-12-01"],
   });
 });
+
+it("skips a calendar-deletion-locked task instead of rolling back carryover for the whole day (M8)", async () => {
+  const { stub, call } = fixture();
+  const locked = crypto.randomUUID(),
+    normal = crypto.randomUUID();
+  await call("tasks", "POST", { id: locked, title: "Locked task", schedule: { type: "day", date: "2026-12-01" } });
+  await call("tasks", "POST", { id: normal, title: "Normal task", schedule: { type: "day", date: "2026-12-01" } });
+  await runInDurableObject(stub, (_, ctx) => {
+    ctx.storage.kv.put("calendar:deleting:" + locked, 1);
+  });
+  expect(await call("days/2026-12-02/carryover", "POST")).toMatchObject({ moved: 1 });
+  expect(await call("tasks/" + normal)).toMatchObject({ currentDay: "2026-12-02" });
+  expect(await call("tasks/" + locked)).toMatchObject({ currentDay: "2026-12-01" });
+});

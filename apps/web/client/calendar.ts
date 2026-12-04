@@ -24,6 +24,7 @@ export function onDay(task: Task, day: Date) {
 	return !isCarryoverShadow(task, date) && scheduledOnDay(task, day);
 }
 export function scheduledOnDay(task:Task,day:Date) {
+	if(task.workSessions?.some(b=>dayKey(new Date(b.start))<=dayKey(day) && new Date(b.end).getTime()>new Date(day.getFullYear(),day.getMonth(),day.getDate()).getTime())) return true;
 	const s=task.schedule;
 	if (!s) return false;
 	if (s.type === "day") {
@@ -52,7 +53,7 @@ export function monthDays(date: Date, weekStart: WeekStart = 0) {
 	);
 }
 
-export const views = ["week", "calendar"] as const;
+export const views = ["week", "calendar", "backlog", "overview"] as const;
 export type View = (typeof views)[number];
 export const formatDate = (date: Date, options: Intl.DateTimeFormatOptions) =>
 	date.toLocaleDateString(undefined, options);
@@ -118,4 +119,12 @@ export function dueLabel(task:Task) {
 	const timed=due.type==="time";
 	const overdue=task.kind === "task" && !task.completed && (timed ? Date.parse(due.at)<Date.now() : due.date<dayKey(new Date()));
 	return (task.kind === "event" ? "Deadline " : overdue?"Overdue · ":"Due ")+(timed?new Date(due.at).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):due.date);
+}
+
+export function prerequisitePending(task:Task,now=new Date()){
+  if(task.completed)return false;
+  if(task.kind!=="event")return true;
+  if(task.schedule?.type==="fixed")return Date.parse(task.schedule.end)>+now;
+  if(task.schedule?.type==="day")return (task.schedule.endDateExclusive??dayKey(offsetDay(new Date(task.schedule.date+"T00:00:00"),1)))>dayKey(now);
+  return !task.due || (task.due.type==="time"?Date.parse(task.due.at)>+now:task.due.date>=dayKey(now));
 }

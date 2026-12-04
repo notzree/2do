@@ -1,4 +1,4 @@
-import { rememberChatEditor } from "./agent-editor.ts";
+import { forgetChatEditor, rememberChatEditor } from "./agent-editor.ts";
 import { carryOver } from "./carryover.tsx";
 import type { Task } from "@2do/api/plan";
 import { useStore } from "zustand";
@@ -36,14 +36,15 @@ import {
 	ArrowUp,
 	ArrowDown,
 } from "lucide-react";
-import { type NotebookDoc } from "@2do/api/notebook";
+import { carryoverBlocksPlugin, notebookDocument, syncCarryoverBlocks } from "./carryover-blocks.ts";
 import { uploadImage } from "./upload-image.ts";
 import { dayBuffer, type DayBuffer } from "./day-buffer.ts";
-import { editorExtensions, notebookDocument } from "./editor-extensions.ts";
+import { editorExtensions } from "./editor-extensions.ts";
 import { beginNotebookInsert, bindNotebookEditorEvents, NotebookVim, type EditorMode } from "./editor-navigation.ts";
 import { addLine, deleteEmptyLine, lineStart, motion, moveLine, removeDeletedTask } from "./editor-keys.ts";
 import { dayKey, formatDate, isCarryoverShadow } from "./calendar.ts";
 import { RecoverySummary } from "./recovery.tsx";
+import {FindTime} from "./find-time.tsx";
 import { DayHeading } from "./day-heading.tsx";
 import { notebookDayTasks } from "./notebook-day-tasks.ts";
 import { CarryoverShadow } from "./carryover-shadow.tsx";
@@ -100,7 +101,7 @@ export function DayEditor({
 		[buffer],
 	);
 	const error = state.error ?? page.error?.message;
-	const { scheduled, nested, carried } = notebookDayTasks(actions.plan.tasks, day, refs);
+	const { scheduled, nested, carried, carryoverBlocks } = notebookDayTasks(actions.plan.tasks, day, refs);
 	return (
 		<article
 			className="day-sheet"
@@ -111,7 +112,7 @@ export function DayEditor({
 			onFocusCapture={onSelect}
 			aria-label={formatDate(day, { dateStyle: "full" })}
 		>
-			{focused ? <RecoverySummary day={dayKey(day)} /> : <DayHeading day={day} vim={vim} toggleFocus={toggleFocus} />}
+			{focused ? <RecoverySummary day={dayKey(day)} /> : <DayHeading day={day} vim={vim} toggleFocus={toggleFocus} action={<FindTime date={date} compact workspace={{plan:actions.plan,mutate:actions.mutate,inspect:actions.open}}/>} />}
 			{focused && (carried.length > 0 || scheduled.length > 0) && <h2 className="day-section-title" data-contents-label="Tasks" tabIndex={-1}>Tasks</h2>}
 			{carried.map(task =>
 				<CarryoverShadow key={task.id} task={task} day={date} />
@@ -127,6 +128,7 @@ export function DayEditor({
 					bindings={bindings}
 					actions={actions}
 					nested={nested}
+					carryoverBlocks={carryoverBlocks}
 					toggleFocus={toggleFocus}
 					onFocusRequested={onFocusRequested}
 					shiftPeriod={shiftPeriod}
@@ -163,32 +165,38 @@ export function DayEditor({
 
 function OpenSharedDay({ buffer, date }: { buffer: DayBuffer; date: string }) {
 	const [error, setError] = useState("");
+	const [opening, setOpening] = useState(false);
 	async function open() {
+		if (opening) return;
+		setOpening(true);
+		setError("");
 		try {
 			const scope = getVerifiedScope();
 			if (!scope) throw new Error("Reload to verify the active planner.");
+			await buffer.flush();
+			if (buffer.hasChanges || buffer.getState().status !== "Saved")
+				throw new Error("Save this draft before opening the shared editor.");
 			const { data } = await api.POST("/api/shared-days/{owner}/{day}/open", {
 				params: { path: { owner: "me", day: date } },
 				headers: { "X-Planner-Scope": scope },
 			});
-			await buffer.flush();
-			if (buffer.hasChanges || buffer.getState().status !== "Saved")
-				throw new Error("Save this draft before opening the shared editor.");
 			if (data) location.assign("/app/shared/" + data.owner + "/" + date);
 		} catch (reason) {
 			setError(reason instanceof Error ? reason.message : "Could not open the shared editor.");
+		} finally {
+			setOpening(false);
 		}
 	}
 	return (
 		<>
-			<button type="button" onClick={() => void open()}>Open shared editor</button>
+			<button type="button" disabled={opening} onClick={() => void open()}>Open shared editor</button>
 			{error && <p role="alert">{error}</p>}
 		</>
 	);
 }
 
 function modeOf(editor: Editor): Mode {
-	return editor.storage.vimMode.state.mode === "normal" ? "Normal" : "Insert";
+	return editor.storage.vimMode?.state.mode === "normal" ? "Normal" : "Insert";
 }
 
 const uploadPositions = new Plugin<Map<object, number>>({
@@ -213,12 +221,12 @@ const WritingPlugins = Extension.create({
 		};
 	},
 	addProseMirrorPlugins() {
-		return [uploadPositions, slashPlugin];
+		return [uploadPositions, slashPlugin, carryoverBlocksPlugin];
 	},
 });
 
 function WritingSurface({
-	buffer, nested,
+	buffer, nested, carryoverBlocks,
 	vim,
 	bindings,
 	actions,
@@ -228,6 +236,7 @@ function WritingSurface({
 }: EditorNavigationProps & {
 	buffer: DayBuffer;
 	nested: Map<string, Task[]>;
+	carryoverBlocks: string[];
 	vim: boolean;
 	bindings: Bindings;
 	actions: ListActions;
@@ -251,14 +260,14 @@ function WritingSurface({
 	const extensions = useMemo(
 		() => [
 			...editorExtensions(),
-			NotebookVim.configure({ deleteTask: (id) => {
+			...(vim ? [NotebookVim.configure({ deleteTask: (id) => {
 				const task = latest.current.actions.plan.tasks.find(item => item.id === id);
 				if (task && isCarryoverShadow(task, buffer.date)) return;
 				void latest.current.actions.mutate.deleteTask(id);
-			} }),
+			} })] : []),
 			WritingPlugins.configure({}),
 		],
-		[buffer],
+		[buffer, vim],
 	);
 
 	function syncView(view: EditorView) {
@@ -306,11 +315,23 @@ function WritingSurface({
 				);
 			}
 			if (view.isDestroyed) {
-				const doc = buffer.get().page!.doc;
-				buffer.change({
-					...doc,
-					content: [...doc.content, ...images.map((node) => node.toJSON()), { type: "paragraph" }],
-				});
+				const live = editorRef.current;
+				if (live && !live.isDestroyed) {
+					const liveImages = images.map((node) =>
+						live.view.state.schema.nodes.image.create(node.attrs),
+					);
+					live.view.dispatch(
+						live.view.state.tr.insert(live.view.state.selection.to, liveImages),
+					);
+					return;
+				}
+				const doc = buffer.get().page?.doc;
+				if (doc) {
+					buffer.change({
+						...doc,
+						content: [...doc.content, ...images.map((node) => node.toJSON()), { type: "paragraph" }],
+					});
+				}
 				return;
 			}
 			const anchors: Map<object, number> = uploadPositions.getState(view.state)!;
@@ -375,12 +396,7 @@ function WritingSurface({
 						slashKeyDown(view, event, opts.slashActions)
 					)
 						return true;
-					if (!opts.vim) {
-						if (currentMode === "Normal" && editor) {
-							editor.commands.enterInsertMode();
-						}
-						return false;
-					}
+					if (!opts.vim) return false;
 					const titleCaret = titleCaretForKey(event.key);
 					if (currentMode === "Insert") {
 						if (event.ctrlKey || event.altKey || event.metaKey || !titleCaret) return false;
@@ -456,12 +472,13 @@ function WritingSurface({
 						const task = opts.actions.plan.tasks.find((item) => item.id === node.attrs.id);
 						if (task) {
 							if (key === "x" && (task.kind === "event" || isCarryoverShadow(task, buffer.date))) return true;
-							if (key === "x")
+							if (key === "x") {
+								if (opts.actions.busy) return true;
 								void opts.actions.mutate.updateTask(task.id, {
 									revision: task.revision,
 									completed: !task.completed,
 								});
-							else opts.actions.open(task, node.type.name === "graphRef");
+							} else opts.actions.open(task, node.type.name === "graphRef");
 						}
 						return true;
 					}
@@ -480,7 +497,7 @@ function WritingSurface({
 			},
 			onUpdate({ editor, transaction }) {
 				buffer.change(
-					notebookDocument(editor.state.doc) as NotebookDoc,
+					notebookDocument(editor.state),
 					transaction.getMeta("newTask"),
 					transaction.getMeta("newGoal"),
 				);
@@ -492,12 +509,17 @@ function WritingSurface({
 					syncView(editor.view);
 			},
 		},
-		[buffer],
+		[extensions],
 	);
+
+	useLayoutEffect(() => {
+		if (tiptapEditor) syncCarryoverBlocks(tiptapEditor.view, carryoverBlocks);
+	}, [tiptapEditor, carryoverBlocks]);
 
 	useLayoutEffect(() => {
 		editorRef.current = tiptapEditor;
 		return () => {
+			if (tiptapEditor) forgetChatEditor(tiptapEditor);
 			editorRef.current = null;
 		};
 	}, [tiptapEditor]);
@@ -509,13 +531,13 @@ function WritingSurface({
 	useEffect(() => {
 		if (!tiptapEditor) return;
 		return bindNotebookEditorEvents(tiptapEditor.view, (nextMode) => {
-			if (nextMode === "Normal" && latest.current.vim) tiptapEditor.commands.enterNormalMode();
-			else tiptapEditor.commands.enterInsertMode();
+			if (nextMode === "Normal") tiptapEditor.commands.enterNormalMode?.();
+			else tiptapEditor.commands.enterInsertMode?.();
 		});
 	}, [tiptapEditor]);
 	useEffect(() => {
 		if (!onFocusRequested || !tiptapEditor) return;
-		if (vim && modeOf(tiptapEditor) !== "Normal") {
+		if (vim && tiptapEditor.storage.vimMode && modeOf(tiptapEditor) !== "Normal") {
 			// Entering Normal normally backs up one character. Navigation keeps the destination caret.
 			const selection = tiptapEditor.state.selection;
 			tiptapEditor
@@ -531,10 +553,6 @@ function WritingSurface({
 		tiptapEditor.view.dispatch(tiptapEditor.state.tr.scrollIntoView());
 		onFocusRequested();
 	}, [onFocusRequested, tiptapEditor, vim]);
-	useEffect(() => {
-		if (vim || !tiptapEditor || modeOf(tiptapEditor) !== "Normal") return;
-		tiptapEditor.commands.enterInsertMode();
-	}, [vim, tiptapEditor]);
 
 	return (
 		<div
@@ -613,7 +631,9 @@ function WritingSurface({
 							view.state.selection.$from.parent.content.size
 						)
 							addLine(view);
-						tiptapEditor.chain().focus().enterInsertMode().insertContent("/").run();
+						const chain = tiptapEditor.chain().focus();
+						chain.enterInsertMode?.();
+						chain.insertContent("/").run();
 					}}
 				>
 					<Plus size={16} />

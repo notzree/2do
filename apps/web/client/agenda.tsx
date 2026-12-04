@@ -1,3 +1,4 @@
+import {prerequisitePending} from "./calendar.ts";
 import { useRef, useState, type FormEvent } from "react";
 import type { Plan, Task } from "@2do/api/plan";
 import { dayKey, formatDate, onDay, timeRange, dueLabel, scheduledOnDay } from "./calendar.ts";
@@ -47,8 +48,10 @@ export function TaskList({
           const allChildren = plan.tasks.filter((t) => t.parentId === task.id);
           const waiting = plan.edges
             .filter((e) => e.to === task.id)
-            .map((e) => plan.tasks.find((t) => t.id === e.from)!)
-            .filter((t) => !t.completed);
+            .flatMap((e) => {
+              const pre = plan.tasks.find((t) => t.id === e.from);
+              return pre && prerequisitePending(pre) ? [pre] : [];
+            });
           const context =
             task.parentId && task.parentId !== embeddedParent && !ids.has(task.parentId)
               ? plan.tasks.find((t) => t.id === task.parentId)?.title
@@ -92,6 +95,8 @@ export function TaskList({
                 <div className="task-copy">
                   <TaskHints
                     task={task}
+                    update={mutate.updateTask}
+                    busy={busy}
                     subtasks={allChildren}
                     inspect={() => open(task)}
                     meta={meta}

@@ -2,7 +2,7 @@ import { defineMcpConnection } from "@flue/runtime";
 
 import type { ChatCalendar } from "../agents/chat-calendar.ts";
 
-export type AgentTurn = { mailGeneration?:string; mailRequest?:string; usedMail?:boolean; calendar?: ChatCalendar; origin?: "chat" | "scheduled"; submission: string; replaces?: string; acknowledgementsOnly?: boolean };
+export type AgentTurn = { mailGeneration?:string; mailPage?:number; mailRequest?:string; usedMail?:boolean; calendar?: ChatCalendar; origin?: "chat" | "scheduled"; submission: string; replaces?: string; acknowledgementsOnly?: boolean };
 
 export const acknowledgementToolError = "This turn can only acknowledge the update.";
 

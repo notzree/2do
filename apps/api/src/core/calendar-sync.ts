@@ -48,6 +48,7 @@ export class PlannerCalendars {
   constructor(
     private store: PlannerStore,
     private planner: Planner,
+    private onIcalUid?: (taskId: string, account: string, icalUid: string) => void,
   ) {}
   private apply<T>(fn: () => T) {
     this.processingImport = true;
@@ -67,6 +68,7 @@ export class PlannerCalendars {
     if (
       previous.kind !== task.kind ||
       previous.title !== task.title ||
+      JSON.stringify(previous.meeting) !== JSON.stringify(task.meeting) || JSON.stringify(previous.recurrence) !== JSON.stringify(task.recurrence) ||
       JSON.stringify(previous.schedule) !== JSON.stringify(task.schedule)
     )
       throw new PlannerError(409, "Edit this imported event in Google Calendar.");
@@ -123,15 +125,16 @@ export class PlannerCalendars {
             .where(eq(tasks.id, link.taskId))
             .get()?.document;
           const current = fieldsFor(task);
-          if (task && (!current || !sameFields(current, event.fields)))
-            this.planner.update(task.id, { revision: task.revision, ...event.fields });
+          if (task && (!current || !sameFields(current, event.fields) || JSON.stringify(task.meeting ?? null) !== JSON.stringify(event.meeting ?? null)))
+            this.planner.update(task.id, { revision: task.revision, ...event.fields, meeting:event.meeting ?? null });
           this.store
             .update(calendarLinks)
             .set({ seen: generation })
             .where(eq(calendarLinks.taskId, link.taskId))
             .run();
+          if (event.icalUid) this.onIcalUid?.(link.taskId, account, event.icalUid);
         } else {
-          const task = this.planner.create(createTask.parse({ ...event.fields, kind: "event" }));
+          const task = this.planner.create(createTask.parse({ ...event.fields, meeting:event.meeting, kind: "event" }));
           this.store
             .insert(calendarLinks)
             .values({
@@ -142,6 +145,7 @@ export class PlannerCalendars {
               seen: generation,
             })
             .run();
+          if (event.icalUid) this.onIcalUid?.(task.id, account, event.icalUid);
         }
       }
     });
@@ -170,8 +174,22 @@ export class PlannerCalendars {
     this.apply(() => {
       for (const { link, task } of absent) {
         // Retain stable IDs and notebook/dependency references when a meeting disappears.
-        if (task && (task.schedule || task.due))
-          this.planner.update(task.id, { revision: task.revision, schedule: null, due: null });
+        if (task && (task.schedule || task.due)) {
+          if (task.kind === "event" && task.due) {
+            const dependents = this.store
+              .select({ document: tasks.document })
+              .from(tasks)
+              .where(sql`json_extract(${tasks.document}, '$.deadlineEventId') = ${task.id}`)
+              .all();
+            // Detach linked tasks while preserving their current due value so clearing
+            // the removed Google event's deadline cannot stall sync with a 409.
+            for (const { document: dep } of dependents) {
+              this.planner.update(dep.id, { revision: dep.revision, deadlineEventId: null });
+            }
+          }
+          const latest = this.planner.get(task.id);
+          this.planner.update(task.id, { revision: latest.revision, schedule: null, due: null });
+        }
         this.store
           .update(calendarLinks)
           .set({ seen: null })

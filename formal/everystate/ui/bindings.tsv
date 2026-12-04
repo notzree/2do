@@ -1,110 +1,139 @@
 ID	Source	Owner	Field	Initial shape	Observed setter argument shapes	Direct call lines
-1	apps/web/client/agenda.tsx:24	module.TaskList	folded	computed	functional	36
-2	apps/web/client/agenda.tsx:125	module.Agenda	title	literal:	functional | computed	147,174
-3	apps/web/client/agenda.tsx:126	module.Agenda	adding	false	true	158
-4	apps/web/client/agent-settings.tsx:45	module.ScopedApprovalRules	editing	false	false | true	77,178,184
-5	apps/web/client/agent-settings.tsx:47	module.ScopedApprovalRules	effect	literal:local-edit	computed	121
-6	apps/web/client/agent-settings.tsx:48	module.ScopedApprovalRules	message	literal:	literal:Choose at least one limit for this rule. | literal:	74,76
-7	apps/web/client/agent-settings.tsx:329	module.RuleEditor	kind	computed	computed	389
-8	apps/web/client/agent-settings.tsx:330	module.RuleEditor	error	literal:	literal:Choose a valid date and time. | literal:	346,370
-9	apps/web/client/agent-settings.tsx:525	module.ReminderList	editing	undefined	undefined | computed | literal:new	542,554,570,572
-10	apps/web/client/agent-settings.tsx:597	module.PushSettings	device	null	computed | null	607,624,660
-11	apps/web/client/agent-settings.tsx:598	module.PushSettings	ready	false	true	612
-12	apps/web/client/agents-workspace.tsx:73	module.ListView	q	literal:	computed	103
-13	apps/web/client/agents-workspace.tsx:192	module.ChatDirectory	q	literal:	computed	208
-14	apps/web/client/agents-workspace.tsx:245	module.ChatSettings	title	computed	computed	364
-15	apps/web/client/agents-workspace.tsx:246	module.ChatSettings	headline	literal:	computed	323,342
-16	apps/web/client/agents-workspace.tsx:247	module.ChatSettings	summary	literal:	computed	324,352
-17	apps/web/client/agents-workspace.tsx:248	module.ChatSettings	reporting	false	true	379
-18	apps/web/client/agents-workspace.tsx:249	module.ChatSettings	itemId	literal:	computed	320
-19	apps/web/client/agents-workspace.tsx:250	module.ChatSettings	notebookDay	literal:	External	none
-20	apps/web/client/agents-workspace.tsx:406	module.AgentsWorkspaceView	settings	false	false | true	422,540,552
-21	apps/web/client/chat-actions.tsx:68	module.ToolResult	open	false	computed	72
-22	apps/web/client/chat-actions.tsx:82	module.QuickChatActions	open	false	computed	89
-23	apps/web/client/chat-transcript.tsx:66	module.LiveText	chunk	object	object	68
-24	apps/web/client/chat-transcript.tsx:438	module	atBottom	true	computed	450,480
-25	apps/web/client/chatbar.tsx:83	module.ChatPanel	branch	undefined	undefined | External	210
-26	apps/web/client/chatbar.tsx:84	module.ChatPanel	picker	undefined	undefined | literal:context | literal:proposal	171,300,300,312,337,338
-27	apps/web/client/connections.tsx:31	module.BackfillWorkouts	from	literal:	computed	55
-28	apps/web/client/connections.tsx:32	module.BackfillWorkouts	through	literal:	computed	64
-29	apps/web/client/connections.tsx:111	module.Connection	requested	computed	object	184
-30	apps/web/client/connections.tsx:243	module.EventCalendarLink	confirmDelete	false	false | true	271,299,305
-31	apps/web/client/conversation-controls.tsx:41	module.BranchDialog	title	functional	computed	68
-32	apps/web/client/conversation-controls.tsx:42	module.BranchDialog	excerpt	computed	computed	78,82
-33	apps/web/client/conversation-controls.tsx:43	module.BranchDialog	copyStatus	literal:	literal:Copied | literal:Select the starting context to copy it.	90,91
-34	apps/web/client/conversation-controls.tsx:118	module.ConversationReferences	source	computed	computed	143
-35	apps/web/client/conversation-controls.tsx:119	module.ConversationReferences	q	literal:	computed	156
-36	apps/web/client/conversation-controls.tsx:214	module.WorkspaceItemPicker	q	literal:	computed	255
-37	apps/web/client/day-editor.tsx:165	module.OpenSharedDay	error	literal:	computed	179
-38	apps/web/client/day-editor.tsx:240	module.WritingSurface	mode	literal:Insert	computed	478,490
-39	apps/web/client/day-editor.tsx:241	module.WritingSurface	active	false	true | false	543,547
-40	apps/web/client/day-editor.tsx:242	module.WritingSurface	message	literal:	computed | literal:The main chat is still responding. Press Enter to send when it finishes. | literal:	277,279,284,290,296,320
-41	apps/web/client/day-editor.tsx:243	module.WritingSurface	uploading	literal:0	functional	297,324
-42	apps/web/client/day-editor.tsx:244	module.WritingSurface	marks	emptyArray	computed	267
-43	apps/web/client/goal-settings.tsx:28	module.ZoneEditor	zone	computed	computed	62
-44	apps/web/client/goal-settings.tsx:108	module.TargetFields	editedMinimum	undefined	computed	121
-45	apps/web/client/goal-settings.tsx:164	module.GoalEditor	metricId	computed	computed	202
-46	apps/web/client/goal-settings.tsx:167	module.GoalEditor	start	computed	External	none
-47	apps/web/client/goal-settings.tsx:170	module.GoalEditor	op	computed	computed	220
-48	apps/web/client/goal-settings.tsx:291	module.DailyGoalSettings	editing	null	literal:create | null | External	318,337
-49	apps/web/client/inline-task-properties.tsx:25	module.TypePicker	removing	undefined	undefined | object	28,53,106
-50	apps/web/client/inspector-section.tsx:12	module.InspectorSection	hasOpened	computed	true	17
-51	apps/web/client/main.tsx:78	module.LocalClock	now	functional	computed	83
-52	apps/web/client/main.tsx:226	module.Notebook	showLoose	true	External	none
-53	apps/web/client/main.tsx:289	module.PlannerStatus	editorMode	computed	computed	291,292
-54	apps/web/client/main.tsx:342	module.PlannerView	{ view, date, section, focused, filter }	computed	computed | object | functional	374,385,390,396,409
-55	apps/web/client/main.tsx:352	module.PlannerView	palette	null	functional | literal:commands | literal:tasks | null	361,517,612,613,647
-56	apps/web/client/main.tsx:367	module.PlannerView	focusTarget	null	null | computed	373,384,389,394,408,446,605
-57	apps/web/client/month-calendar.tsx:39	module.MonthCalendar	reportsOpen	false	computed	64
-58	apps/web/client/notebook-reference.tsx:19	module.GraphEmbed	focus	computed	External	none
-59	apps/web/client/page-contents.tsx:8	module.PageContents	sections	emptyArray	functional	24
-60	apps/web/client/page-contents.tsx:9	module.PageContents	active	literal:0	computed	54,89
-61	apps/web/client/page-contents.tsx:10	module.PageContents	expanded	false	false | computed	83,98
-62	apps/web/client/planner-goals.tsx:83	module.GoalForm	typeId	computed	computed | External	149
-63	apps/web/client/planner-goals.tsx:185	module.GoalInspector	note	literal:	literal: | computed	280,290
-64	apps/web/client/planner-goals.tsx:186	module.GoalInspector	reviewDay	literal:	External	none
-65	apps/web/client/planner-goals.tsx:308	module.PlannerGoalPanel	editing	null	literal:new | computed | null	314,340,347
-66	apps/web/client/planner-goals.tsx:309	module.PlannerGoalPanel	expanded	literal:	computed	326
-67	apps/web/client/planner-goals.tsx:358	module.GoalReference	mode	literal:closed	literal:view | literal:closed | literal:edit	361,366,368,375
-68	apps/web/client/planner-goals.tsx:383	module.TaskGoalLinks	opened	false	External	none
-69	apps/web/client/planner-goals.tsx:384	module.TaskGoalLinks	id	literal:	computed | External	401
-70	apps/web/client/planner-month-picker.tsx:12	module.MonthChoices	year	functional	computed	16,17
-71	apps/web/client/planner-month-picker.tsx:31	module.PlannerMonthPicker	value	computed	computed	37,42
-72	apps/web/client/plugin-reports.tsx:193	module.PluginReports	from	computed	External	none
-73	apps/web/client/plugin-reports.tsx:194	module.PluginReports	through	functional	External	none
-74	apps/web/client/plugin-reports.tsx:195	module.PluginReports	bucket	literal:day	computed	236
-75	apps/web/client/plugin-reports.tsx:196	module.PluginReports	selection	literal:	computed	224
-76	apps/web/client/review-inbox.tsx:35	module.ProposeTime	draft	undefined	undefined | functional | object	58,66,80,126
-77	apps/web/client/review-inbox.tsx:166	module.DecisionControls	answer	literal:	computed	208,223,255
-78	apps/web/client/review-inbox.tsx:167	module.DecisionControls	revising	false	true	283
-79	apps/web/client/review-inbox.tsx:432	module.InboxCard	open	undefined	computed	443
-80	apps/web/client/review-inbox.tsx:434	module.InboxCard	receipt	literal:	External	none
-81	apps/web/client/shared-day.tsx:74	module.Surface	refKey	literal:	computed	80
-82	apps/web/client/shared-day.tsx:196	module.EditorRoom	connection	undefined	computed	233
-83	apps/web/client/shared-day.tsx:197	module.EditorRoom	ready	false	true	224
-84	apps/web/client/shared-day.tsx:198	module.EditorRoom	status	literal:Connecting	External	none
-85	apps/web/client/shared-day.tsx:199	module.EditorRoom	error	literal:	computed | literal:	267,279,335,346
-86	apps/web/client/shared-day.tsx:200	module.EditorRoom	invitation	literal:	computed | literal:	245,278
-87	apps/web/client/shared-day.tsx:201	module.EditorRoom	title	literal:	computed | literal:	212,338,359
-88	apps/web/client/shared-day.tsx:202	module.EditorRoom	adding	false	true | false	334,348
-89	apps/web/client/shared-day.tsx:203	module.EditorRoom	backupUnavailable	false	External	none
-90	apps/web/client/shared-day.tsx:372	module.SharedDay	session	undefined	computed	382
-91	apps/web/client/shared-day.tsx:373	module.SharedDay	error	literal:	computed	386
-92	apps/web/client/sidebar.tsx:72	module.Sidebar	open	false	false | computed	77,82,91,106,131,134
-93	apps/web/client/task-dialog.tsx:34	module.TaskEditor	draft	undefined	object | undefined	40,54,136
-94	apps/web/client/task-dialog.tsx:35	module.TaskEditor	saved	false	false | true	41,56
-95	apps/web/client/task-dialog.tsx:36	module.TaskEditor	conflict	false	false | true	42,50,55,137
-96	apps/web/client/task-dialog.tsx:215	module.TaskInspector	sub	literal:	literal: | computed	323,331
-97	apps/web/client/task-dialog.tsx:216	module.TaskInspector	prereq	literal:	literal: | computed	356,362
-98	apps/web/client/task-hints.tsx:86	module.InspectorPrompt	editing	false	computed	95
-99	apps/web/client/task-hints.tsx:141	module.TaskHints	panel	literal:initial	computed	229
-100	apps/web/client/task-subtypes.tsx:181	module.SubtypeCard	draft	undefined	undefined | functional	195,247,259,337
-101	apps/web/client/task-subtypes.tsx:182	module.SubtypeCard	validationError	literal:	literal: | computed	193,212,248,338
-102	apps/web/client/task-subtypes.tsx:183	module.SubtypeCard	removeRevision	undefined	undefined | computed	196,280,356
-103	apps/web/client/task-title.tsx:17	module.TaskTitle	draft	null	object | null	21,31
-104	apps/web/client/task-title.tsx:18	module.TaskTitle	error	literal:	literal: | literal:Enter a task title. | literal:The title changed elsewhere. Press Escape to load the current title. | literal:Couldn’t save the title. Press Enter to retry or Escape to cancel.	32,42,47,56,92
-105	apps/web/client/use-search-term.ts:6	module.useSearchTerm	settled	computed	computed	9
-106	apps/web/client/workflow-actions.tsx:211	module.ActionForm	draft	undefined	undefined | computed | functional	221,235,243,284
-107	apps/web/client/workspace-commands.tsx:24	module.WorkspaceCommands	taskSearch	computed	true | false	36,82
-108	apps/web/client/workspace-commands.tsx:25	module.WorkspaceCommands	query	literal:	literal: | computed	36,73
-109	apps/web/client/workspace-commands.tsx:26	module.WorkspaceCommands	index	literal:0	literal:0 | computed	36,73,78,82,91
+1	apps/web/client/agenda.tsx:25	module.TaskList	folded	computed	functional	37
+2	apps/web/client/agenda.tsx:126	module.Agenda	title	literal:	functional | computed	148,175
+3	apps/web/client/agenda.tsx:127	module.Agenda	adding	false	true	159
+4	apps/web/client/agent-memory-settings.tsx:18	module.PreferenceRow	draft	null	null | computed	26,37,45,48
+5	apps/web/client/agent-settings.tsx:47	module.ScopedApprovalRules	editing	false	false | true	79,180,186
+6	apps/web/client/agent-settings.tsx:49	module.ScopedApprovalRules	effect	literal:local-edit	computed	123
+7	apps/web/client/agent-settings.tsx:50	module.ScopedApprovalRules	message	literal:	literal:Choose at least one limit for this rule. | literal:	76,78
+8	apps/web/client/agent-settings.tsx:335	module.RuleEditor	kind	computed	computed	395
+9	apps/web/client/agent-settings.tsx:336	module.RuleEditor	error	literal:	literal:Choose a valid date and time. | literal:	352,376
+10	apps/web/client/agent-settings.tsx:531	module.ReminderList	editing	undefined	undefined | computed | literal:new	548,560,576,578
+11	apps/web/client/agent-settings.tsx:603	module.PushSettings	device	null	computed | null	614,631,667
+12	apps/web/client/agent-settings.tsx:604	module.PushSettings	ready	false	true	619
+13	apps/web/client/agents-workspace.tsx:74	module.ListView	q	literal:	computed	104
+14	apps/web/client/agents-workspace.tsx:193	module.ChatDirectory	q	literal:	computed	203
+15	apps/web/client/agents-workspace.tsx:240	module.ChatSettings	title	computed	computed	359
+16	apps/web/client/agents-workspace.tsx:241	module.ChatSettings	headline	literal:	computed	318,337
+17	apps/web/client/agents-workspace.tsx:242	module.ChatSettings	summary	literal:	computed	319,347
+18	apps/web/client/agents-workspace.tsx:243	module.ChatSettings	reporting	false	true	374
+19	apps/web/client/agents-workspace.tsx:244	module.ChatSettings	itemId	literal:	computed	315
+20	apps/web/client/agents-workspace.tsx:245	module.ChatSettings	notebookDay	literal:	External	none
+21	apps/web/client/agents-workspace.tsx:401	module.AgentsWorkspaceView	settings	false	false | true	417,535,547
+22	apps/web/client/chat-actions.tsx:68	module.ToolResult	open	false	computed	72
+23	apps/web/client/chat-actions.tsx:82	module.QuickChatActions	open	false	computed	89
+24	apps/web/client/chat-reference-input.tsx:127	module.ChatReferenceInput	caret	null	computed | null | functional	161,177,189,202,206,213
+25	apps/web/client/chat-reference-input.tsx:128	module.ChatReferenceInput	dismissed	undefined	undefined | computed	162,215,234,245
+26	apps/web/client/chat-reference-input.tsx:129	module.ChatReferenceInput	sizeError	false	false | true	178,186,212
+27	apps/web/client/chat-reference-input.tsx:130	module.ChatReferenceInput	directory	undefined	computed | undefined	175,190,202
+28	apps/web/client/chat-reference-input.tsx:131	module.ChatReferenceInput	highlight	undefined	undefined | computed | External	163,176,191,214,239
+29	apps/web/client/chat-transcript.tsx:66	module.LiveText	chunk	object	object	68
+30	apps/web/client/chat-transcript.tsx:438	module	atBottom	true	computed	450,480
+31	apps/web/client/chatbar.tsx:84	module.ChatPanel	branch	undefined	undefined | External	217
+32	apps/web/client/chatbar.tsx:85	module.ChatPanel	pickingProposal	false	false | true	177,305,322
+33	apps/web/client/connections.tsx:22	module.BackfillWorkouts	from	literal:	computed	46
+34	apps/web/client/connections.tsx:23	module.BackfillWorkouts	through	literal:	computed	55
+35	apps/web/client/connections.tsx:102	module.Connection	requested	computed	object	164
+36	apps/web/client/connections.tsx:223	module.EventCalendarLink	confirmDelete	false	false | true	251,279,285
+37	apps/web/client/conversation-controls.tsx:36	module.BranchDialog	title	functional	computed	63
+38	apps/web/client/conversation-controls.tsx:37	module.BranchDialog	excerpt	computed	computed	73,77
+39	apps/web/client/conversation-controls.tsx:38	module.BranchDialog	copyStatus	literal:	literal:Copied | literal:Select the starting context to copy it.	85,86
+40	apps/web/client/conversation-controls.tsx:103	module.WorkspaceItemPicker	q	literal:	computed	144
+41	apps/web/client/day-editor.tsx:166	module.OpenSharedDay	error	literal:	computed	180
+42	apps/web/client/day-editor.tsx:241	module.WritingSurface	mode	literal:Insert	computed	474,486
+43	apps/web/client/day-editor.tsx:242	module.WritingSurface	active	false	true | false	535,539
+44	apps/web/client/day-editor.tsx:243	module.WritingSurface	message	literal:	computed | literal:The main chat is still responding. Press Enter to send when it finishes. | literal:	278,280,285,291,297,321
+45	apps/web/client/day-editor.tsx:244	module.WritingSurface	uploading	literal:0	functional	298,325
+46	apps/web/client/day-editor.tsx:245	module.WritingSurface	marks	emptyArray	computed	268
+47	apps/web/client/find-time.tsx:21	module.FindTime	open	false	true | false	32,39,40
+48	apps/web/client/find-time.tsx:47	module.SchedulePreview	day	computed	computed	96,145
+49	apps/web/client/find-time.tsx:48	module.SchedulePreview	days	literal:1	computed	106,146
+50	apps/web/client/find-time.tsx:49	module.SchedulePreview	start	literal:9	computed	117,147
+51	apps/web/client/find-time.tsx:50	module.SchedulePreview	end	literal:17	computed	128,148
+52	apps/web/client/find-time.tsx:51	module.SchedulePreview	settings	object	object	91,139
+53	apps/web/client/find-time.tsx:52	module.SchedulePreview	syncRequest	undefined	object	138
+54	apps/web/client/fitness-catalog-settings.tsx:74	module.FitnessCatalogSettings	provider	literal:google-health	computed	118
+55	apps/web/client/fitness-catalog-settings.tsx:75	module.FitnessCatalogSettings	selected	literal:	literal: | computed	100,119,140
+56	apps/web/client/goal-settings.tsx:28	module.ZoneEditor	zone	computed	computed	62
+57	apps/web/client/goal-settings.tsx:108	module.TargetFields	editedMinimum	undefined	computed	121
+58	apps/web/client/goal-settings.tsx:164	module.GoalEditor	metricId	computed	computed	202
+59	apps/web/client/goal-settings.tsx:167	module.GoalEditor	start	computed	External	none
+60	apps/web/client/goal-settings.tsx:170	module.GoalEditor	op	computed	computed	220
+61	apps/web/client/goal-settings.tsx:291	module.DailyGoalSettings	editing	null	literal:create | null | External	318,337
+62	apps/web/client/inline-task-properties.tsx:25	module.TypePicker	removing	undefined	undefined | object	28,53,106
+63	apps/web/client/inspector-section.tsx:12	module.InspectorSection	hasOpened	computed	true	17
+64	apps/web/client/item-reminder.tsx:35	module.ReminderPicker	open	false	computed | false	46,50
+65	apps/web/client/item-reminder.tsx:122	module.ReminderOptions	at	literal:	computed	187
+66	apps/web/client/item-reminder.tsx:123	module.ReminderOptions	anchor	computed	External	none
+67	apps/web/client/item-reminder.tsx:130	module.ReminderOptions	minutes	computed	External	none
+68	apps/web/client/main.tsx:84	module.LocalClock	now	functional	computed	89
+69	apps/web/client/main.tsx:299	module.PlannerStatus	editorMode	computed	computed	301,302
+70	apps/web/client/main.tsx:346	module.useCommandPalette	palette	null	functional | External	353
+71	apps/web/client/main.tsx:386	module.PlannerView	{ view:destination, date, section, focused, filter }	computed	computed | object | functional	406,417,422,428,441
+72	apps/web/client/main.tsx:399	module.PlannerView	focusTarget	null	null | computed	405,416,421,426,440,460,622
+73	apps/web/client/month-calendar.tsx:41	module.MonthCalendar	reportsOpen	false	computed	66
+74	apps/web/client/notebook-reference.tsx:19	module.GraphEmbed	focus	computed	External	none
+75	apps/web/client/overview-page.tsx:97	module.MetricTrend	selected	undefined	computed	137
+76	apps/web/client/overview-page.tsx:333	module.OverviewPage	unit	literal:week	computed	356
+77	apps/web/client/overview-page.tsx:334	module.OverviewPage	offset	literal:0	literal:0 | computed	357,364,367,368
+78	apps/web/client/overview-page.tsx:335	module.OverviewPage	picked	literal:	External	none
+79	apps/web/client/page-contents.tsx:8	module.PageContents	sections	emptyArray	functional	24
+80	apps/web/client/page-contents.tsx:9	module.PageContents	active	literal:0	computed	54,89
+81	apps/web/client/page-contents.tsx:10	module.PageContents	expanded	false	false | computed	83,98
+82	apps/web/client/planner-goals.tsx:82	module.GoalForm	typeId	computed	computed | External	154
+83	apps/web/client/planner-goals.tsx:202	module.GoalInspector	newTitle	literal:	literal: | computed	206,260
+84	apps/web/client/planner-goals.tsx:210	module.GoalInspector	note	literal:	literal: | computed	311,321
+85	apps/web/client/planner-goals.tsx:211	module.GoalInspector	reviewDay	literal:	External	none
+86	apps/web/client/planner-goals.tsx:367	module.PlannerGoalPanel	editing	null	literal:new | computed | null	373,399,406
+87	apps/web/client/planner-goals.tsx:368	module.PlannerGoalPanel	expanded	literal:	computed	385
+88	apps/web/client/planner-goals.tsx:417	module.GoalReference	mode	literal:closed	literal:view | literal:closed | literal:edit	420,425,427,434
+89	apps/web/client/planner-goals.tsx:442	module.TaskGoalLinks	opened	false	External	none
+90	apps/web/client/planner-goals.tsx:443	module.TaskGoalLinks	id	literal:	computed | External	462
+91	apps/web/client/planner-goals.tsx:445	module.TaskGoalLinks	creating	false	true | false	471,473
+92	apps/web/client/planner-month-picker.tsx:12	module.MonthChoices	year	functional	computed	16,17
+93	apps/web/client/planner-month-picker.tsx:31	module.PlannerMonthPicker	value	computed	computed	37,42
+94	apps/web/client/planning-workspace.tsx:22	module.Backlog	title	literal:	literal: | computed	73,103
+95	apps/web/client/planning-workspace.tsx:23	module.Backlog	view	literal:Backlog	computed	115
+96	apps/web/client/planning-workspace.tsx:24	module.Backlog	selected	emptyArray	emptyArray | functional	86,116,151
+97	apps/web/client/planning-workspace.tsx:25	module.Backlog	targetDay	undefined	computed	134
+98	apps/web/client/planning-workspace.tsx:26	module.Backlog	search	literal:	computed	128
+99	apps/web/client/plugin-reports.tsx:193	module.PluginReports	from	computed	External	none
+100	apps/web/client/plugin-reports.tsx:194	module.PluginReports	through	functional	External	none
+101	apps/web/client/plugin-reports.tsx:195	module.PluginReports	bucket	literal:day	computed	236
+102	apps/web/client/plugin-reports.tsx:196	module.PluginReports	selection	literal:	computed	224
+103	apps/web/client/review-inbox.tsx:35	module.ProposeTime	draft	undefined	undefined | functional | object	58,66,80,126
+104	apps/web/client/review-inbox.tsx:166	module.DecisionControls	answer	literal:	computed	208,223,255
+105	apps/web/client/review-inbox.tsx:167	module.DecisionControls	revising	false	true	283
+106	apps/web/client/review-inbox.tsx:437	module.InboxCard	open	undefined	computed	448
+107	apps/web/client/review-inbox.tsx:439	module.InboxCard	receipt	literal:	External	none
+108	apps/web/client/shared-day.tsx:74	module.Surface	refKey	literal:	computed	80
+109	apps/web/client/shared-day.tsx:196	module.EditorRoom	connection	undefined	computed	233
+110	apps/web/client/shared-day.tsx:197	module.EditorRoom	ready	false	true	224
+111	apps/web/client/shared-day.tsx:198	module.EditorRoom	status	literal:Connecting	External	none
+112	apps/web/client/shared-day.tsx:199	module.EditorRoom	error	literal:	computed | literal:	267,279,335,346
+113	apps/web/client/shared-day.tsx:200	module.EditorRoom	invitation	literal:	computed | literal:	245,278
+114	apps/web/client/shared-day.tsx:201	module.EditorRoom	title	literal:	computed | literal:	212,338,359
+115	apps/web/client/shared-day.tsx:202	module.EditorRoom	adding	false	true | false	334,348
+116	apps/web/client/shared-day.tsx:203	module.EditorRoom	backupUnavailable	false	External	none
+117	apps/web/client/shared-day.tsx:372	module.SharedDay	session	undefined	computed	382
+118	apps/web/client/shared-day.tsx:373	module.SharedDay	error	literal:	computed	386
+119	apps/web/client/sidebar.tsx:73	module.Sidebar	open	false	false | computed	78,83,92,107,132,135
+120	apps/web/client/task-dialog.tsx:35	module.TaskEditor	draft	undefined	object | undefined	44,58,150
+121	apps/web/client/task-dialog.tsx:36	module.TaskEditor	saved	false	false | true	45,60
+122	apps/web/client/task-dialog.tsx:37	module.TaskEditor	conflict	false	false | true	46,54,59,151
+123	apps/web/client/task-dialog.tsx:229	module.TaskInspector	sub	literal:	literal: | computed	339,347
+124	apps/web/client/task-dialog.tsx:230	module.TaskInspector	prereq	literal:	literal: | computed	373,379
+125	apps/web/client/task-hints.tsx:90	module.InspectorPrompt	editing	false	computed	99
+126	apps/web/client/task-hints.tsx:145	module.TaskHints	panel	literal:initial	computed	236
+127	apps/web/client/task-subtypes.tsx:198	module.SubtypeCard	draft	undefined	undefined | functional	212,265,277,355
+128	apps/web/client/task-subtypes.tsx:199	module.SubtypeCard	validationError	literal:	literal: | computed	210,229,266,356
+129	apps/web/client/task-subtypes.tsx:200	module.SubtypeCard	removeRevision	undefined	undefined | computed	213,298,374
+130	apps/web/client/task-title.tsx:17	module.TaskTitle	draft	null	object | null	21,31
+131	apps/web/client/task-title.tsx:18	module.TaskTitle	error	literal:	literal: | literal:Enter a task title. | literal:The title changed elsewhere. Press Escape to load the current title. | literal:Couldn’t save the title. Press Enter to retry or Escape to cancel.	32,42,47,56,92
+132	apps/web/client/use-search-term.ts:6	module.useSearchTerm	settled	computed	computed	9
+133	apps/web/client/workday.tsx:17	module.Workday	selected	literal:	computed	99
+134	apps/web/client/workday.tsx:18	module.Workday	message	literal:	literal:That time overlaps another commitment. | computed	80,84
+135	apps/web/client/workflow-actions.tsx:211	module.ActionForm	draft	undefined	undefined | computed | functional	221,235,243,284
+136	apps/web/client/workspace-commands.tsx:30	module.WorkspaceCommands	mode	computed	computed | literal:commands	45,92
+137	apps/web/client/workspace-commands.tsx:33	module.WorkspaceCommands	query	literal:	literal: | computed	45,83
+138	apps/web/client/workspace-commands.tsx:34	module.WorkspaceCommands	index	literal:0	literal:0 | computed	45,83,88,92,101

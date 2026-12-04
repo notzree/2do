@@ -15,6 +15,7 @@ import { WorkflowActions } from "./workflow-actions.tsx";
 import { Check, RefreshCw, Sparkles } from "lucide-react";
 import { TaskTypeIcon } from "./task-type-icon.tsx";
 import { readTaskDetails, saveTaskSubtype, useTaskPlugins } from "./task-plugin-api.ts";
+import { supportsKind } from "@2do/api/task-plugins";
 import { fieldName, readFields, writeFields, type FieldValues } from "./subtype-fields.ts";
 import { useFitnessCatalog } from "./fitness-catalog-api.ts";
 
@@ -420,7 +421,7 @@ export function TaskSubtypes({
 }) {
   const { plugins, error: pluginError, retry } = useTaskPlugins();
   const { details, error, refresh, accept } = useTaskDetails(task, active);
-  const definitions = plugins?.filter(({ enabled }) => enabled).flatMap(({ subtypes }) => subtypes).filter(type => (type.appliesTo ?? "task") === task.kind);
+  const definitions = plugins?.filter(({ enabled }) => enabled).flatMap(({ subtypes }) => subtypes).filter(type => supportsKind(type.appliesTo, task.kind));
   const classify = useMutation({
     mutationFn: () => api.POST("/api/tasks/{id}/classify", { params: { path: { id: task.id } } }),
     onSuccess: () =>

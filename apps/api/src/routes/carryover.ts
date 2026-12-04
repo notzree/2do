@@ -3,6 +3,7 @@ import type { Carryover } from "../core/carryover.ts";
 import type { CommitTaskWrite } from "../interfaces/database.ts";
 import { timeZone } from "../interfaces/plan.ts";
 import { accessErrors, invalidInput, jsonBody, jsonErrors, jsonResponse } from "./responses.ts";
+import { jsonLimits } from "./json-body.ts";
 
 const settings = z.strictObject({ enabled: z.boolean(), timeZone });
 const settingsPath = "/api/settings/carryover";
@@ -37,6 +38,7 @@ export const carryoverOperations = {
     method: "put",
     path: settingsPath,
     summary: "Configure daily carryover at 6 AM in the selected time zone",
+    middleware: jsonLimits(),
     request: { body: jsonBody(settings) },
     responses: { 200: jsonResponse(settings), ...accessErrors, ...jsonErrors },
   }),

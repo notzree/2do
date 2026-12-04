@@ -1,5 +1,6 @@
+import { rawInput } from "./core-type.ts";
 import { z } from "zod";
-import { taskId, timeZone } from "./plan.ts";
+import { kind, taskId, timeZone } from "./plan.ts";
 import { subtypeId } from "./task-plugins.ts";
 import { imageId } from "./images.ts";
 export { imageId, imageReceipt, imageMimeTypes, maxImageBytes } from "./images.ts";
@@ -39,12 +40,7 @@ export const dayPage = z.strictObject({
 	revision: z.int().nonnegative(),
 	doc: notebookDoc,
 });
-export const maxRawInputLength = 4000;
-const rawInput = z
-	.string()
-	.max(maxRawInputLength)
-	.regex(/\S/)
-	.describe("Verbatim task body after the slash command.");
+export { maxRawInputLength } from "./core-type.ts";
 const captureContext = {
 	captureDate: z.iso
 		.date()
@@ -62,7 +58,7 @@ export const newTask = z
 	.strictObject({
 		id: taskId,
 		title: z.string().trim().min(1).max(240),
-		kind: z.enum(["task", "event"]).optional(),
+		kind: kind.optional(),
 		supportsGoalId: taskId.optional(),
 		rawInput: rawInput.optional(),
 		alias: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/).optional(),
@@ -76,7 +72,7 @@ export const newTask = z
 			(item.captureDate === undefined && item.timeZone === undefined),
 		"Capture context requires raw input.",
 	);
-export const writePage = dayPage.extend({ newTasks: z.array(newTask).max(500), newGoals: z.array(z.strictObject({ id:z.uuid(),title:z.string().trim().min(1).max(240) })).max(500).optional() });
+export const writePage = dayPage.extend({ newTasks: z.array(newTask).max(500), newGoals: z.array(z.strictObject({ id:z.uuid(),title:z.string().trim().min(1).max(240),rawInput:rawInput.optional(),captureDate:captureContext.captureDate })).max(500).optional() });
 export type DayPage = z.infer<typeof dayPage>;
 export type NotebookDoc = DayPage["doc"];
 export type WritePage = z.infer<typeof writePage>;

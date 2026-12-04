@@ -59,7 +59,7 @@ function scanPayment(text: string): { amount?: number; currency?: string; rangeE
     return {};
 
   const tokens = text.matchAll(
-    /(?:(?<prefix>\b(?:CAD|USD|EUR|GBP|JPY))\s*)?(?:(?<symbol>[$€£¥])\s*)?(?<number>\d+(?:[.,'’ \u00a0\u202f]+\d+)*)(?:\s*(?<endSymbol>[$€£¥]))?(?:\s*(?<suffix>CAD|USD|EUR|GBP|JPY)\b)?/gi,
+    /(?:(?<prefix>\b(?:CAD|USD|EUR|GBP|JPY))\s*)?(?:(?<symbol>[$€£¥])\s*)?(?<number>\d+(?:[.,'’\u00a0\u202f]+\d+)*)(?:\s*(?<endSymbol>[$€£¥]))?(?:\s*(?<suffix>CAD|USD|EUR|GBP|JPY)\b)?/gi,
   );
   let found: { amount: number; currency?: string } | undefined;
   for (const token of tokens) {
@@ -219,6 +219,7 @@ export const budgetingPlugin: TaskPlugin = {
     {
       id: "budgeting.monthly-limit",
       label: "Monthly spending limit",
+      classification: { instructions: "Is this a goal to keep spending within a monthly monetary limit?" },
       version: 1,
       fields: [
         { kind: "month", key: "month", label: "Budget month" },

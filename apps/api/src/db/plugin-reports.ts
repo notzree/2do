@@ -1,3 +1,4 @@
+import {tasks,workoutLinks,connectedWorkouts} from "./schema.ts";
 import { reportObservations } from "./fitness-import.ts";
 import { GoalDatabase } from "./goals.ts";
 import { PlannerError } from "../core/planner.ts";
@@ -62,6 +63,16 @@ export class SqlitePluginReportDatabase {
           .run();
       }
     });
+  }
+
+  sources(metric:MetricDefinition,from:string,to:string){
+    const o=reportObservations(this.store);
+    return this.store.select({id:o.taskId,taskId:tasks.id,day:o.day,value:o.value,
+      title:sql<string>`coalesce(json_extract(${tasks.document}, '$.title'),${connectedWorkouts.activity},'Recorded activity')`})
+      .from(o).leftJoin(workoutLinks,eq(workoutLinks.workoutId,o.taskId))
+      .leftJoin(tasks,sql`${tasks.id}=coalesce(${workoutLinks.taskId},${o.taskId})`)
+      .leftJoin(connectedWorkouts,eq(connectedWorkouts.id,o.taskId))
+      .where(and(eq(o.metricId,metric.id),eq(o.metricVersion,metric.version),gte(o.day,from),lt(o.day,to))).orderBy(o.day).all();
   }
 
   daily(metrics: readonly MetricDefinition[], from: string, to: string) {

@@ -4,18 +4,18 @@ import { withProviderDeadline } from "../src/core/provider-deadline.ts";
 import { TaskSummaries } from "../src/core/task-summaries.ts";
 import { expect, it, vi } from "vite-plus/test";
 import { Planner } from "../src/core/planner.ts";
-import { TaskClassification } from "../src/core/task-classification.ts";
+import { CoreClassification } from "../src/core/task-classification.ts";
 import { TaskPlugins } from "../src/core/task-plugins.ts";
 import { SqlitePlannerDatabase } from "../src/db/planner.ts";
 import { SqliteTaskPluginDatabase } from "../src/db/task-plugins.ts";
 import { createTask } from "../src/interfaces/plan.ts";
-import type { TaskClassifier } from "../src/interfaces/task-classifier.ts";
+import type { CoreClassifier } from "../src/interfaces/core-classifier.ts";
 import { nutritionPlugin } from "../src/plugins/meal.ts";
 
 function fixture(
 	storage: DurableObjectStorage,
 	size: number,
-	provider: TaskClassifier,
+	provider: CoreClassifier,
 	concurrency = 8,
 ) {
 	const store = drizzle(storage);
@@ -23,7 +23,7 @@ function fixture(
 	const jobs = new SqliteTaskPluginDatabase(store);
 	const plugins = new TaskPlugins(db, jobs, [nutritionPlugin]);
 	plugins.setEnabled("nutrition", true);
-	const queue = new TaskClassification(db, plugins, provider, concurrency);
+	const queue = new CoreClassification(db, plugins, provider, concurrency);
 	const planner = new Planner(db);
 	const ids = Array.from({ length: size }, () => crypto.randomUUID()).sort();
 	for (const id of ids) {
@@ -48,13 +48,13 @@ it("saves eight healthy jobs including the ninth arrival while the first provide
 		const f = fixture(ctx.storage, 9, {
 			async classify(inputs) {
 				return Promise.all(
-					inputs.map(async ({ taskId }) => {
+					inputs.map(async ({ id }) => {
 						calls++;
 						peak = Math.max(peak, ++active);
 						try {
-							if (taskId === f.ids[0]) await hold.promise;
+							if (id === f.ids[0]) await hold.promise;
 							else await scheduler.wait(1);
-							return { taskId, scores: { "nutrition.meal": 0 } };
+							return { id, scores: { "nutrition.meal": 0 } };
 						} finally {
 							active--;
 						}
@@ -82,7 +82,7 @@ it.each(["prepare", "save"])(
 		await runInDurableObject(env.USER_PLANNER.getByName(crypto.randomUUID()), async (_, ctx) => {
 			const f = fixture(ctx.storage, 3, {
 				async classify(inputs) {
-					return inputs.map(({ taskId }) => ({ taskId, scores: { "nutrition.meal": 1 } }));
+					return inputs.map(({ id }) => ({ id, scores: { "nutrition.meal": 1 } }));
 				},
 			});
 			const [bad, ...healthy] = f.ids;
@@ -147,7 +147,7 @@ it("bounds work per alarm and leaves excess backlog due", async () => {
 	await runInDurableObject(env.USER_PLANNER.getByName(crypto.randomUUID()), async (_, ctx) => {
 		const f = fixture(ctx.storage, 24, {
 			classify: async (inputs) =>
-				inputs.map(({ taskId }) => ({ taskId, scores: { "nutrition.meal": 0 } })),
+				inputs.map(({ id }) => ({ id, scores: { "nutrition.meal": 0 } })),
 		});
 		await f.run();
 		expect(f.saved()).toEqual(f.ids.slice(0, 16));
@@ -163,12 +163,12 @@ it("a late success cannot publish after a non-cooperative inference timed out an
 		const late = Promise.withResolvers<void>();
 		let calls = 0;
 		const f = fixture(ctx.storage, 1, {
-			async classify([{ taskId }]) {
+			async classify([{ id }]) {
 				if (++calls === 1) {
 					await late.promise;
-					return [{ taskId, scores: { "nutrition.meal": 1 } }];
+					return [{ id, scores: { "nutrition.meal": 1 } }];
 				}
-				return [{ taskId, scores: { "nutrition.meal": 0 } }];
+				return [{ id, scores: { "nutrition.meal": 0 } }];
 			},
 		});
 		const [id] = f.ids;
@@ -220,10 +220,10 @@ it("records the three-job dispatch trace for Everystate from SQLite and provider
 			ctx.storage,
 			3,
 			{
-				async classify([{ taskId }]) {
-					entered.add(taskId);
-					await gates[f.ids.indexOf(taskId)].promise;
-					return [{ taskId, scores: { "nutrition.meal": 0 } }];
+				async classify([{ id }]) {
+					entered.add(id);
+					await gates[f.ids.indexOf(id)].promise;
+					return [{ id, scores: { "nutrition.meal": 0 } }];
 				},
 			},
 			2,

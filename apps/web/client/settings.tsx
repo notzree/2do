@@ -24,6 +24,7 @@ import "./settings.css";
 
 const AgentSettings = lazy(() => import("./agent-settings.tsx").then(m => ({ default: m.AgentSettings })));
 
+const NotificationSettings = lazy(() => import("./agent-settings.tsx").then(m=>({default:m.NotificationSettings})));
 const PluginSettings = lazy(() => import("./plugin-settings.tsx").then(m => ({ default: m.PluginSettings })));
 
 const GoalSettings = lazy(() => import("./goal-settings.tsx").then(m => ({ default: m.GoalSettings })));
@@ -40,6 +41,17 @@ type Props = {
   section: Section;
   navigate: (section: Section) => void;
 };
+
+function WorkspaceSettingsSection({section,navigate}:Pick<Props,"section"|"navigate">){
+  switch(section){
+    case "notifications":return <NotificationSettings/>;
+    case "agent":return <AgentSettings/>;
+    case "connections":return <Connections/>;
+    case "plugins":return <PluginSettings openGoals={()=>navigate("goals")}/>;
+    case "goals":return <GoalSettings openPlugins={()=>navigate("plugins")}/>;
+    default:return <footer className="preferences-note"><Monitor size={13}/> Appearance, shortcuts and week start apply on this device.</footer>;
+  }
+}
 
 export function Settings({ prefs, change, section, navigate }: Props) {
   return (
@@ -128,13 +140,13 @@ export function Settings({ prefs, change, section, navigate }: Props) {
           <>
             <section className="setting-row">
               <div>
-                <h2>Vim shortcuts</h2>
-                <p>Use normal mode in the editor and keyboard navigation in the planner.</p>
+                <h2>Vim mode</h2>
+                <p>Use Normal and Insert modes in the notebook and Vim shortcuts across the planner.</p>
               </div>
               <label className="toggle">
                 <input
                   type="checkbox"
-                  aria-label="Enable Vim shortcuts"
+                  aria-label="Vim mode"
                   checked={prefs.keysEnabled}
                   onChange={(e) => change({ keysEnabled: e.target.checked })}
                 />
@@ -216,11 +228,7 @@ export function Settings({ prefs, change, section, navigate }: Props) {
           </section>
         )}
         <Suspense fallback={<p role="status">Loading settings…</p>}>
-        {section === "agent" ? <AgentSettings /> : section === "connections" ? <Connections /> : section === "plugins" ? <PluginSettings openGoals={() => navigate("goals")} /> : section === "goals" ? <GoalSettings openPlugins={() => navigate("plugins")} /> : (
-          <footer className="preferences-note">
-            <Monitor size={13} /> Appearance, shortcuts and week start apply on this device.
-          </footer>
-        )}
+        <WorkspaceSettingsSection section={section} navigate={navigate}/>
         </Suspense>
       </div>
     </main>

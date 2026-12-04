@@ -92,6 +92,7 @@ function Surface({
                 renderHTML: ({ HTMLAttributes }) => [
                   "img",
                   {
+                    "data-asset": HTMLAttributes.id,
                     src: api + "/image?id=" + encodeURIComponent(HTMLAttributes.id),
                     alt: HTMLAttributes.alt,
                   },
@@ -307,9 +308,15 @@ function EditorRoom({ api, session, day }: { api: string; session: Session; day:
                   "Discard this browser’s cached shared draft and reopen the saved day?",
                 )
               ) {
-                connection?.destroy();
-                await clearDocument("2do-room/" + session.viewer + "/" + api);
-                location.reload();
+                try {
+                  connection?.destroy();
+                  await clearDocument("2do-room/" + session.viewer + "/" + api);
+                  location.reload();
+                } catch (e) {
+                  setError(
+                    e instanceof Error ? e.message : "Could not reset the cached shared draft.",
+                  );
+                }
               }
             }}
           >

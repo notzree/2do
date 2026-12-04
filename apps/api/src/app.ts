@@ -1,4 +1,5 @@
 import { sharedDayGateway } from "./routes/shared-day-gateway.ts";
+import { bodyLimit } from "hono/body-limit";
 import type { FlueConversationMessage } from "@flue/sdk";
 import { hasWorkspaceCall } from "./agents/device-receipt.ts";
 import { connectors } from "./connectors/router.ts";
@@ -49,18 +50,26 @@ type PlannerBindings = Omit<Env, "USER_PLANNER"> & {
 const app = plannerApi<{ Bindings: PlannerBindings; Variables: SessionVariables }>();
 app.use(async (c, next) => {
   await next();
+  if (c.res.status === 101) return;
   c.header("Cache-Control", "no-store");
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("X-Frame-Options", "DENY");
+  if (!c.res.headers.has("Referrer-Policy"))
+    c.header("Referrer-Policy", "no-referrer");
+  if (!c.res.headers.has("Content-Security-Policy"))
+    c.header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
 });
 app.route("/", signIn);
 app.use("/api/*", async (c, next) => {
+  if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method) && !useLocalPlanner(c.req.raw, c.env)) {
+    const origin = c.req.header("Origin");
+    const kit = workosAuth(c.env);
+    if (!origin || !kit || origin !== new URL(kit.config.redirectUri).origin)
+      return c.json({ error: "Invalid request origin." }, 403);
+  }
   const headers = new Headers();
   const session = await plannerSession(c.req.raw, c.env, headers);
   if (session instanceof Response) return session;
-  const origin = c.req.header("Origin");
-  if (origin && !["GET", "HEAD", "OPTIONS"].includes(c.req.method) && !useLocalPlanner(c.req.raw, c.env)) {
-    const kit = workosAuth(c.env);
-    if (!kit || origin !== new URL(kit.config.redirectUri).origin) return c.json({ error: "Invalid request origin." }, 403);
-  }
   c.set("session", session);
   await next();
   for (const value of headers.getSetCookie()) c.header("Set-Cookie", value, { append: true });
@@ -91,12 +100,15 @@ const copilot = createAgentRouter(Copilot);
 // attachments to the owner-scoped image endpoint and sends their references.
 const publicTurn = z.strictObject({
   kind: z.literal("user"),
-  body: z.string(),
+  body: z.string().max(64_000),
   attachments: z.array(z.strictObject({
-    type:z.enum(["image","document"]),data:z.string(),mimeType:z.string(),filename:z.string().optional(),
-  })).optional(),
+    type: z.enum(["image", "document"]),
+    data: z.string().max(65_536),
+    mimeType: z.enum(["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf", "text/plain"]),
+    filename: z.string().max(255).optional(),
+  })).max(4).optional(),
   idempotencyKey: z.string().min(1).max(256).optional(),
-  uid: z.string().nullable().optional(),
+  uid: z.string().max(128).nullable().optional(),
 });
 app.openapi(publicOperations.deviceReceipt, async (c) => {
   const { identity } = c.get("session");
@@ -112,18 +124,22 @@ app.openapi(publicOperations.deviceReceipt, async (c) => {
   target.searchParams.set("view", "history");
   target.searchParams.set("limit", "200");
   const registered=await c.env.USER_PLANNER.getByName(identity).recordedDevicePreview(chat,value.submissionId,value.toolCallId);
-  while (!registered) {
+  let foundCall = registered;
+  for (let pages = 0; !foundCall && pages < 25; pages++) {
     const response = await copilot.fetch(new Request(target), c.env, c.executionCtx);
     if (!response.ok) return c.json({ error: "Conversation unavailable." }, 404);
     const page = await response.json<{
       messages: FlueConversationMessage[];
       before?: string | null;
     }>();
-    if (hasWorkspaceCall(page.messages, value)) break;
-    if (!page.before || page.before === target.searchParams.get("before"))
-      return c.json({ error: "Workspace call unavailable." }, 409);
+    if (hasWorkspaceCall(page.messages, value)) {
+      foundCall = true;
+      break;
+    }
+    if (!page.before || page.before === target.searchParams.get("before")) break;
     target.searchParams.set("before", page.before);
   }
+  if (!foundCall) return c.json({ error: "Workspace call unavailable." }, 409);
   const preview=await c.env.USER_PLANNER.getByName(identity).receiveDevicePreview(identity,chat,value);
   if(!preview.ok){const body=await preview.json<{error:string}>();return preview.status===403?c.json(body,403):c.json(body,409);}
   if(value.status==="preview"||value.status==="authorize")return c.json(await preview.json<{accepted:true;itemId?:string}>(),202);
@@ -140,6 +156,7 @@ app.openapi(publicOperations.deviceReceipt, async (c) => {
   return c.json({ accepted: true as const }, 202);
 });
 const mount = "/api/agents/copilot";
+app.use(mount + "/*", bodyLimit({ maxSize: 128 * 1024, onError: (c) => c.json({ error: "Message too large." }, 413) }));
 app.all(mount + "/*", async (c) => {
   const { identity } = c.get("session");
   const url = new URL(c.req.url);
@@ -160,6 +177,8 @@ app.all(mount + "/*", async (c) => {
   if (incoming.method === "POST" && resource && resource !== "abort")
     return c.json({ error: "Unknown chat operation." }, 404);
   if (incoming.method === "POST" && resource === "") {
+    const contentType = incoming.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
+    if (contentType !== "application/json") return c.json({ error: "Expected application/json." }, 415);
     const result = publicTurn.safeParse(await incoming.json().catch(() => null));
     if (!result.success) return c.json({ error: "Expected a user message." }, 400);
     const message = result.data;

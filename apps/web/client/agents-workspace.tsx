@@ -421,6 +421,7 @@ export function AgentsWorkspaceView({
     if (!enabled) return;
     let prefix = "",
       last = 0;
+    let jumpController: AbortController | undefined;
     const key = (e: KeyboardEvent) => {
       if (
         e.defaultPrevented ||
@@ -429,17 +430,21 @@ export function AgentsWorkspaceView({
         (e.target as HTMLElement)?.closest("input,textarea,select,[contenteditable=true]")
       )
         return;
-      const pair = (performance.now() - last < 900 ? prefix : "") + e.key;
-      last = performance.now();
-      prefix = e.key;
       if ((e.ctrlKey || e.metaKey) && e.key === "p") {
         e.preventDefault();
         openAgents({ page: "chats" });
         requestAnimationFrame(() =>
           document.querySelector<HTMLInputElement>('[aria-label="Find conversation"]')?.focus(),
         );
-      } else if (e.ctrlKey || e.metaKey || e.altKey) return;
-      else if (pair.startsWith("g") && pair.length === 2) {
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey || ["Shift", "Control", "Meta", "Alt"].includes(e.key))
+        return;
+      const now = performance.now();
+      const pair = (now - last < 900 ? prefix : "") + e.key;
+      last = now;
+      prefix = e.key;
+      if (pair.startsWith("g") && pair.length === 2) {
         const command = boundCommand(bindings, e.key);
         // Agents has its own g m for Main chat. Shared destinations honor the notebook keymap.
         if (command && ["week", "calendar", "agents", "copilot", "settings"].includes(command))
@@ -464,6 +469,8 @@ export function AgentsWorkspaceView({
           ?.click();
       } else if (pair === "]d" || pair === "[d") {
         e.preventDefault();
+        jumpController?.abort();
+        const controller = (jumpController = new AbortController());
         void (async () => {
           const rows = [] as { id: string; conversation?: string }[];
           let cursor: string | undefined;
@@ -472,12 +479,15 @@ export function AgentsWorkspaceView({
               (
                 await api.GET("/api/agent/inbox", {
                   params: { query: { view: "action", limit: 100, cursor } },
+                  signal: controller.signal,
                 })
               ).data,
             );
+            if (controller.signal.aborted) return;
             rows.push(...page.items);
             cursor = page.nextCursor ?? undefined;
           } while (cursor);
+          if (controller.signal.aborted) return;
           if (!rows.length) {
             openAgents({ page: "attention" });
             return;
@@ -493,11 +503,16 @@ export function AgentsWorkspaceView({
                 : (from + step + rows.length) % rows.length
             ];
           openAgents(chatLocation(next.conversation ?? "me", { item: next.id }));
-        })().catch(() => openAgents({ page: "attention" }));
+        })().catch(() => {
+          if (!controller.signal.aborted) openAgents({ page: "attention" });
+        });
       }
     };
     window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    return () => {
+      jumpController?.abort();
+      window.removeEventListener("keydown", key);
+    };
   }, [enabled, bindings, route.item]);
   return (
     <main ref={root} className="agents-workspace" aria-label="Agents" tabIndex={-1}>

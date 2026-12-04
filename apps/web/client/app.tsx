@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useLayoutEffect, type ComponentType } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { currentAgents } from "./agents-navigation.ts";
+import { ErrorBoundary } from "./error-boundary.tsx";
 import { subscribePreferenceChanges, usePreferences } from "./preference-store.ts";
 import type { Preferences } from "./preferences.ts";
 
@@ -27,19 +28,37 @@ function App({ Page }: { Page: Page }) {
   return <Page prefs={prefs} change={usePreferences.setState} />;
 }
 
-const root = createRoot(document.getElementById("root")!);
+// Vite can re-evaluate this entry while a notebook or chat is mounted.
+const root:Root=import.meta.hot?.data.plannerRoot ?? createRoot(document.getElementById("root")!);
+if(import.meta.hot)import.meta.hot.data.plannerRoot=root;
 function mount(Page: Page) {
-  root.render(<StrictMode><App Page={Page} /></StrictMode>);
+  root.render(
+    <StrictMode>
+      <ErrorBoundary label="The application">
+        <App Page={Page} />
+      </ErrorBoundary>
+    </StrictMode>,
+  );
 }
 const path = location.pathname.replace(/\/$/, "");
 if (/^\/app\/shared\/[a-f0-9]{64}\/\d{4}-\d{2}-\d{2}$/.test(path)) {
   void import("./shared-day.tsx").then(({default:SharedDay})=>mount(SharedDay)).catch(()=>root.render(<p role="alert">Could not load the shared editor.</p>));
-} else if (currentAgents() || ["/app", "/app/day", "/app/week", "/app/calendar", "/app/settings"].includes(path)) {
+} else if (currentAgents() || ["/app", "/app/day", "/app/week", "/app/calendar", "/app/backlog", "/app/overview", "/app/settings"].includes(path)) {
   void import("./main.tsx").then(({ default: Planner }) => mount(Planner)).catch(() => {
     root.render(<main role="alert">Couldn’t load the planner. <button type="button" onClick={() => location.reload()}>Reload</button></main>);
   });
 } else {
-  void import("./landing/landing.tsx").then(({ default: Landing }) => {
-    root.render(<StrictMode><Landing /></StrictMode>);
-  });
+  void import("./landing/landing.tsx")
+    .then(({ default: Landing }) => {
+      root.render(
+        <StrictMode>
+          <ErrorBoundary label="The page">
+            <Landing />
+          </ErrorBoundary>
+        </StrictMode>,
+      );
+    })
+    .catch(() => {
+      root.render(<main role="alert">Couldn’t load the page. <button type="button" onClick={() => location.reload()}>Reload</button></main>);
+    });
 }

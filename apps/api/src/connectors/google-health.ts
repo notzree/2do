@@ -12,8 +12,10 @@ function workout(point: health_v4.Schema$ReconciledDataPoint, now: number): Reco
     !exercise?.exerciseType ||
     !Number.isFinite(start) ||
     !Number.isFinite(end)
-  )
-    throw new Error("Incomplete Google Health exercise");
+  ) {
+    console.warn(JSON.stringify({ event: "google_health_workout_skipped", reason: "incomplete" }));
+    return null;
+  }
   if (end > now || end === start) return null;
   const elapsedMinutes = (end - start) / 60_000;
   const active = exercise.activeDuration;
@@ -28,8 +30,10 @@ function workout(point: health_v4.Schema$ReconciledDataPoint, now: number): Reco
     elapsedMinutes < 0 ||
     !Number.isFinite(minutes) ||
     (distance != null && (!Number.isFinite(distance) || distance < 0))
-  )
-    throw new Error("Invalid Google Health exercise measurements");
+  ) {
+    console.warn(JSON.stringify({ event: "google_health_workout_skipped", reason: "invalid_measurements" }));
+    return null;
+  }
   return {
     id: point.dataPointName,
     activity: exercise.exerciseType.toLowerCase().replaceAll("_", " "),

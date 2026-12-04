@@ -1,7 +1,7 @@
 import { stepNotebookSurface } from "./notebook-focus.ts";
 import { expect, it, vi } from "vite-plus/test";
 import { getSchema } from "@tiptap/core";
-import { EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { EditorState, NodeSelection, TextSelection, type Plugin } from "@tiptap/pm/state";
 import type { Node } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 import { editorExtensions } from "./editor-extensions.ts";
@@ -10,10 +10,11 @@ import {
 	NotebookVim,
 	normalSelection,
 } from "./editor-navigation.ts";
-import { deleteCurrentBlock, deleteEmptyLine, removeDeletedTask, stepLine } from "./editor-keys.ts";
+import { deleteCurrentBlock, deleteEmptyLine, moveLine, removeDeletedTask, stepLine } from "./editor-keys.ts";
+import { carryoverBlocksPlugin, notebookDocument, syncCarryoverBlocks } from "./carryover-blocks.ts";
 
-function mockView(doc: Node, cursor: number) {
-	let state = EditorState.create({ doc, selection: TextSelection.create(doc, cursor) });
+function mockView(doc: Node, cursor: number, plugins: Plugin[] = []) {
+	let state = EditorState.create({ doc, selection: TextSelection.create(doc, cursor), plugins });
 	const dom = new EventTarget();
 	const focus = vi.fn();
 	const view = {
@@ -30,6 +31,37 @@ function mockView(doc: Node, cursor: number) {
 }
 
 const schema = getSchema(editorExtensions());
+
+it("saves carried blocks in notebook order only after they are arranged", () => {
+	const ids = [crypto.randomUUID(), crypto.randomUUID()];
+	const note = schema.node("paragraph", null, schema.text("Plan"));
+	const { view } = mockView(schema.node("doc", null, [note]), 5, [carryoverBlocksPlugin]);
+	syncCarryoverBlocks(view, ids);
+	view.dispatch(view.state.tr.insertText("!"));
+	const edited = schema.node("paragraph", null, schema.text("Plan!"));
+	expect(notebookDocument(view.state).content).toEqual([edited.toJSON()]);
+
+	view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 1)));
+	moveLine(view, 1);
+	const saved = notebookDocument(view.state);
+	expect(saved.content).toEqual([
+		{ type: "taskRef", attrs: { id: ids[0] } }, edited.toJSON(), { type: "taskRef", attrs: { id: ids[1] } },
+	]);
+	const { view: reopened } = mockView(schema.nodeFromJSON(saved), 2, [carryoverBlocksPlugin]);
+	syncCarryoverBlocks(reopened, ids);
+	expect(notebookDocument(reopened.state)).toEqual(saved);
+});
+
+it("refreshes unplaced carryovers without adding them to a draft or leaving stale blocks", () => {
+	const ids = [crypto.randomUUID(), crypto.randomUUID()];
+	const note = schema.node("paragraph");
+	const { view } = mockView(schema.node("doc", null, [note]), 1, [carryoverBlocksPlugin]);
+	syncCarryoverBlocks(view, ids);
+	removeDeletedTask(view, ids[0]);
+	expect(notebookDocument(view.state).content).toEqual([note.toJSON()]);
+	syncCarryoverBlocks(view, []);
+	expect(view.state.doc.content.content).toEqual([note]);
+});
 
 it("enters Insert from the notebook shell at the selected day's existing caret", () => {
 	const doc = schema.node("doc", null, [schema.node("paragraph", null, schema.text("note"))]);

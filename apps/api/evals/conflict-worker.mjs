@@ -5,6 +5,17 @@ export * from "./index.js";
 
 const testMailGeneration="8f9cc11b-63d9-4a53-ac0b-9a4dc1f38fe1";
 export class GoogleConnection extends ProductionConnection {
+  async readArrival(planner, ref, part) {
+    const messages = {
+      interview: ["Technical interview invitation", "Your interview is on December 9, 2026."],
+      newsletter: ["Our monthly newsletter", "Read this month's newsletter."],
+      receipt: ["Your receipt", "We received your payment."],
+    };
+    if (!Object.hasOwn(messages,ref.messageId)) return super.readArrival(planner,ref,part);
+    const [subject,snippet] = messages[ref.messageId];
+    const value = part === "eligible" ? true : part === "body" ? snippet : {subject,snippet,receivedAt:Date.now()};
+    return {value,id:ref.messageId,thread:ref.messageId,source:"https://mail.google.com/mail/#all/handling-fixture-"+ref.messageId};
+  }
   async historyRequest(request,turn,calendar,page,generation) {
     if(generation!==testMailGeneration || page!==0 || !request.includes("Maya")) throw new Error("Unexpected fixture search");
     return {messages:[{id:"synthetic-maya",subject:"Maya's slides",plaintextBody:"The deck is called Poppy Orchard.",viewUrl:"https://mail.google.com/mail/#all/synthetic-maya"}],more:false,nextPage:null};
@@ -20,6 +31,13 @@ export class UserPlanner extends ProductionPlanner {
 
 	async fetch(request) {
 		const url=new URL(request.url);
+    if (url.pathname === "/api/tasks" && url.searchParams.has("handlingArrival")) {
+      const key = url.searchParams.get("handlingArrival");
+      await this.rememberConnectorOwner("dev:local");
+      await this.setMailConsent(1);
+      await this.acceptRoutineEvent({kind:"email.received",source:"gmail",key,epoch:1,reference:JSON.stringify({messageId:key,since:1})});
+      return Response.json({accepted:true});
+    }
     if(url.pathname==="/api/tasks" && url.searchParams.has("syntheticGmailConnection")) {
       this.setGmailAgentGrant(testMailGeneration);
       return Response.json({connected:true});

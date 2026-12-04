@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { rememberPushScope } from "./push-scope.ts";
 import createClient from "openapi-fetch";
 import type { paths } from "./openapi.d.ts";
@@ -37,8 +38,19 @@ export const api = createClient<paths>({
 	headers: { Accept: "application/json" },
 });
 let verifiedScope: string | undefined;
+const scopeListeners = new Set<() => void>();
 let switchingPlanner = false;
 export const isSwitchingPlanner = () => switchingPlanner;
+export function useVerifiedScope() {
+	return useSyncExternalStore(
+		(listener) => {
+			scopeListeners.add(listener);
+			return () => scopeListeners.delete(listener);
+		},
+		() => verifiedScope,
+		() => undefined,
+	);
+}
 api.use({
 	onRequest({ request }) {
 		if (verifiedScope && request.method !== "GET" && !request.headers.has(plannerScopeHeader))
@@ -56,6 +68,7 @@ api.use({
 		}
 		if (scope && verifiedScope !== scope) {
 			verifiedScope = scope;
+			for (const listener of scopeListeners) listener();
 			void rememberPushScope(scope).catch(() => {});
 		}
 		if (!response.ok) {

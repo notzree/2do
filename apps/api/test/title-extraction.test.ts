@@ -13,6 +13,7 @@ import type { CommitTaskWrite } from "../src/interfaces/database.ts";
 import { createTask } from "../src/interfaces/plan.ts";
 import { taskDetails } from "../src/interfaces/task-plugins.ts";
 import { nutritionPlugin, mealType } from "../src/plugins/meal.ts";
+import { budgetingPlugin } from "../src/plugins/budgeting.ts";
 
 const context = {
   timeZone: "America/Toronto",
@@ -174,7 +175,7 @@ it("keeps explicitly null API fields even when Clairic supplies values", async (
 });
 
 it.each([true, false])(
-  "saves task time on capture and fills Meal foods afterward (explicit %s)",
+  "extracts task time and Meal fields together after subtype selection (explicit %s)",
   async (explicit) => {
     const f = await client("pass", "tomorrow at 7pm");
     await f.call("task-plugins/nutrition", "PUT", { enabled: true });
@@ -187,7 +188,7 @@ it.each([true, false])(
         end: "2026-11-27T00:45:00.000Z",
       },
     };
-    expect((await f.details()).task).toMatchObject(expectedTime);
+    await expect.poll(async () => (await f.details()).task, {timeout: 10000}).toMatchObject(expectedTime);
     await expect
       .poll(async () => (await f.details()).subtypes[0]?.data, { timeout: 10000 })
       .toEqual({ foods: ["salmon", "rice"] });
@@ -204,7 +205,7 @@ it.each([true, false])(
       await runInDurableObject(f.stub, (_, ctx) => ctx.storage.kv.get("test:extraction-input")),
     ).toMatchObject({
       title: f.rawInput,
-      fields: [{ path: "foods" }],
+      fields: expect.arrayContaining([expect.objectContaining({ path: "scheduled_date" }), expect.objectContaining({ path: "subtype_0" })]),
     });
     expect(await f.call("tasks/summaries", "POST", { ids: [f.id] })).toMatchObject([
       { inlays: [{ field: "foods", value: "salmon, rice" }] },
@@ -225,7 +226,7 @@ it("discards an extraction if the user edits the subtype during inference", asyn
       )
       .toBe(true);
     const details = await f.details();
-    expect(details.extracting).toBe(true);
+    expect(details.classification).toBe("pending");
     await f.call("tasks/" + f.id + "/subtypes/nutrition.meal", "PUT", {
       revision: details.subtypes[0].revision,
       data: { foods: ["soup"] },
@@ -235,7 +236,7 @@ it("discards an extraction if the user edits the subtype during inference", asyn
       ctx.storage.kv.put("test:title-extractor", "pass");
     });
   }
-  await expect.poll(async () => (await f.details()).extracting, { timeout: 10000 }).toBeUndefined();
+  await expect.poll(async () => (await f.details()).classification, { timeout: 10000 }).toBe("idle");
   expect((await f.details()).subtypes[0].data).toEqual({ foods: ["soup"] });
 }, 15000);
 
@@ -313,5 +314,122 @@ it("retires a malformed extraction payload without delaying the other task", asy
       expect(plugins.db.extracting([bad.id]).has(bad.id)).toBe(attempt < 3);
     }
     expect(queue.nextDue()).toBeNull();
+  });
+});
+
+it("validates clairicExtractor choice fields against allowed options without requiring verbatim title matches (H10)", async () => {
+  const extract = clairicExtractor({
+    async run() {
+      return Response.json({
+        answers: {
+          f0: { value: "EUR" },
+          f1: { value: "usd" },
+          f2: { value: "BTC" },
+        },
+      });
+    },
+  });
+  const values = await extract(
+    "Save €400 or 500 usd",
+    [
+      { path: "eurChoice", kind: "choice", options: ["CAD", "USD", "EUR"], instructions: "Currency" },
+      { path: "usdChoice", kind: "choice", options: ["CAD", "USD", "EUR"], instructions: "Currency" },
+      { path: "invalidChoice", kind: "choice", options: ["CAD", "USD", "EUR"], instructions: "Currency" },
+    ],
+    new AbortController().signal,
+  );
+  expect(values).toEqual({ eurChoice: "EUR", usdChoice: "USD" });
+});
+
+it("grounds subtype text fields against the raw title, tolerates empty text-list entries, normalizes weekday variants, clamps meeting location, and propagates planning failures when subtypeFields are passed (M13)", async () => {
+  const extract = clairicExtractor({
+    async run() {
+      return Response.json({
+        answers: {
+          f0: { value: ["", "  ", "salad", ""] },
+          f1: { value: "Calendar reference" },
+          f2: { value: "salad" },
+        },
+      });
+    },
+  });
+  const extracted = await extract(
+    "Task title: Eat salad\n\nCalendar reference: today is Wednesday",
+    [
+      { path: "foods", kind: "text-list", instructions: "Foods", ground: "Eat salad" },
+      { path: "hallucinated", kind: "text", instructions: "Text", ground: "Eat salad" },
+      { path: "real", kind: "text", instructions: "Text", ground: "Eat salad" },
+    ],
+    new AbortController().signal,
+  );
+  expect(extracted).toEqual({ foods: ["salad"], real: "salad" });
+
+  // Weekday plurals & abbreviations + 400-char meeting location clamping.
+  const longLoc = "Room " + "A".repeat(450);
+  const title = `Standup every Mondays, Tues., Weds, Thurs. at ${longLoc}`;
+  const planningExtractor = Object.assign(
+    async (
+      _state: string,
+      fields: { path: string }[],
+    ): Promise<Record<string, string | number | boolean | string[]>> => {
+      if (fields.some((f) => f.path === "repeat_phrase"))
+        return {
+          repeat_phrase: "every Mondays, Tues., Weds, Thurs.",
+          repeat_weekday_names: ["Mondays", "Tues.", "Weds", "Thurs."],
+          meeting_location: longLoc,
+        };
+      return {};
+    },
+    {
+      planningIntents: async () => ["repeat" as const, "meeting" as const],
+    },
+  );
+  const timing = await extractTaskTime(planningExtractor, title, context);
+  expect(timing.recurrence?.weekdays).toEqual([1, 2, 3, 4]);
+  expect(timing.meeting?.location).toHaveLength(400);
+
+  // Propagate planning rejection when subtypeFields is provided so queued extraction retries cleanly.
+  const failingPlanning = Object.assign(async () => ({}), {
+    planningIntents: async () => {
+      throw new Error("planning-ai-down");
+    },
+  });
+  await expect(
+    extractTaskTime(failingPlanning, "Lunch with Alex", context, {
+      fields: [{ path: "subtype_0", kind: "text", instructions: "Meal" }],
+      receive: () => {},
+      signal: new AbortController().signal,
+    }),
+  ).rejects.toThrow("planning-ai-down");
+
+  // L12: SubtypeExtraction skips a single schema-invalid extracted field and still stores valid fields.
+  await runInDurableObject(env.USER_PLANNER.getByName(crypto.randomUUID()), async (_, { storage }) => {
+    const store = drizzle(storage);
+    const db = new SqlitePlannerDatabase(store);
+    const multiFieldPlugin = {
+      ...budgetingPlugin,
+      subtypes: [
+        {
+          ...budgetingPlugin.subtypes[0],
+          extraction: { amount: "Amount", merchant: "Merchant" },
+        },
+      ],
+    };
+    const plugins = new TaskPlugins(db, new SqliteTaskPluginDatabase(store), [multiFieldPlugin]);
+    plugins.setEnabled("budgeting", true);
+    const queue = new ExtractionQueue(store);
+    const planner = new Planner(db);
+    const expenseType = multiFieldPlugin.subtypes[0];
+    const extraction = new SubtypeExtraction(queue, db, plugins, async () => ({
+      amount: -50,
+      merchant: "Whole Foods",
+    }));
+    const task = planner.create(createTask.parse({ title: "Groceries at Whole Foods" }));
+    extraction.enqueue(task, expenseType, plugins.attachAtCapture(task.id, expenseType.id), task.title);
+    storage.sql.exec("UPDATE subtype_extraction SET due=0 WHERE taskId=?", task.id);
+    await extraction.processDue(async (write) => db.transaction(write));
+    expect(plugins.details(task.id).subtypes[0].data).toEqual({
+      merchant: "Whole Foods",
+    });
   });
 });

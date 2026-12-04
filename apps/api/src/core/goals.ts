@@ -19,6 +19,7 @@ export class PlannerGoals {
     private readonly db: GoalDatabase,
     private readonly tasks: Pick<PlannerDatabase, "task">,
     private readonly plugins: TaskPlugins,
+    private readonly classification?: import("./goal-classification.ts").GoalClassification,
   ) {}
   private validate(subtype: GoalRecord["subtype"]) {
     if (!subtype) return;
@@ -97,6 +98,7 @@ export class PlannerGoals {
     const progress = this.ruleProgress(id, document, reportingDay(document.timeZone), results);
     return {
       ...document,
+      ...(row.job && {classification: row.job.due === null ? "failed" as const : "pending" as const}),
       id,
       revision,
       links,
@@ -114,7 +116,8 @@ export class PlannerGoals {
     if (!goal) throw new PlannerError(404, "Goal not found.");
     if (this.tasks.task(taskId)?.kind !== "task") throw new PlannerError(409, "Choose a task to support this goal.");
     this.db.link(goalId, taskId, "contributes");
-    this.db.update(goalId, goal.document);
+    const revision = this.db.update(goalId, goal.document);
+    this.classification?.preservePending(goalId, revision);
   }
   get(id: string) {
     const row = this.db.row(id);
@@ -124,7 +127,7 @@ export class PlannerGoals {
   list() {
     return this.db.rows().map((row) => this.view(row));
   }
-  create(input: z.infer<typeof newPlannerGoal>) {
+  create(input: z.infer<typeof newPlannerGoal>, referenceDate?: string) {
     return this.db.transaction(() => {
       const existing = this.db.row(input.id);
       const creation = JSON.stringify(input);
@@ -141,11 +144,14 @@ export class PlannerGoals {
         nextCheckIn: input.nextCheckIn ?? null,
         timeZone: this.plugins.db.reports.timeZone(),
         subtype: input.subtype ?? null,
+        ...(input.subtype && {subtypeSource: "manual" as const}),
         manualAchievement: false,
         dailyMetric: null,
         ...(input.measurement && {measurement: input.measurement}),
       });
       if (input.supportsTaskId) this.support(input.id, input.supportsTaskId);
+      const row = this.db.row(input.id)!;
+      this.classification?.enqueue(row.id, row.revision, row.document, input.targetDate === undefined, input.nextCheckIn === undefined, referenceDate, input.rawInput);
       return this.view(this.db.row(input.id)!);
     });
   }
@@ -156,18 +162,27 @@ export class PlannerGoals {
       if (row.revision !== revision)
         throw new PlannerError(409, "Goal changed. Reload before editing.");
       const doc = { ...row.document };
+      const rename = change.action === "edit" && change.title !== doc.title;
       switch (change.action) {
+        case "retry-classification":
+          if (!this.classification || !this.plugins.db.retryGoal(id)) throw new PlannerError(409, "No failed goal classification to retry.");
+          return this.view(this.db.row(id)!);
         case "edit":
           if (doc.dailyMetric && change.title.length > 120)
             throw new PlannerError(409, "Daily target names can have up to 120 characters.");
           if (change.subtype !== undefined) {
             this.validate(change.subtype);
             doc.subtype = change.subtype;
+            doc.subtypeSource = "manual";
           }
           if (change.measurement !== undefined) {
             if (doc.measurement?.unit !== change.measurement?.unit && this.db.results(id).length)
               throw new PlannerError(409, "Remove recorded results before changing their unit.");
             doc.measurement = change.measurement;
+          }
+          if (rename && change.subtype === undefined && doc.subtypeSource === "automatic") {
+            doc.subtype = null;
+            delete doc.subtypeSource;
           }
           doc.title = change.title;
           doc.targetDate = change.targetDate;
@@ -194,6 +209,7 @@ export class PlannerGoals {
         case "subtype":
           this.validate(change.subtype);
           doc.subtype = change.subtype;
+          doc.subtypeSource = "manual";
           break;
         case "link": {
           const task = this.tasks.task(change.taskId);
@@ -205,6 +221,9 @@ export class PlannerGoals {
       }
       if (doc.measurement && (doc.dailyMetric || doc.subtype)) throw new PlannerError(409, "Choose one progress rule.");
       this.db.update(id, doc);
+      const saved = this.db.row(id)!;
+      if (rename) this.classification?.enqueue(id, saved.revision, doc, false, false);
+      else this.classification?.preservePending(id, saved.revision, change);
       return this.view(this.db.row(id)!);
     });
   }

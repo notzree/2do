@@ -1,3 +1,4 @@
+import {rawInput} from "./core-type.ts";
 import { z } from "zod";
 
 const name = z.string().trim().min(1).max(240);
@@ -49,10 +50,12 @@ export const goalRecord = z.strictObject({
   measurement: measurementRule.nullable().optional(),
   manualAchievement: z.boolean(),
   subtype: attachment.nullable(),
+  subtypeSource: z.enum(["automatic", "manual"]).optional(),
   timeZone: z.string(),
   dailyMetric: z.string().nullable(),
 });
 export const newPlannerGoal = z.strictObject({
+  rawInput: rawInput.optional(),
   id: z.uuid(),
   title: name,
   targetDate: dates.targetDate.optional(),
@@ -63,6 +66,7 @@ export const newPlannerGoal = z.strictObject({
 });
 export const linkRole = z.enum(["contributes", "satisfies"]);
 export const goalChange = z.discriminatedUnion("action", [
+  z.strictObject({action: z.literal("retry-classification")}),
   z.strictObject({
     action: z.literal("edit"),
     title: name,
@@ -84,6 +88,7 @@ export const goalChange = z.discriminatedUnion("action", [
 export const editPlannerGoal = z.strictObject({ revision: z.uuid(), change: goalChange });
 export const goalProgress = z.strictObject({ label: z.string(), satisfied: z.boolean(), period: z.enum(["day", "week"]).optional() });
 export const plannerGoal = goalRecord.extend({
+  classification: z.enum(["pending", "failed"]).optional(),
   id: z.uuid(),
   revision: z.uuid(),
   achieved: z.boolean(),
@@ -106,6 +111,7 @@ export type GoalObservation = {
 };
 /** Plugins receive confirmed observations for their own declared metrics in a half-open civil date range. */
 export interface GoalSubtypeDefinition extends GoalType {
+  classification?: { instructions: string };
   metrics: string[];
   validate?(data: GoalConfig): void;
   period(data: GoalConfig, today: string): { from: string; to: string } | undefined;

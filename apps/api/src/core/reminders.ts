@@ -1,3 +1,6 @@
+import { routineEventKind } from "../interfaces/reminders.ts";
+import type { RoutineEvent } from "../interfaces/agent-events.ts";
+import { RoutineRuns } from "./routine-runs.ts";
 import { Temporal } from "@js-temporal/polyfill";
 import type { CommitTaskWrite, PlannerDatabase } from "../interfaces/database.ts";
 import type { Task } from "../interfaces/plan.ts";
@@ -98,12 +101,14 @@ function taskAnchor(rule: ReminderInput, task: Task | undefined, settings: Remin
   if (task?.completed || (rule.taskId && !task)) return null;
   const trigger = rule.trigger;
   if (trigger.kind === "at") return Date.parse(trigger.at);
-  if (trigger.kind === "daily" || trigger.kind === "routine" || !task) return null;
+  if (trigger.kind === "daily" || routineEventKind(trigger) || !task) return null;
   if (trigger.kind === "before" && trigger.anchor === "start") {
+    if (task.workSessions?.length) return Math.min(...task.workSessions.map(session=>Date.parse(session.start)));
     if (task.schedule?.type === "day")
       return civilTime(task.schedule.date, settings.dayTime, settings.timeZone);
     return task.schedule ? Date.parse(task.schedule.start) : null;
   }
+  if (trigger.kind === "due-tasks" && (task.deadlineEventId || task.reminder !== undefined || settings.deadlineLead != null)) return null;
   if (!task.due) return null;
   return task.due.type === "time"
     ? Date.parse(task.due.at)
@@ -129,16 +134,19 @@ export class PlannerReminders {
       instruction: string,
       day: string,
       zone: string,
+      event?: RoutineEvent,
+      admissionKey = id,
     ) => {
       const { dispatchRoutine } = await import("../agents/dispatch-routine.ts");
-      await dispatchRoutine(owner, id, instruction, day, zone);
+      await dispatchRoutine(owner, id, instruction, day, zone, event, admissionKey);
     },
+    readonly runs = new RoutineRuns(storage.sql),
   ) {
     this.sql = storage.sql;
   }
 
   migrate() {
-    migrateReminders(this.sql);
+    this.storage.transactionSync(() => migrateReminders(this.sql));
   }
   settings(): ReminderSettings {
     return this.storage.kv.get<ReminderSettings>(settingsKey) ?? defaults;
@@ -146,6 +154,18 @@ export class PlannerReminders {
 
   private row(id: string) {
     return this.sql.exec<RuleRow>("SELECT * FROM reminder_rule WHERE id=?", id).toArray()[0];
+  }
+
+  preview(taskId:string,anchor:"start"|"due",minutes:number,now=Date.now()){
+    const task=this.db.task(taskId);if(!task)throw new PlannerError(404,"Task not found.");
+    const settings=this.settings();
+    const rule:ReminderInput={taskId,title:task.title,enabled:true,trigger:{kind:"before",anchor,minutes}};
+    const at=taskAnchor(rule,task,settings);
+    if(task.completed || settings.paused || at===null)return {at:null,timeZone:settings.timeZone,note:task.completed?"This task is complete.":settings.paused?"Reminders are paused.":"Waiting for a "+(anchor==="due"?"deadline.":"start time.")};
+    const requested=at-minutes*minute;
+    const when=afterQuiet(Math.max(now,requested),settings);
+    if(when>at+(minutes?0:grace))return {at:null,timeZone:settings.timeZone,note:requested<now?"This reminder time has passed.":"Quiet hours cover this occurrence."};
+    return {at:when,timeZone:settings.timeZone,note:when>Math.max(now,requested)?"After quiet hours.":null};
   }
 
   rule(id: string) {
@@ -158,7 +178,13 @@ export class PlannerReminders {
         id,
       )
       .one();
-    return { ...(JSON.parse(row.document) as ReminderInput), id, nextAt };
+    const settings = this.settings();
+    const rule=JSON.parse(row.document) as ReminderInput;
+    const deliver=nextAt===null?null:afterQuiet(nextAt,settings);
+    const slot=nextAt===null?undefined:this.sql.exec<{anchor:number}>("SELECT anchor FROM reminder_slot WHERE ruleId=? AND due=? ORDER BY anchor LIMIT 1",id,nextAt).toArray()[0];
+    const quietExpiry=slot && deliver!==null && deliver>slot.anchor+(lead(rule)?0:grace);
+    const deliveryNote=!rule.enabled || settings.paused?"Paused":quietExpiry?"Quiet hours cover this occurrence":undefined;
+    return {...rule,id,...(this.sql.exec("SELECT 1 FROM reminder_managed WHERE ruleId=?",id).toArray().length>0 && {managed:true}),...(deliveryNote && {deliveryNote}),nextAt:deliveryNote?null:deliver};
   }
 
   // Approval previews should describe the reviewed intent and the delivery being
@@ -179,13 +205,60 @@ export class PlannerReminders {
   }
 
   list() {
-    return {
-      settings: this.settings(),
-      pushPublicKey: pushPublicKey(this.env),
-      rules: this.sql
-        .exec<{ id: string }>("SELECT id FROM reminder_rule ORDER BY id")
+    const settings = this.settings();
+    const rows = this.sql.exec<RuleRow>("SELECT * FROM reminder_rule ORDER BY id").toArray();
+    const slotNext = new Map(
+      this.sql
+        .exec<{ ruleId: string; due: number; anchor: number }>(
+          `SELECT s.ruleId, s.due, min(s.anchor) AS anchor FROM reminder_slot s
+           JOIN (SELECT ruleId, min(due) AS due FROM reminder_slot WHERE due IS NOT NULL GROUP BY ruleId) m
+             ON s.ruleId=m.ruleId AND s.due=m.due
+           GROUP BY s.ruleId, s.due`,
+        )
         .toArray()
-        .map(({ id }) => this.rule(id)!),
+        .map((r) => [r.ruleId, r]),
+    );
+    const snoozeNext = new Map(
+      this.sql
+        .exec<{ ruleId: string; snooze: number }>(
+          "SELECT ruleId, min(snooze) AS snooze FROM reminder_notice WHERE snooze IS NOT NULL GROUP BY ruleId",
+        )
+        .toArray()
+        .map((r) => [r.ruleId, r.snooze]),
+    );
+    const managedSet = new Set(
+      this.sql.exec<{ ruleId: string }>("SELECT ruleId FROM reminder_managed").toArray().map((r) => r.ruleId),
+    );
+    return {
+      settings,
+      pushPublicKey: pushPublicKey(this.env),
+      rules: rows.map((row) => {
+        const rule = JSON.parse(row.document) as ReminderInput;
+        const slot = slotNext.get(row.id);
+        const snooze = snoozeNext.get(row.id);
+        const nextAt =
+          slot && snooze !== undefined
+            ? Math.min(slot.due, snooze)
+            : slot
+              ? slot.due
+              : snooze ?? null;
+        const deliver = nextAt === null ? null : afterQuiet(nextAt, settings);
+        const quietExpiry =
+          slot && nextAt === slot.due && deliver !== null && deliver > slot.anchor + (lead(rule) ? 0 : grace);
+        const deliveryNote =
+          !rule.enabled || settings.paused
+            ? "Paused"
+            : quietExpiry
+              ? "Quiet hours cover this occurrence"
+              : undefined;
+        return {
+          ...rule,
+          id: row.id,
+          ...(managedSet.has(row.id) && { managed: true }),
+          ...(deliveryNote && { deliveryNote }),
+          nextAt: deliveryNote ? null : deliver,
+        };
+      }),
     };
   }
 
@@ -195,7 +268,7 @@ export class PlannerReminders {
     if (JSON.stringify(settings) === JSON.stringify(before)) return settings;
     // A different civil zone defines different routine occurrences. Queued and
     // in-flight runs bound to the previous schedule lose their authority.
-    if (settings.timeZone !== before.timeZone) this.sql.exec("DELETE FROM reminder_routine_run");
+    if (settings.timeZone !== before.timeZone) this.sql.exec("DELETE FROM reminder_routine_run WHERE id IN (SELECT id FROM routine_run_context WHERE eventKind='schedule.fired')");
     for (const row of this.sql.exec<RuleRow>("SELECT * FROM reminder_rule").toArray()) {
       const rule = JSON.parse(row.document) as ReminderInput;
       if (rule.trigger.kind === "due-tasks") {
@@ -212,12 +285,15 @@ export class PlannerReminders {
       } else
         this.reconcile(row, rule, rule.taskId ? this.db.task(rule.taskId) : undefined, now, true);
     }
+    if (before.eventLead !== settings.eventLead || before.deadlineLead !== settings.deadlineLead || before.taskLead !== settings.taskLead)
+      for (const task of this.db.tasks()) this.taskChanged(task, now);
     return settings;
   }
 
-  set(id: string, rule: ReminderInput, now = Date.now(), owner?: string) {
+  set(id: string, rule: ReminderInput, now = Date.now(), owner?: string, managed = false) {
     // Only a verified planner owner can bind a routine. Chat-created routines go through human review.
-    if (rule.trigger.kind === "routine" && !owner)
+    const eventKind = routineEventKind(rule.trigger);
+    if (eventKind && !owner)
       throw new PlannerError(
         409,
         "Set up scheduled agent instructions from your signed-in reminder settings.",
@@ -226,9 +302,25 @@ export class PlannerReminders {
     const doc = JSON.stringify(rule);
     const old = this.row(id);
     if (old?.document === doc) return this.rule(id)!;
+    if (old) {
+      const oldRule = JSON.parse(old.document) as ReminderInput;
+      if (
+        oldRule.taskId === rule.taskId &&
+        oldRule.enabled === rule.enabled &&
+        JSON.stringify(oldRule.trigger) === JSON.stringify(rule.trigger)
+      ) {
+        this.sql.exec("UPDATE reminder_rule SET document=? WHERE id=?", doc, id);
+        this.sql.exec(
+          "UPDATE reminder_notice SET title=? WHERE ruleId=? AND action IS NULL",
+          rule.title,
+          id,
+        );
+        return this.rule(id)!;
+      }
+    }
     if (
-      !old &&
-      this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM reminder_rule").one().n >= 250
+      !managed && !old &&
+      this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM reminder_rule WHERE id NOT IN (SELECT ruleId FROM reminder_managed)").one().n >= 250
     )
       throw new PlannerError(409, "A planner can have up to 250 reminder rules.");
     this.remove(id);
@@ -243,7 +335,9 @@ export class PlannerReminders {
       generation,
       scanAfter,
     );
-    if (rule.trigger.kind === "routine")
+    if (eventKind && eventKind !== "schedule.fired" && rule.enabled)
+      this.runs.subscribe(id, eventKind, now);
+    if (eventKind)
       this.sql.exec("INSERT INTO reminder_routine_owner(ruleId,owner) VALUES(?,?)", id, owner!);
     if (rule.trigger.kind !== "due-tasks")
       this.reconcile(
@@ -261,6 +355,33 @@ export class PlannerReminders {
   }
 
   taskChanged(task: Task, now = Date.now()) {
+    const settings = this.settings();
+    const inherited = task.completed
+      ? null
+      : task.due && !task.deadlineEventId && settings.deadlineLead != null
+        ? { anchor: "due" as const, minutes: settings.deadlineLead }
+        : settings[task.kind === "event" ? "eventLead" : "taskLead"] != null && (task.schedule || task.workSessions?.length)
+          ? { anchor:"start" as const, minutes:settings[task.kind === "event" ? "eventLead" : "taskLead"]! } : null;
+    let alert = task.reminder === undefined ? inherited : task.reminder;
+    if (alert && task.reminder === undefined) {
+      const probe: ReminderInput = {
+        title: task.title,
+        taskId: task.id,
+        enabled: true,
+        trigger: alert.anchor === "at" ? { kind: "at", at: alert.at } : { kind: "before", ...alert },
+      };
+      const anchor = taskAnchor(probe, task, settings);
+      const expiry = anchor === null ? null : anchor + (lead(probe) ? 0 : grace);
+      if (expiry === null || expiry < now) alert = null;
+    }
+    const managed = this.sql.exec<{ruleId:string}>("SELECT ruleId FROM reminder_managed WHERE taskId=?",task.id).toArray()[0];
+    if (alert) {
+      // A stable derived UUID also keeps approval previews identical to their eventual writes.
+      const ruleId = managed?.ruleId ?? task.id.slice(0,14) + "8" + task.id.slice(15);
+      if (!managed && this.row(ruleId)) throw new PlannerError(409,"Reminder ID already in use.");
+      this.set(ruleId,{title:task.title,taskId:task.id,enabled:true,trigger:alert.anchor==="at"?{kind:"at",at:alert.at}:{kind:"before",...alert}},now,undefined,true);
+      this.sql.exec("INSERT OR REPLACE INTO reminder_managed(taskId,ruleId) VALUES(?,?)",task.id,ruleId);
+    } else if (managed) this.remove(managed.ruleId);
     const rows = this.sql.exec<RuleRow>(
       "SELECT * FROM reminder_rule WHERE taskId=? OR kind='due-tasks'",
       task.id,
@@ -365,17 +486,20 @@ export class PlannerReminders {
   private summary(kind: "agenda" | "blocked", day: string, zone: string) {
     const end = civilTime(Temporal.PlainDate.from(day).add({ days: 1 }), "00:00", zone);
     const start = civilTime(day, "00:00", zone);
-    const args = [day, day, start / 1000, end / 1000, start / 1000, end / 1000];
     const upcoming = `(json_extract(t.document,'$.currentDay')=? OR json_extract(t.document,'$.due.date')=?
 			OR unixepoch(json_extract(t.document,'$.due.at')) >= ? AND unixepoch(json_extract(t.document,'$.due.at')) < ?
 			OR unixepoch(json_extract(t.document,'$.schedule.start')) >= ? AND unixepoch(json_extract(t.document,'$.schedule.start')) < ?)`;
     const blocked = `EXISTS(SELECT 1 FROM dependency d JOIN task p ON p.id=d.prerequisite
-			WHERE d.dependent=t.id AND json_extract(p.document,'$.completed')=0)`;
+			WHERE d.dependent=t.id AND json_extract(p.document,'$.completed')=0 AND NOT (json_extract(p.document,'$.kind')='event' AND (
+        (json_extract(p.document,'$.schedule.type')='fixed' AND unixepoch(json_extract(p.document,'$.schedule.end'))<=unixepoch())
+        OR (json_extract(p.document,'$.schedule.type')='day' AND coalesce(json_extract(p.document,'$.schedule.endDateExclusive'),date(json_extract(p.document,'$.schedule.date'),'+1 day'))<=?)
+      )))`;
+    const args = [day, day, day, start / 1000, end / 1000, start / 1000, end / 1000, ...(kind === "blocked" ? [day] : [])];
     return this.sql
       .exec<BriefTask>(
         `SELECT t.id, json_extract(t.document,'$.title') title, coalesce(json_extract(t.document,'$.due.at'),json_extract(t.document,'$.due.date')) due, json_extract(t.document,'$.schedule.start') start, ${blocked} blocked FROM task t
 			WHERE json_extract(t.document,'$.completed')=0 AND ${upcoming} ${kind === "blocked" ? "AND " + blocked : ""}
-			ORDER BY t.id LIMIT 6`,
+			ORDER BY coalesce(unixepoch(json_extract(t.document,'$.due.at')),unixepoch(json_extract(t.document,'$.due.date'),'+1 day'),unixepoch(json_extract(t.document,'$.schedule.start')),9223372036854775807), t.id LIMIT 6`,
         ...args,
       )
       .toArray();
@@ -552,16 +676,8 @@ export class PlannerReminders {
             .toArray().length > 0;
         if (claimed) {
           const day = zoned(slot.anchor, settings.timeZone).toPlainDate().toString();
-          this.sql.exec(
-            "INSERT INTO reminder_routine_run(id,ruleId,anchor,expires,due,day,zone) VALUES(?,?,?,?,?,?,?)",
-            crypto.randomUUID(),
-            row.id,
-            slot.anchor,
-            nextDaily(trigger.time, settings.timeZone, now),
-            now,
-            day,
-            settings.timeZone,
-          );
+          this.runs.enqueue({id:crypto.randomUUID(),ruleId:row.id,anchor:slot.anchor,
+            expires:nextDaily(trigger.time, settings.timeZone, now),due:now,day,zone:settings.timeZone});
         }
       } else if (trigger.kind === "daily") {
         const date = zoned(slot.anchor, settings.timeZone).toPlainDate().toString();
@@ -685,6 +801,14 @@ export class PlannerReminders {
     });
     return { id };
   }
+  async testDevice(id:string){
+    const device=this.sql.exec<{document:string}>("SELECT document FROM reminder_device WHERE id=?",id).toArray()[0];
+    if(!device)throw new PlannerError(404,"Enable notifications on this device first.");
+    if(!pushPublicKey(this.env))throw new PlannerError(409,"Push delivery is not configured.");
+    const status=await sendReminderPush(this.env,JSON.parse(device.document),{id:crypto.randomUUID(),title:"Twodo test notification",body:"Reminders are enabled on this device.",test:true},Date.now()+60000,this.scope);
+    if(status<200||status>=300)throw new PlannerError(409,"The push provider did not accept this test. Re-enable device notifications and try again.");
+    return {accepted:true};
+  }
   unsubscribe(id: string) {
     this.sql.exec("DELETE FROM reminder_device WHERE id=?", id);
     return { id };
@@ -717,11 +841,12 @@ export class PlannerReminders {
     const run = conversation.split(":", 2)[1];
     const row = this.sql
       .exec<{ owner: string; expires: number }>(
-        "SELECT o.owner,u.expires FROM reminder_routine_run u JOIN reminder_routine_owner o USING(ruleId) WHERE u.id=? AND u.attempts>0",
+        "SELECT o.owner,u.expires FROM routine_run_context u JOIN reminder_routine_owner o USING(ruleId) WHERE u.id=? AND u.attempts>0 AND u.eventKind='schedule.fired'",
         run,
       )
       .toArray()[0];
     if (!row || conversation !== `routine:${run}:${row.owner}`) return false;
+
     const [runId, type, itemId, version] = (submission ?? "").split("/");
     if (runId !== run) return false;
     if (type === "planner_routine") return row.expires > now;
@@ -740,62 +865,6 @@ export class PlannerReminders {
     );
   }
 
-  private async deliverRoutines(commit: CommitTaskWrite, now: number) {
-    const jobs = await commit(() => {
-      if (this.settings().paused) return [];
-      this.sql.exec(
-        "DELETE FROM reminder_routine_run WHERE rowid IN (SELECT rowid FROM reminder_routine_run WHERE due IS NOT NULL AND expires<=? LIMIT ?)",
-        now,
-        batch,
-      );
-      const rows = this.sql
-        .exec<{
-          id: string;
-          owner: string;
-          document: string;
-          attempts: number;
-          day: string;
-          zone: string;
-          expires: number;
-        }>(
-          `SELECT u.id,o.owner,r.document,u.attempts,u.day,u.zone,u.expires FROM reminder_routine_run u
-         JOIN reminder_routine_owner o USING(ruleId) JOIN reminder_rule r ON r.id=u.ruleId
-         WHERE u.due<=? AND u.expires>? ORDER BY u.due LIMIT 4`,
-          now,
-          now,
-        )
-        .toArray();
-      for (const job of rows)
-        this.sql.exec(
-          "UPDATE reminder_routine_run SET due=?, attempts=attempts+1 WHERE id=?",
-          Math.min(job.expires, now + minute),
-          job.id,
-        );
-      return rows;
-    });
-    await Promise.all(
-      jobs.map(async (job) => {
-        const rule = JSON.parse(job.document) as ReminderInput;
-        if (rule.trigger.kind !== "routine") return;
-        try {
-          await this.admitRoutine(job.owner, job.id, rule.trigger.instruction, job.day, job.zone);
-          await commit(() => {
-            this.sql.exec("UPDATE reminder_routine_run SET due=NULL WHERE id=?", job.id);
-          });
-        } catch {
-          await commit(() => {
-            this.sql.exec(
-              "UPDATE reminder_routine_run SET due=? WHERE id=? AND attempts=?",
-              Math.min(job.expires, now + minute * 2 ** Math.min(job.attempts, 6)),
-              job.id,
-              job.attempts + 1,
-            );
-          });
-        }
-      }),
-    );
-  }
-
   async processDue(commit: CommitTaskWrite, now = Date.now()) {
     const firstDue = this.nextDue();
     if (firstDue === null || firstDue > now) return;
@@ -807,6 +876,12 @@ export class PlannerReminders {
         now - grace,
         batch,
       );
+      this.sql.exec(
+        "DELETE FROM reminder_notice WHERE id IN (SELECT id FROM reminder_notice WHERE snooze IS NULL AND expires < ? LIMIT ?)",
+        now - 30 * 86_400_000,
+        batch,
+      );
+      this.runs.prune(now, batch);
       this.backfill(now);
       for (const slot of this.sql
         .exec<Slot>("SELECT * FROM reminder_slot WHERE due<=? ORDER BY due LIMIT ?", now, batch)
@@ -822,27 +897,25 @@ export class PlannerReminders {
         this.dueSnooze(notice, settings, now);
     });
     await this.deliverBriefs(commit, now);
-    await this.deliverRoutines(commit, now);
+    await this.runs.deliverDue(commit, now, () => this.settings().paused, this.admitRoutine);
     for (let i = 0; i < 4; i++) {
-      const job = await commit(() => (this.settings().paused ? undefined : this.claimPush(now)));
-      if (!job) return;
+      const deferred = await commit(() => {
+        const settings = this.settings();
+        if (settings.paused) return "stop" as const;
+        const quietEnd = afterQuiet(now, settings);
+        if (quietEnd > now) {
+          this.sql.exec("UPDATE reminder_push SET due=? WHERE due<=?", quietEnd, now);
+          this.sql.exec("UPDATE workspace_push SET due=? WHERE due<=?", quietEnd, now);
+          return "stop" as const;
+        }
+        return this.claimPush(now);
+      });
+      if (!deferred || deferred === "stop") return;
+      const job = deferred;
       const table=job.workspace?'workspace_push':'reminder_push';
       const notice = job.workspace ? this.sql.exec<{id:string;title:string;body:string;action:null;expires:number}>("SELECT id,'Twodo' AS title,'You have an update in Main.' AS body,NULL AS action,? AS expires FROM agent_inbox WHERE id=? AND status IN ('pending','published')",now+3600000,job.noticeId).toArray()[0] : this.sql
         .exec<Notice>("SELECT * FROM reminder_notice WHERE id=?", job.noticeId)
         .toArray()[0];
-      const settings = this.settings();
-      const quietEnd = afterQuiet(now, settings);
-      if (quietEnd > now || settings.paused) {
-        await commit(() =>
-          this.sql.exec(
-            `UPDATE ${table} SET due=? WHERE noticeId=? AND deviceId=?`,
-            quietEnd,
-            job.noticeId,
-            job.deviceId,
-          ),
-        );
-        return;
-      }
       let status = 204;
       const sub = JSON.parse(job.document) as ReminderSubscription;
       if (sub.expirationTime && sub.expirationTime <= now) status = 410;

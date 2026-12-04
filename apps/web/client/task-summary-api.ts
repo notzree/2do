@@ -1,25 +1,24 @@
 import { taskPollInterval } from "./task-polling.ts";
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
-import type { Task } from "@2do/api/plan";
+import type { Plan, Task } from "@2do/api/plan";
 import { summaryBatchSize, taskSummaries, type TaskSummary } from "@2do/api/task-summaries";
 import { dayKey, monthDays, offsetDay, onDay, scheduleStart, type WeekStart } from "./calendar.ts";
 import { matchingTasks, notebookTaskGroup, type SubtypeFilter } from "./planner-task-filter.ts";
-import { api, pageQuery } from "./query.ts";
+import { api, pageQuery, planKey } from "./query.ts";
 
 export const summariesKey = ["planner", "summaries"] as const;
 
 function summaryQuery(ids: string[]) {
   return queryOptions({
     queryKey: [...summariesKey, ids],
-    queryFn: async ({ signal }) =>
-      taskSummaries.parse(
-        (
-          await api.POST("/api/tasks/summaries", {
-            body: { ids },
-            signal,
-          })
-        ).data,
-      ),
+    queryFn: async ({ signal, client }) => {
+      const {data} = await api.POST("/api/tasks/summaries", {body: {ids}, signal});
+      const rows = taskSummaries.parse(data);
+      const cached = client.getQueryData<Plan>(planKey);
+      if (cached && rows.some(row => (row.revision ?? 0) > cached.revision))
+        await client.invalidateQueries({queryKey: planKey}, {cancelRefetch: false});
+      return rows;
+    },
     refetchInterval: (q) =>
       taskPollInterval(q.state.data, q.state.data?.some((s) => s.extracting || s.classification === "pending"), q.state.status === "error"),
   });
@@ -69,7 +68,7 @@ export function usePlannerTaskHints(options: TaskHintOptions) {
     day: group.day, rows: group.rows.filter(task => matches.has(task.id)), carried: group.carried.filter(task => matches.has(task.id)),
   })).filter(group => group.rows.length || group.carried.length);
   const placed = new Set(groups.flatMap(group => [...group.rows, ...group.carried].map(task => task.id)));
-  const loose = visible.filter(task => !task.schedule && !placed.has(task.id));
+  const loose = visible.filter(task => !task.schedule && !task.currentDay && !task.workSessions?.length && !placed.has(task.id));
   const failed = queries.filter(query => query.isError);
   const loading = loadingPages || queries.some(query => query.isPending);
   const status = hintStatus([...summaries.values()], failed.length > 0, loading);

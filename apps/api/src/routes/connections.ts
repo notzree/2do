@@ -3,7 +3,8 @@ import {jsonLimits} from "./json-body.ts";
 import { createRoute, z } from "@hono/zod-openapi";
 import {
   healthOptions, recoveryRange, recoveryDay,
-  connectorKind,
+  connectorKind, gmailTriageFilter, emailFilterConfig, gmailLabel,
+  mailCapabilities, emailComposeInput,
   connectionGuideKind,
   connectorStatus,
   gmailAgentStatus,
@@ -38,7 +39,8 @@ export const connectionOperations = {
     method: "post",
     path: "/api/connections/{kind}/authorize",
     operationId: "authorizeConnection",
-    request: { params, body: jsonBody(z.union([directions, healthOptions, z.strictObject({})])) },
+    middleware: jsonLimits(),
+    request: { params, body: jsonBody(z.union([directions, healthOptions, mailCapabilities, z.strictObject({})])) },
     responses: { 200: jsonResponse(z.object({ url: z.url() })), 400: invalidInput, ...accessErrors },
   }),
   callback: createRoute({
@@ -78,6 +80,7 @@ export const connectionOperations = {
     method: "put",
     path: "/api/connections/google-health/options",
     operationId: "setHealthOptions",
+    middleware: jsonLimits(),
     request: { body: jsonBody(healthOptions) },
     responses: { 200: jsonResponse(z.object({ authorized: z.boolean() })), ...accessErrors },
   }),
@@ -85,6 +88,7 @@ export const connectionOperations = {
     method: "post",
     path: "/api/connections/google-health/track",
     operationId: "backfillWorkoutTasks",
+    middleware: jsonLimits(),
     request: { body: jsonBody(recoveryRange) },
     responses: {
       200: jsonResponse(z.object({ examined: z.int(), newItems: z.int() })),
@@ -106,17 +110,73 @@ export const connectionOperations = {
     method: "get", path: "/api/connections/google-health/workouts", operationId: "recentWearableWorkouts",
     responses: {200: jsonResponse(z.array(z.object({activity:z.string(), exerciseLabel:z.string().optional(), start:z.iso.datetime(), minutes:z.number(), km:z.number().nullable()}))), ...accessErrors},
   }),
+  mailFilter: createRoute({
+    method: "put", path: "/api/connections/gmail/triage-filter", operationId: "setGmailTriageFilter",
+    summary: "Choose which Gmail inbox categories are eligible for proactive analysis",
+    middleware: jsonLimits(),
+    request: { body: jsonBody(z.strictObject({ filter: gmailTriageFilter })) },
+    responses: { 200: jsonResponse(z.object({ filter: gmailTriageFilter })), 409: conflict, ...accessErrors },
+  }),
+  mailFilterConfig: createRoute({
+    method: "put", path: "/api/connections/gmail/filter", operationId: "setGmailFilterConfig",
+    summary: "Configure granular Gmail inbox category toggles, custom labels, and noise guards",
+    middleware: jsonLimits(),
+    request: { body: jsonBody(emailFilterConfig) },
+    responses: { 200: jsonResponse(emailFilterConfig), 409: conflict, ...accessErrors },
+  }),
+  gmailLabels: createRoute({
+    method: "get", path: "/api/connections/gmail/labels", operationId: "listGmailLabels",
+    summary: "List Gmail labels available for custom include/exclude triage rules",
+    request: { query: z.object({ refresh: z.enum(["true", "false"]).optional() }) },
+    responses: { 200: jsonResponse(z.array(gmailLabel)), 409: conflict, ...accessErrors },
+  }),
   mailSuggestions: createRoute({
     method: "put", path: "/api/connections/gmail/suggestions", operationId: "setMailSuggestions",
     summary: "Allow new Gmail subjects and excerpts to be analyzed for task proposals",
+    middleware: jsonLimits(),
     request: {body: jsonBody(z.strictObject({enabled:z.boolean()}))},
     responses: {200:jsonResponse(z.object({enabled:z.boolean()})), 409:conflict, ...accessErrors},
+  }),
+  mailCapabilities: createRoute({
+    method: "put",
+    path: "/api/connections/gmail/capabilities",
+    operationId: "setMailCapabilities",
+    summary: "Enable or disable Gmail drafting and sending capabilities independently",
+    middleware: jsonLimits(),
+    request: { body: jsonBody(mailCapabilities) },
+    responses: {
+      200: jsonResponse(z.object({ authorized: z.boolean(), mailCapabilities })),
+      ...accessErrors,
+    },
+  }),
+  proposeEmailDraft: createRoute({
+    method: "post",
+    path: "/api/connections/gmail/drafts",
+    operationId: "proposeEmailDraft",
+    "x-mcp": true,
+    summary:
+      "Prepare an unsent Gmail draft (optionally threaded via threadId). Returns a reviewable inbox proposal or auto-saves if auto-drafting is enabled.",
+    middleware: jsonLimits(),
+    request: { body: jsonBody(emailComposeInput) },
+    responses: { 200: jsonResponse(inboxItem), 409: conflict, ...accessErrors },
+  }),
+  proposeEmailReply: createRoute({
+    method: "post",
+    path: "/api/connections/gmail/replies",
+    operationId: "proposeEmailReply",
+    "x-mcp": true,
+    summary:
+      "Prepare a Gmail reply or email for human review and approval before sending. Include threadId when replying to an existing thread.",
+    middleware: jsonLimits(),
+    request: { body: jsonBody(emailComposeInput) },
+    responses: { 200: jsonResponse(inboxItem), 409: conflict, ...accessErrors },
   }),
   options: createRoute({
     method: "put",
     path: "/api/connections/google-calendar/options",
     operationId: "calendarSyncDirections",
     "x-mcp": true,
+    middleware: jsonLimits(),
     request: { body: jsonBody(directions) },
     responses: { 200: jsonResponse(z.object({ authorized: z.boolean() })), ...accessErrors },
   }),
@@ -133,6 +193,7 @@ export const connectionOperations = {
     path: "/api/events/{id}/calendar-link",
     operationId: "setCalendarLink",
     "x-mcp": true,
+    middleware: jsonLimits(),
     request: { params: eventParams, body: jsonBody(z.strictObject({ enabled: z.boolean() })) },
     responses: { 200: linkResponse, 409: conflict, ...accessErrors },
   }),
@@ -143,7 +204,14 @@ export const connectionOperations = {
     "x-mcp": true,
     request: {
       params: eventParams,
-      query: z.object({ revision: z.coerce.number().int().nonnegative() }),
+      query: z.object({
+        revision: z
+          .preprocess(
+            (v) => (typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v),
+            z.number().int().nonnegative(),
+          )
+          .openapi({ type: "integer", minimum: 0 }),
+      }),
     },
     responses: {
       202: jsonResponse(z.object({ queued: z.literal(true) })),

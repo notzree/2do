@@ -79,12 +79,16 @@ export function BranchDialog({
           </button>
           <button
             type="button"
-            onClick={() =>
+            onClick={() => {
+              if (!navigator.clipboard?.writeText) {
+                setCopyStatus("Select the starting context to copy it.");
+                return;
+              }
               void navigator.clipboard
                 .writeText(excerpt)
                 .then(() => setCopyStatus("Copied"))
-                .catch(() => setCopyStatus("Select the starting context to copy it."))
-            }
+                .catch(() => setCopyStatus("Select the starting context to copy it."));
+            }}
           >
             Copy context
           </button>

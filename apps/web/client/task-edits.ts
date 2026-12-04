@@ -31,8 +31,8 @@ export function taskForm(task: Task, day: string) {
 }
 export type TaskForm = ReturnType<typeof taskForm>;
 
-function editedFields(base: Task, form: TaskForm): Omit<PatchTask, "revision"> {
-	const patch: Omit<PatchTask, "revision"> = {};
+function editedFields(base: Task, form: TaskForm): Omit<PatchTask, "revision" | "inheritReminder"> {
+	const patch: Omit<PatchTask, "revision" | "inheritReminder"> = {};
 	const prior = taskForm(base,form.date);
 	if (form.deadlineEventId !== prior.deadlineEventId) patch.deadlineEventId = form.deadlineEventId || null;
 	if (!form.deadlineEventId && (form.dueDay!==prior.dueDay || form.dueTime!==prior.dueTime)) {

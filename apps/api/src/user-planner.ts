@@ -1,7 +1,24 @@
+import { reportingDay } from "./interfaces/plugin-reports.ts";
+import { GoalClassification } from "./core/goal-classification.ts";
+import { Recurrences } from "./core/recurrences.ts";
+import { PlannerOverview } from "./core/overview.ts";
+import {PlanningSchedules} from "./core/planning-schedules.ts";
+import { planningRoutes } from "./routes/planning.ts";
 import { serveSharedPage } from "./routes/shared-session.ts";
 import { paragraphEdit } from "./interfaces/shared-day.ts";
 import { connectorOrigin, gmailAgentConnectionName } from "./connectors/auth.ts";
+import { parse as parseSchema } from "valibot";
+import type { AgentEventKind, HandlingChange, RoutineInput, RoutineSource } from "./interfaces/agent-events.ts";
+import { gmailRoutineResult } from "./interfaces/gmail-routine.ts";
+import { gmailRoutineSource } from "./connectors/gmail-routine-source.ts";
+import { RoutineRuns } from "./core/routine-runs.ts";
+import { EmailRoutines } from "./core/email-routines.ts";
+import { routineMessage } from "./agents/routine-message.ts";
 import { MailAttention, type MailArrival } from "./core/mail-attention.ts";
+import { EmailIntakeLedger, migrateEmailIntake } from "./db/email-intake.ts";
+import type { EmailPipelineDependencies } from "./agents/email-pipeline.ts";
+import { findOpenMeetingSlots } from "./agents/email-slots.ts";
+import type { IncomingEmail } from "./interfaces/incoming-email.ts";
 import { WorkoutTracking } from "./core/workout-tracking.ts";
 import { FitnessImports } from "./db/fitness-import.ts";
 import { FitnessCatalogDatabase } from "./db/fitness-catalog.ts";
@@ -27,9 +44,10 @@ import { chatCalendar } from "./agents/chat-calendar.ts";
 import {plannerOwner, publicChat, sideConversation} from "./agents/chat-identity.ts";
 import { commentTools } from "./interfaces/notebook-comment-tools.ts";
 import { connectionGuide, guideTool } from "./connectors/connection-guide.ts";
-import { runElicitingTool, UnsupportedElicitation } from "./mcp/elicitation-client.ts";
+import { runElicitingTool, UnsupportedElicitation, type ElicitationRound } from "./mcp/elicitation-client.ts";
 import type { ConnectionGuideKind } from "./interfaces/connectors.ts";
 import { stableInboxKey, digestUuid as taskUuid } from "./core/agent-keys.ts";
+import { constantTimeEqual } from "./core/constant-time.ts";
 import { defaultChatModel } from "./interfaces/chats.ts";
 import type { ConnectorEnv } from "./connectors/connection.ts";
 import { PlannerReminders } from "./core/reminders.ts";
@@ -59,7 +77,7 @@ import { DurableObject } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/durable-sqlite";
 import { migratePlanner } from "./db/migrate.ts";
-import { ClefTaskClassifier } from "./classifiers/clef.ts";
+import { ClefClassifier } from "./classifiers/clef.ts";
 import { SharedDays } from "./core/shared-days.ts";
 import { sharedDayRoutes } from "./routes/shared-days.ts";
 import { Notebook } from "./core/notebook.ts";
@@ -68,7 +86,7 @@ import { fieldsFor, PlannerCalendars, type ExportResult } from "./core/calendar-
 import type { Task, CreateTask } from "./interfaces/plan.ts";
 import type { CalendarEvent } from "./interfaces/connectors.ts";
 import { Planner, PlannerError } from "./core/planner.ts";
-import { TaskClassification } from "./core/task-classification.ts";
+import { CoreClassification } from "./core/task-classification.ts";
 import { TaskPlugins } from "./core/task-plugins.ts";
 import { TaskSummaries } from "./core/task-summaries.ts";
 import { Review } from "./core/review.ts";
@@ -77,7 +95,7 @@ import { PlannerImages } from "./db/planner-images.ts";
 import { goalLinks, inboxRows, sideChats, taskCaptures } from "./db/schema.ts";
 import { SqliteTaskPluginDatabase } from "./db/task-plugins.ts";
 import type { CommitTaskWrite } from "./interfaces/database.ts";
-import type { TaskClassifier } from "./interfaces/task-classifier.ts";
+import type { CoreClassifier } from "./interfaces/core-classifier.ts";
 import { plannerScopeHeader } from "./interfaces/notebook.ts";
 import { plannerMcpHandler, plannerToolRequest } from "./mcp/server.ts";
 import { budgetingPlugin } from "./plugins/budgeting.ts";
@@ -109,11 +127,16 @@ export class UserPlanner extends DurableObject<Env> {
       await migratePlanner(this.store);
       this.sharedDays.migrate();
       this.reminders.migrate();
+      migrateEmailIntake(this.ctx.storage.sql);
+      this.recurrences.migrate();
+      this.overview.migrate();
+      this.upgradeInboxTimeTriggers();
       installChangeCapture(this.ctx.storage);
       await this.commitTaskWrite(() => this.plugins.workflows.migrate());
     });
   }
   private readonly chatTitles = new ChatTitles(this.ctx.storage.sql);
+  private readonly emailLedger = new EmailIntakeLedger(this.ctx.storage.sql);
   private readonly workspace = new AgentsWorkspace(this.ctx.storage.sql);
   private readonly memory = new AgentMemory(this.ctx.storage.kv);
   private readonly db = new SqlitePlannerDatabase(this.store);
@@ -137,12 +160,23 @@ export class UserPlanner extends DurableObject<Env> {
     this.extractor &&
     new SubtypeExtraction(new ExtractionQueue(this.store), this.db, this.plugins, this.extractor);
   private readonly classifier = this.createClassifier();
-  private readonly classification =
+  private readonly goalDatabase = new GoalDatabase(this.store);
+  private readonly goalClassification = this.classifier && this.extractor &&
+    new GoalClassification(this.goalDatabase, this.plugins, this.classifier, this.extractor);
+  private readonly classification: CoreClassification | undefined =
     this.classifier &&
-    new TaskClassification(this.db, this.plugins, this.classifier, this.classificationBatchSize());
-  private readonly planner = new Planner(
+    new CoreClassification(this.db, this.plugins, this.classifier, this.classificationBatchSize(), task=>{
+      if(!task.recurrence)return;
+      for(const row of this.ctx.storage.sql.exec<{document:string}>("SELECT document FROM task WHERE json_extract(document,'$.seriesId')=? AND json_extract(document,'$.title')=?",task.id,task.title).toArray())
+        this.plugins.inheritTypes(task,JSON.parse(row.document));
+    }, this.extractor && this.goalClassification ? {
+      extract: this.extractor,
+      apply: (task, context, fields, raw, outline) => this.planner.applyCapture(task, context, fields, raw, outline),
+      goals: this.goalClassification,
+    } : undefined);
+  private readonly planner: Planner = new Planner(
     this.db,
-    (task, previous, rawInput, classify) => {
+    (task, previous, rawInput, classify, change) => {
       if (previous) this.guardCalendarDeletion(task.id);
       if (previous && task.kind !== previous.kind) {
         if (task.kind === "event" && this.store.select({id: goalLinks.goalId}).from(goalLinks).where(eq(goalLinks.taskId, task.id)).get())
@@ -150,13 +184,18 @@ export class UserPlanner extends DurableObject<Env> {
         this.plugins.changeKind(previous, task.kind);
       }
       if(previous && previous.completed!==task.completed) this.ctx.storage.sql.exec("UPDATE workout_task_link SET completedHere=0 WHERE taskId=? AND completedHere=1",task.id);
+      this.recurrences.changed(task,previous);
+      this.overview.changed(task,previous);
       this.reminders.taskChanged(task);
       this.calendars.guard(task, previous);
       this.plugins.workflows.taskChanged(task, previous);
       if (this.calendars.processingImport) return;
-      if (task.title === previous?.title && task.kind === previous?.kind) return;
+      if (task.title === previous?.title && task.kind === previous?.kind) {
+        if (this.extractor && this.classifier) this.pluginDb.protectCaptureEdit(task, previous, change?.action === "rename" ? change.patch : undefined);
+        return;
+      }
       if (previous) this.extraction?.queue.cancelTask(task.id);
-      if (previous)
+      if (previous && rawInput === undefined)
         this.store
           .update(taskCaptures)
           .set({ currentInput: false })
@@ -166,7 +205,14 @@ export class UserPlanner extends DurableObject<Env> {
         if (previous) this.pluginDb.cancelClassification(task.id);
         return;
       }
-      if (this.classification) this.classification.enqueue(task, Date.now(), rawInput);
+      if (this.classification) {
+        const context = change?.action === "create" ? change.input.titleContext : undefined;
+        const timeZone = change?.action === "create" ? change.input.timeZone ?? context?.timeZone ?? this.planner.titleZone() : this.planner.titleZone(task.id);
+        this.classification.enqueue(task, Date.now(), rawInput, change && this.extractor && (change.action === "create" || change.extractCore !== false) ? {
+          ...change, revision: task.revision, timeZone, referenceDate: context?.referenceDate ?? reportingDay(timeZone),
+          defaultDate: context?.defaultDate ?? previous?.currentDay ?? undefined,
+        } : undefined);
+      }
       else if (previous) this.pluginDb.supersedeCaptureInput(task.id);
     },
     (id) => {
@@ -174,9 +220,12 @@ export class UserPlanner extends DurableObject<Env> {
         id && this.store.select().from(taskCaptures).where(eq(taskCaptures.taskId, id)).get();
       return (capture && capture.document.timeZone) || this.pluginDb.reports.timeZone();
     },
-    (id) => this.guardCalendarDeletion(id),
+    (id) => {this.guardCalendarDeletion(id);this.recurrences.removed(id);this.overview.removed(id);},
     (goalId, taskId) => this.goals.support(goalId, taskId),
   );
+  private readonly recurrences:Recurrences = new Recurrences(this.ctx.storage.sql,this.planner,(source,target)=>this.plugins.inheritTypes(source,target));
+  private readonly overview = new PlannerOverview(this.ctx.storage.sql,this.plugins,()=>this.pluginDb.reports.timeZone());
+  private readonly scheduling = new PlanningSchedules(this.planner,this.ctx.storage.kv,this.recurrences);
   private readonly tracking = new WorkoutTracking(
     this.ctx.storage.sql,
     this.db,
@@ -208,6 +257,14 @@ export class UserPlanner extends DurableObject<Env> {
       );
       this.ctx.storage.sql.exec("DELETE FROM workout_task_link WHERE state='review'");
     }
+  }
+
+  connectorSignInProvider() {
+    const owner = this.workspaceDelivery.owner() ?? this.ctx.id.name;
+    if (!owner || !this.env.USER_PLANNER.idFromName(owner).equals(this.ctx.id)) return null;
+    if (owner.startsWith("workos:")) return "workos";
+    if (/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com\/[^/]+$/.test(owner)) return "access";
+    return null;
   }
 
   async rememberConnectorOwner(owner: string) {
@@ -300,7 +357,11 @@ export class UserPlanner extends DurableObject<Env> {
     });
   }
 
-  private readonly calendars: PlannerCalendars = new PlannerCalendars(this.store, this.planner);
+  private readonly calendars: PlannerCalendars = new PlannerCalendars(
+    this.store,
+    this.planner,
+    (taskId, account, icalUid) => this.emailLedger.setCalendarIcalUid(taskId, account, icalUid),
+  );
 
   private guardCalendarDeletion(id: string) {
     if (this.ctx.storage.kv.get<number>(calendarDeletionLock + id) !== undefined)
@@ -353,10 +414,23 @@ export class UserPlanner extends DurableObject<Env> {
     }
   }
   async importCalendar(account: string, generation: string, events: CalendarEvent[]) {
-    await this.commitTaskWrite(() => this.calendars.importPage(account, generation, events));
+    await this.commitTaskWrite(() => {
+      const revision=this.planner.revision();
+      this.calendars.importPage(account,generation,events);
+      if(this.planner.revision()!==revision)this.ctx.storage.kv.put("planning:calendar-dirty",true);
+    });
   }
   finishCalendarImport(account: string, generation: string) {
-    return this.commitTaskWrite(() => this.calendars.finishImport(account, generation));
+    return this.commitTaskWrite(()=>{
+      const revision=this.planner.revision();
+      const more=this.calendars.finishImport(account,generation);
+      if(this.planner.revision()!==revision)this.ctx.storage.kv.put("planning:calendar-dirty",true);
+      if(!more && this.ctx.storage.kv.get("planning:calendar-dirty")){
+        this.scheduling.calendarChanged();
+        this.ctx.storage.kv.delete("planning:calendar-dirty");
+      }
+      return more;
+    });
   }
   async cancelCalendarDeletions(account?: string) {
     await this.commitTaskWrite(() => {
@@ -447,7 +521,9 @@ export class UserPlanner extends DurableObject<Env> {
       )
         throw new PlannerError(409, "The calendar deletion is no longer reserved.");
       this.ctx.storage.kv.delete(calendarDeletionLock + id);
+      const revision=this.planner.revision();
       this.calendars.settle(id, remoteId, before, result);
+      if(revision!==this.planner.revision())this.scheduling.calendarChanged();
       this.calendarReceipts.resolve(
         id,
         remoteId,
@@ -459,7 +535,20 @@ export class UserPlanner extends DurableObject<Env> {
       this.ctx.storage.kv.delete(calendarDeleteRequest + remoteId);
     });
   }
-  private readonly sharedDays = new SharedDays(this.ctx);
+  private readonly sharedDays = new SharedDays(
+    this.ctx,
+    (this.env as unknown as { WORKOS_COOKIE_PASSWORD?: string; GOOGLE_TOKEN_KEY?: string }).WORKOS_COOKIE_PASSWORD ??
+      (this.env as unknown as { GOOGLE_TOKEN_KEY?: string }).GOOGLE_TOKEN_KEY,
+  );
+  rememberJoinedSharedDay(owner: string, day: string) {
+    this.ctx.storage.kv.put(`shared:joined:${owner}:${day}`, true);
+  }
+  hasJoinedSharedDay(owner: string, day: string) {
+    return this.ctx.storage.kv.get<boolean>(`shared:joined:${owner}:${day}`) === true;
+  }
+  forgetJoinedSharedDay(owner: string, day: string) {
+    this.ctx.storage.kv.delete(`shared:joined:${owner}:${day}`);
+  }
   private readonly commitTaskWrite: CommitTaskWrite = (write) => this.transaction(write);
   private async scheduleNextAlarm(txn: DurableObjectTransaction, armed: number | null, previousDue?: number | null) {
     const due = this.nextDue();
@@ -484,11 +573,51 @@ export class UserPlanner extends DurableObject<Env> {
     this.sharedDays.flush();
     return result;
   }
-  private readonly workspaceDelivery = new WorkspaceDelivery(this.workspace,this.ctx.storage,this.commitTaskWrite,this.env);
-  private readonly carryover = new Carryover(this.store, this.planner, this.ctx.storage.kv, () =>
-    this.pluginDb.reports.timeZone(),
+  private upgradeInboxTimeTriggers() {
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec("DROP TRIGGER IF EXISTS inbox_time_update");
+      this.ctx.storage.sql.exec(`CREATE TRIGGER inbox_time_update AFTER UPDATE OF status ON time_proposal WHEN NEW.status <> 'duplicate'
+        BEGIN
+          UPDATE agent_inbox
+          SET status = CASE
+            WHEN NEW.status = 'accepted' AND json_type(NEW.document, '$.calendarTarget') = 'object' THEN 'queued'
+            WHEN NEW.status = 'accepted' THEN 'applied'
+            ELSE NEW.status
+          END,
+          due = CASE
+            WHEN NEW.status = 'accepted' AND json_type(NEW.document, '$.calendarTarget') = 'object' THEN NULL
+            WHEN json_extract(document, '$.conversation') IS NOT NULL
+              OR EXISTS(SELECT 1 FROM agent_item_link WHERE item = NEW.id AND ownsComment = 1)
+            THEN unixepoch() * 1000
+            ELSE NULL
+          END
+          WHERE id = NEW.id;
+        END`);
+      this.ctx.storage.sql.exec("DROP TRIGGER IF EXISTS inbox_time_delete");
+      this.ctx.storage.sql.exec(`CREATE TRIGGER inbox_time_delete AFTER DELETE ON time_proposal WHEN OLD.status = 'pending'
+        BEGIN
+          UPDATE agent_inbox
+          SET status = 'stale',
+          due = CASE
+            WHEN json_extract(document, '$.conversation') IS NOT NULL
+              OR EXISTS(SELECT 1 FROM agent_item_link WHERE item = OLD.id AND ownsComment = 1)
+            THEN unixepoch() * 1000
+            ELSE NULL
+          END
+          WHERE id = OLD.id;
+        END`);
+    });
+  }
+  private readonly workspaceDelivery = new WorkspaceDelivery(this.workspace,this.ctx.storage,this.commitTaskWrite,this.env,
+    (id,key) => this.routineRuns.settle(id,key));
+  private readonly carryover = new Carryover(
+    this.store,
+    this.planner,
+    this.ctx.storage.kv,
+    () => this.pluginDb.reports.timeZone(),
+    (id) => this.ctx.storage.kv.get<number>(calendarDeletionLock + id) !== undefined,
   );
-  private readonly goals = new PlannerGoals(new GoalDatabase(this.store), this.db, this.plugins);
+  private readonly goals = new PlannerGoals(this.goalDatabase, this.db, this.plugins, this.goalClassification);
   private readonly review = new Review(
     this.store,
     this.planner,
@@ -529,6 +658,16 @@ export class UserPlanner extends DurableObject<Env> {
       for (const item of expectations) this.calendarReceipts.remember({ ...item, receiptId });
     },
     onDecision:(id,answer)=>{if(id.startsWith('workout-')) this.tracking.decide(id,answer,this.ctx.storage.kv.get<{since:number|null}>('workout-tracking')?.since!=null);},
+    onApplied: (id, changes) => {
+      const taskIds = changes.flatMap(({ field }) => {
+        const match = /^task ([^ ]+)/.exec(field);
+        return match ? [match[1]] : [];
+      });
+      if (taskIds.length) this.emailLedger.recordAppliedInboxItem(id, taskIds);
+    },
+    onRejected: (id, doc) => {
+      this.emailLedger.recordRejectedInboxItem(id, doc.emailMeta?.sender);
+    },
     group: (input, context) => this.groupAgentChanges(input, context),
     deliver: async (row) => {
       const continuation = row.document.continuation;
@@ -538,10 +677,13 @@ export class UserPlanner extends DurableObject<Env> {
             throw new UnsupportedElicitation(
               "This connector interaction expired. Start a new connection request.",
             );
-          const result = await runElicitingTool(this.googleGuide(), continuation, {
+          const result = continuation.gmail
+            ? await this.gmailSearchConnection().resumeGmailRead(continuation, row.document.providerAnswer)
+            : await runElicitingTool(this.googleGuide(), continuation, {
             continuation,
             reply: row.document.providerAnswer,
           });
+          if (result.kind === "failed") throw new UnsupportedElicitation(result.text);
           await this.commitTaskWrite(() => this.inbox.finishElicitation(row.id, result));
         } catch (error) {
           if (!(error instanceof UnsupportedElicitation)) throw error;
@@ -559,6 +701,22 @@ export class UserPlanner extends DurableObject<Env> {
           row.id,
         );
       } else {
+        const mail = row.document.mailResult;
+        if (mail) {
+          const owner = row.document.conversation;
+          if (!owner || this.env.USER_PLANNER.idFromName(owner).toString() !== this.ctx.id.toString())
+            throw new Error("Gmail results require the original Main conversation.");
+          const connected = this.ctx.storage.kv.get("gmail-agent-history-generation") === mail.generation;
+          await this.workspaceDelivery.admit(owner, "me", {
+            idempotencyKey: "gmail-result:" + row.id,
+            message: { kind: "signal", type: "gmail_search_result",
+              body: connected ? mail.data : "Gmail access ended before results could be delivered.",
+              attributes: { itemId: row.id, ...(connected && mail.next && {
+                mailTurn: mail.next.turn, mailPage: String(mail.next.page), mailGeneration: mail.generation,
+              }) } },
+          }, true);
+          return;
+        }
         const commentChat = this.workspace.comments.owner(row.id);
         const owner = this.workspaceDelivery.owner() ?? (row.document.conversation && plannerOwner(row.document.conversation));
         const conversation = commentChat && owner ? sideConversation(owner,commentChat) : row.document.conversation;
@@ -582,6 +740,7 @@ export class UserPlanner extends DurableObject<Env> {
   calendarActionReceipt(id: string) {
     return this.calendarReceipts.state(id);
   }
+  private readonly routineRuns = new RoutineRuns(this.ctx.storage.sql);
   private readonly reminders = new PlannerReminders(
     this.ctx.storage,
     this.db,
@@ -591,17 +750,56 @@ export class UserPlanner extends DurableObject<Env> {
     this.env,
     this.ctx.id.toString(),
     undefined,
-    async(owner,id,instruction,day,zone)=>{
-      await this.commitTaskWrite(()=>this.workspaceDelivery.remember(owner));
-      await this.workspaceDelivery.admit(owner,"routine:"+id,{idempotencyKey:id,message:{kind:"signal",type:"planner_routine",body:instruction,attributes:{localDate:day,timeZone:zone}}});
+    async(owner,id,instruction,day,zone,event,admissionKey=id)=>{
+      const kind = event?.kind ?? "schedule.fired";
+      const standing = await this.commitTaskWrite(() => {
+        this.workspaceDelivery.remember(owner);
+        // Retries of a given occurrence must deliver identical Flue input.
+        return this.ctx.storage.sql.exec<{handling:string}>(
+          "UPDATE reminder_routine_run SET handling=coalesce(handling,?) WHERE id=? RETURNING handling",
+          this.memory.instructionsFor(kind), id).toArray()[0]?.handling;
+      });
+      if (standing === undefined) return;
+      if (event?.source) {
+        const adapter = this.routineSources.get(event.source);
+        if (!adapter || adapter.kind !== kind) throw new Error("Unknown routine input source.");
+        if (event.epoch === undefined || !adapter.authorized(event.epoch)) return;
+        const sql = this.ctx.storage.sql;
+        const active = () => adapter.authorized(event.epoch!) && !this.reminders.settings().paused &&
+          sql.exec("SELECT 1 FROM reminder_routine_run WHERE id=? AND due IS NOT NULL", id).toArray().length > 0;
+        const saved = sql.exec<{decision:string|null}>("SELECT decision FROM reminder_routine_run WHERE id=?",id).one().decision;
+        await adapter.execute({id,event,instructions:standing,active,saved,checkpoint:json => this.commitTaskWrite(() => {
+          if (!active()) throw new Error("Routine run is inactive.");
+          sql.exec("UPDATE reminder_routine_run SET decision=? WHERE id=?",json,id);
+        })});
+        return;
+      }
+      const mail = kind === "email.received" ? this.emailRoutines.live(id) : undefined;
+      if (kind === "email.received" && !mail) return;
+      if (mail?.action === "notify-fixed") {
+        await this.finishMailRoutine(id, {title:mail.ruleTitle ?? "Gmail notification", body:instruction, due:null});
+        return;
+      }
+      await this.workspaceDelivery.admit(owner, "routine:" + id, {
+        idempotencyKey:admissionKey, message:routineMessage(instruction,day,zone,event,standing),
+      });
     },
+    this.routineRuns,
   );
   private buildRoutes(commit: CommitTaskWrite, extractor?: TitleExtractor) {
     return plannerApi<InboxCaller>()
       .route("/", agentInboxRoutes(this.inbox))
       .route("/", agentsWorkspaceRoutes(this.workspace,this.store,this.inbox,commit,(id,owner)=>this.workspaceDelivery.requireMainMessage(id,owner)))
-      .route("/", agentMemoryRoutes(this.memory))
+      .route(
+        "/",
+        agentMemoryRoutes(this.memory, {
+          suggestedMutes: () => this.emailLedger.suggestedMutes(),
+          onMutedSendersChanged: (senders) => this.syncGmailMutedSenders(senders),
+          onDismissMuteSuggestion: (sender) => this.emailLedger.dismissMuteSuggestion(sender),
+        }),
+      )
       .route("/", reminderRoutes(this.reminders, commit))
+      .route("/", planningRoutes(this.planner,this.scheduling,this.recurrences,this.overview,commit))
       .route("/", carryoverRoutes(this.carryover, commit))
       .route("/", goalRoutes(this.goals, commit))
       .route(
@@ -619,7 +817,9 @@ export class UserPlanner extends DurableObject<Env> {
       )
       .route(
         "/",
-        pluginReportRoutes(new PluginReports(this.plugins.workflows.reports, this.plugins)),
+        pluginReportRoutes(new PluginReports(this.plugins.workflows.reports, this.plugins), () =>
+          this.overview.reconcileDeadlines(this.db.tasks()),
+        ),
       )
       .route("/", fitnessRoutes(
         this.fitnessCatalog,
@@ -640,13 +840,14 @@ export class UserPlanner extends DurableObject<Env> {
           this.classification,
           (id) => this.calendars.status(id),
           extractor,
+          (id) => this.emailLedger.provenanceForTask(id),
         ),
       )
       .route("/", chatRoutes(this.store,this.workspace,commit))
       .route(
         "/",
         notebookRoutes(
-          new Notebook(this.store, this.planner, commit, this.plugins, this.goals, extractor),
+          new Notebook(this.store, this.planner, commit, this.plugins, this.goals, extractor, this.classification),
         ),
       )
       .route("/", sharedDayRoutes(this.sharedDays, commit))
@@ -802,7 +1003,8 @@ export class UserPlanner extends DurableObject<Env> {
       existingTask.schedule?.type === "fixed" &&
       command.operation === "updateTask" &&
       (command.args.requestBody as Record<string, unknown>)?.schedule !== undefined;
-    return { changes, taskTitles, effects, calendars, review: !!fixed || effects.includes("external") || (command.operation==="setReminder" && (requestBody as {trigger?:{kind?:string}})?.trigger?.kind==="routine") };
+    const changesFixedTime=changes.some(change=>change.field.endsWith(" · schedule") && (change.before as Task["schedule"])?.type==="fixed");
+    return { changes, taskTitles, effects, calendars, review: changesFixedTime || !!fixed || effects.includes("external") || (command.operation==="setReminder" && ["routine","gmail"].includes((requestBody as {trigger?:{kind?:string}})?.trigger?.kind ?? "")) };
   }
   private prepareTaskCreate(args: Record<string, unknown>, digest: string, context: AgentContext) {
     const body = args.requestBody as Partial<CreateTask>;
@@ -813,7 +1015,7 @@ export class UserPlanner extends DurableObject<Env> {
     const zone = context.calendar?.timeZone ?? this.planner.titleZone();
     const day = context.calendar?.date ?? Temporal.Now.plainDateISO(zone).toString();
     body.titleContext = { timeZone: zone, referenceDate: day, ...body.titleContext };
-    if ((body.kind ?? "task") === "task" && body.schedule === undefined && !body.due) {
+    if ((body.kind ?? "task") === "task" && !body.backlog && body.schedule === undefined && !body.due) {
       body.schedule = { type: "day", date: body.titleContext.defaultDate ?? day };
     }
     return day;
@@ -852,6 +1054,33 @@ export class UserPlanner extends DurableObject<Env> {
     return this.commitTaskWrite(() => this.reminders.finishBrief(jobId, order));
   }
 
+  private gmailSearchConnection() {
+    const env = this.env as unknown as ConnectorEnv;
+    return env.GOOGLE_CONNECTION.getByName(gmailAgentConnectionName(this.ctx.id.toString()));
+  }
+  async recordGmailApproval(encoded: string) {
+    const question: Extract<ElicitationRound, { kind: "question" }> = JSON.parse(encoded);
+    return JSON.stringify(await this.publishGmailQuestion(question));
+  }
+  // In-flight Gmail objects can call either RPC shape during a rolling deployment.
+  // Derive the owner from this planner, including for callers that omitted it.
+  async publishGmailQuestion(
+    questionOrOwner: Extract<ElicitationRound, { kind: "question" }> | string | undefined,
+    legacyQuestion?: Extract<ElicitationRound, { kind: "question" }>,
+  ) {
+    const question = legacyQuestion ?? (typeof questionOrOwner === "object" ? questionOrOwner : undefined);
+    if (question?.kind !== "question" || !question.continuation?.gmail)
+      throw new Error("Gmail did not provide a complete approval request.");
+    const owner = this.workspaceDelivery.owner();
+    if (!owner || this.env.USER_PLANNER.idFromName(owner).toString() !== this.ctx.id.toString())
+      throw new Error("Main could not identify the conversation for this Gmail approval.");
+    if (!question.continuation.gmail ||
+        this.ctx.storage.kv.get("gmail-agent-history-generation") !== question.continuation.gmail.generation)
+      throw new Error("The connected Gmail account changed before approval could be requested.");
+    const item = await this.commitTaskWrite(() => this.inbox.elicitationQuestion(question, owner));
+    console.info({ event: "gmail_mcp_approval", stage: "presented", tool: question.continuation.tool });
+    return item;
+  }
   private googleGuide() {
     const env = this.env as unknown as ConnectorEnv;
     const owner = this.ctx.id.toString();
@@ -880,6 +1109,13 @@ export class UserPlanner extends DurableObject<Env> {
   proposeConnector(input: Parameters<AgentInbox["external"]>[0]) {
     return this.inbox.external(input);
   }
+  settleEmailAction(
+    id: string,
+    outcome: import("./connectors/email-outbound.ts").OutboundEmailSettlement,
+  ) {
+    return this.commitTaskWrite(() => this.inbox.settleEmailAction(id, outcome));
+  }
+  private readonly emailRoutines = new EmailRoutines(this.reminders, this.ctx.storage.kv);
   private readonly mailAttention = new MailAttention(
     this.ctx.storage,
     this.inbox,
@@ -887,14 +1123,86 @@ export class UserPlanner extends DurableObject<Env> {
     this.reminders,
     () => this.workspaceDelivery.owner(),
     this.commitTaskWrite,
+    this.emailRoutines,
+    this.emailLedger,
+    (id) => this.calendars.status(id),
+    (typeId, kind) => this.plugins.enabledTypes(kind).some(({ definition }) => definition.id === typeId),
+    async () => {
+      const binding = (this.env as unknown as ConnectorEnv).GOOGLE_CONNECTION;
+      if (!binding) return null;
+      try {
+        const ctx = await binding.getByName("gmail/" + this.ctx.id.toString()).reviewContext("gmail");
+        if (!ctx) return null;
+        return {
+          account: ctx.account,
+          generation: ctx.generation,
+          mailComposeAuthorized: Boolean(ctx.mailComposeAuthorized),
+          mailCapabilities: ctx.mailCapabilities ?? { draft: false, send: false },
+        };
+      } catch {
+        return null;
+      }
+    },
   );
-  setMailConsent(since: number | null) {
-    return this.commitTaskWrite(() => this.mailAttention.consent(since));
+  private async syncGmailMutedSenders(mutedSenders: string[]) {
+    const binding = (this.env as unknown as ConnectorEnv).GOOGLE_CONNECTION;
+    if (!binding) return;
+    try {
+      await binding.getByName("gmail/" + this.ctx.id.toString()).syncMutedSenders(mutedSenders);
+    } catch {
+      /* Gmail connector may not be configured in isolated tests */
+    }
+  }
+
+  async setMailConsent(since: number | null, provider = "gmail") {
+    if (this.routineSources.get(provider)?.kind !== "email.received") throw new PlannerError(400,"Unknown email source.");
+    await this.commitTaskWrite(() => this.mailAttention.consent(since,provider));
+    if (since !== null && provider === "gmail") {
+      const muted = this.memory.emailPlaybook().mutedSenders;
+      if (muted.length) await this.syncGmailMutedSenders(muted);
+    }
   }
   setGmailAgentGrant(generation: string | null) {
     if (generation) this.ctx.storage.kv.put("gmail-agent-history-generation", generation);
     else this.ctx.storage.kv.delete("gmail-agent-history-generation");
   }
+  readHandlingMemory(event: AgentEventKind) {
+    return this.memory.handling(event);
+  }
+
+  updateHandlingMemory(event: AgentEventKind, change: HandlingChange, source: MemorySource) {
+    if (source.chat !== "me" || source.mode !== "explicit") throw new PlannerError(403, "Use Main to change standing instructions.");
+    return this.memory.updateHandling(event, change, source);
+  }
+
+  readEmailPlaybook() {
+    return this.memory.emailPlaybook(this.emailLedger.suggestedMutes());
+  }
+
+  upsertEmailPlaybookRule(
+    input: import("./interfaces/agent-memory.ts").EmailPlaybookRuleInput,
+    source: MemorySource,
+  ) {
+    if (source.chat !== "me" || source.mode !== "explicit")
+      throw new PlannerError(403, "Use Main to change email playbook rules.");
+    return this.memory.upsertEmailRule(input, source);
+  }
+
+  deleteEmailPlaybookRule(id: string, expectedRevision: number | undefined, source: MemorySource) {
+    if (source.chat !== "me" || source.mode !== "explicit")
+      throw new PlannerError(403, "Use Main to delete email playbook rules.");
+    return this.memory.deleteEmailRule(id, expectedRevision);
+  }
+
+  async muteEmailSenderMemory(sender: string, source: MemorySource) {
+    if (source.chat !== "me" || source.mode !== "explicit")
+      throw new PlannerError(403, "Use Main to mute email senders.");
+    const result = this.memory.muteSender(sender, source);
+    this.emailLedger.dismissMuteSuggestion(result.sender);
+    await this.syncGmailMutedSenders(result.mutedSenders);
+    return result;
+  }
+
   recallAgentPreferences(topic?: MemoryTopic, query?: string) {
     return this.memory.recall(topic, query);
   }
@@ -906,9 +1214,109 @@ export class UserPlanner extends DurableObject<Env> {
     const removed = ids.filter((id) => this.memory.remove(id).removed).length;
     return { status: "forgotten" as const, removed };
   }
-  mailContext(thread: string) {
-    return this.mailAttention.context(thread);
+  protected createRoutineSources(): Map<string,RoutineSource> {
+    return new Map<string,RoutineSource>([
+    ["gmail", gmailRoutineSource({
+      connection: () => (this.env as unknown as ConnectorEnv).GOOGLE_CONNECTION.getByName("gmail/" + this.ctx.id.toString()),
+      planner:this.ctx.id.toString(), ai:this.env.AI, consent:() => this.mailAttention.epoch("gmail"),
+      context:(thread,at,email) => ({
+        ...this.mailContext(thread,at,email),
+        pipeline: this.emailPipelineDeps(thread,at,email),
+      }),
+      publish:(mail,active) => this.mailAttention.receive(mail,active),
+    })],
+    ]);
   }
+  private readonly routineSources = this.createRoutineSources();
+
+  incomingAnalysisRetry(source: string) { return this.routineRuns.retryStatus(source); }
+
+  async acceptRoutineEvent(input: RoutineInput) {
+    const adapter = this.routineSources.get(input.source);
+    if (!adapter || adapter.kind !== input.kind) throw new PlannerError(400, "Unknown routine input source.");
+    const id = taskUuid(await stableInboxKey(["input",input.kind,input.source,input.key]));
+    return this.commitTaskWrite(() => {
+      if (!adapter.authorized(input.epoch)) return;
+      const owner = this.workspaceDelivery.owner();
+      if (!owner) throw new PlannerError(409,"Waiting for the planner owner to start a run.");
+      const now = Date.now(), zone = this.reminders.settings().timeZone;
+      this.routineRuns.enqueue({id,owner,anchor:now,due:now,expires:now + 24 * 3_600_000,zone,
+        event:{kind:input.kind, source:input.source, data:input.reference, epoch:input.epoch},
+        handling:this.memory.instructionsFor(input.kind),day:new Intl.DateTimeFormat("en-CA",{timeZone:zone}).format(now)});
+    });
+  }
+
+  emailPipelineDeps(
+    thread: string,
+    receivedAt = Date.now(),
+    email?: IncomingEmail,
+    provider = "gmail",
+  ): EmailPipelineDependencies {
+    const queryText = email ? [email.subject, email.snippet].filter(Boolean).join(" ") : "";
+    const candidates = this.emailLedger.searchCandidateTasks(queryText, receivedAt, thread, provider, 10);
+    const seenPlugins = new Set<string>();
+    const plugins = [...this.plugins.enabledTypes("task"), ...this.plugins.enabledTypes("event")].flatMap(
+      ({ definition }) => {
+        if (seenPlugins.has(definition.id)) return [];
+        seenPlugins.add(definition.id);
+        return [{ typeId: definition.id, label: definition.label, definition }];
+      },
+    );
+    const emailMem = this.memory.emailContext();
+    return {
+      classifier: this.classifier,
+      extractor: this.extractor,
+      timeZone: this.reminders.settings().timeZone,
+      plugins,
+      candidates,
+      playbookRules: emailMem.playbookRules,
+      mutedSenders: emailMem.mutedSenders,
+      memoryPrefs: {
+        communication: emailMem.communicationPrefs,
+        schedule: emailMem.schedulePrefs,
+        work: emailMem.workPrefs,
+      },
+      onPlaybookHits: (ruleIds) => this.memory.recordEmailRuleHits(ruleIds),
+      openSlots: () =>
+        findOpenMeetingSlots(
+          this.ctx.storage.sql,
+          receivedAt,
+          this.reminders.settings().timeZone,
+          emailMem.schedulePrefs,
+        ),
+      findDuplicateCalendar: (input) => this.emailLedger.findDuplicateCalendarEvent(input),
+      findConflicts: (schedule, excludeTaskId) =>
+        this.emailLedger.findConflictingEvents(schedule, excludeTaskId),
+    };
+  }
+
+  mailContext(thread: string, receivedAt = Date.now(), email?: IncomingEmail, provider = "gmail") {
+    const queryText = email ? [email.subject, email.snippet].filter(Boolean).join(" ") : "";
+    const candidates = this.emailLedger.searchCandidateTasks(queryText, receivedAt, thread, provider, 10);
+    return {
+      ...this.mailAttention.context(thread, provider),
+      candidates,
+      rules: provider === "gmail" ? this.emailRoutines.gmailRules(receivedAt) : [],
+    };
+  }
+  async finishMailRoutine(runId: string, input: unknown) {
+    const mail = this.emailRoutines.live(runId);
+    if (!mail) return "This Gmail routine is no longer active.";
+    const result = parseSchema(gmailRoutineResult, input);
+    const task = mail.action === "propose-task";
+    await this.mailAttention.receive({
+      id:runId, thread:mail.thread, since:mail.since, receivedAt:mail.receivedAt, source:mail.source,
+      decision:{mode:"now", summary:result.title, evidence:mail.quote, needsBody:false,
+        actions:task ? [{title:result.title, due:result.due, prior:null, withdraw:false}] : []},
+    }, () => !!this.emailRoutines.live(runId), result.body, () => {
+      this.routineRuns.markPublished(runId);
+      if (mail.action === "notify-fixed")
+        this.workspace.addEvent({id:"gmail-fixed/" + runId, chat:"me", kind:"trigger",
+          title:"Gmail routine delivered a fixed notification", body:mail.ruleTitle ?? mail.subject});
+    });
+    return task ? "Task proposal published for review." : "Notification published.";
+  }
+
   receiveMail(mail: MailArrival) {
     return this.mailAttention.receive(mail);
   }
@@ -964,11 +1372,16 @@ export class UserPlanner extends DurableObject<Env> {
             { error: "This scheduled routine is no longer active." },
             { status: 403 },
           );
+        if (operation === "setReminder" && (args.requestBody as {trigger?:{kind?:string}})?.trigger?.kind === "gmail" &&
+            this.reminders.rule(String(args.id))?.trigger.kind !== "gmail")
+          return Response.json({error:"Configure incoming email in Main with readHandlingInstructions and updateHandlingInstructions."}, {status:409});
         try {
           if (comment) this.workspace.comments.checkOperation(chatId,comment,operation,args,context.replaces);
           if (
             req.method === "GET" ||
             [
+              "readCalendarRange",
+              "proposeSchedule",
               "searchTasks",
               "readTaskSummaries",
               "linkWorkspaceItem",
@@ -1051,11 +1464,13 @@ export class UserPlanner extends DurableObject<Env> {
   }
 
   protected createExtractor(): TitleExtractor | undefined {
-    return this.env.AI ? clairicExtractor(this.env.AI) : undefined;
+    if(!this.env.AI)return;
+    const classifier=ClefClassifier.using(this.env.AI);
+    return Object.assign(clairicExtractor(this.env.AI),{planningIntents:classifier.planningIntents.bind(classifier)});
   }
 
-  protected createClassifier(): TaskClassifier | undefined {
-    return this.env.AI ? ClefTaskClassifier.using(this.env.AI) : undefined;
+  protected createClassifier(): CoreClassifier | undefined {
+    return this.env.AI ? ClefClassifier.using(this.env.AI) : undefined;
   }
 
   protected createEffects(): ReadonlyMap<string, EffectHandler> {
@@ -1063,20 +1478,93 @@ export class UserPlanner extends DurableObject<Env> {
       this.env.AI ? [["nutrition.estimate", mealEstimator(this.env.AI, this.images)]] : [],
     );
   }
+  private static readonly alarmBackoffKey = "alarm:backoff";
+  private alarmBackoff() {
+    return (
+      this.ctx.storage.kv.get<Record<string, { attempts: number; until: number }>>(
+        UserPlanner.alarmBackoffKey,
+      ) ?? {}
+    );
+  }
+  private alarmSubsystems(): {
+    name: string;
+    due: () => number | null | undefined;
+    run: () => Promise<void>;
+  }[] {
+    return [
+      {
+        name: "mailAttention",
+        due: () => this.mailAttention.nextDue(),
+        run: () => this.commitTaskWrite(() => this.mailAttention.deliver()),
+      },
+      {
+        name: "chatTitles",
+        due: () => this.chatTitles.nextDue(),
+        run: () =>
+          this.chatTitles.process(this.commitTaskWrite, (opening) =>
+            generateChatTitle(this.env.AI, opening),
+          ),
+      },
+      {
+        name: "workspaceDelivery",
+        due: () => this.workspaceDelivery.nextDue(),
+        run: () => this.workspaceDelivery.process(),
+      },
+      {
+        name: "reminders",
+        due: () => this.reminders.nextDue(),
+        run: () => this.reminders.processDue(this.commitTaskWrite),
+      },
+      {
+        name: "inbox",
+        due: () => this.inbox.nextDue(),
+        run: () => this.inbox.processDue(this.commitTaskWrite),
+      },
+      {
+        name: "recurrences",
+        due: () => this.recurrences.nextDue(),
+        run: () => this.commitTaskWrite(() => this.recurrences.extend()),
+      },
+      {
+        name: "carryover",
+        due: () => this.carryover.nextDue(),
+        run: () => this.commitTaskWrite(() => this.carryover.processDue()),
+      },
+      ...(this.classification
+        ? [
+            {
+              name: "classification",
+              due: () => this.pluginDb.nextDue(),
+              run: () => this.classification!.processDue(this.commitTaskWrite),
+            },
+          ]
+        : []),
+      {
+        name: "workflows",
+        due: () => this.plugins.workflows.db.nextDue(),
+        run: () => this.plugins.workflows.processDue(this.commitTaskWrite),
+      },
+      ...(this.extraction
+        ? [
+            {
+              name: "extraction",
+              due: () => this.extraction!.queue.nextDue(),
+              run: () => this.extraction!.processDue(this.commitTaskWrite),
+            },
+          ]
+        : []),
+    ];
+  }
   private nextDue() {
-    const classify = this.classification ? this.pluginDb.nextDue() : null;
-    const effect = this.plugins.workflows.db.nextDue();
-    const due = [
-      classify,
-      effect,
-      this.carryover.nextDue(),
-      this.inbox.nextDue(),
-      this.workspaceDelivery.nextDue(),
-      this.chatTitles.nextDue(),
-      this.mailAttention.nextDue(),
-      this.reminders.nextDue(),
-      this.extraction?.queue.nextDue(),
-    ].filter((time): time is number => time != null);
+    const backoff = this.alarmBackoff();
+    const due = this.alarmSubsystems()
+      .map(({ name, due }) => {
+        const raw = due();
+        if (raw == null) return null;
+        const entry = backoff[name];
+        return entry ? Math.max(raw, entry.until) : raw;
+      })
+      .filter((time): time is number => time != null);
     return due.length ? Math.min(...due) : null;
   }
 
@@ -1085,28 +1573,63 @@ export class UserPlanner extends DurableObject<Env> {
     return Number.isInteger(size) && size >= 1 && size <= 64 ? size : 8;
   }
 
+  private pruneRetention(now = Date.now(), limit = 100) {
+    const pruneAt = this.ctx.storage.kv.get<number>("planner:prune-at") ?? 0;
+    if (now < pruneAt) return;
+    this.calendarReceipts.prune(now, limit);
+    const cutoff = `gmail-turn-at:${String(Math.max(0, Math.floor(now - 30 * 86_400_000))).padStart(15, "0")}:`;
+    for (const [key, marker] of this.ctx.storage.kv.list<string>({
+      prefix: "gmail-turn-at:",
+      end: cutoff,
+      limit,
+    })) {
+      this.ctx.storage.kv.delete("gmail-turn/" + marker);
+      this.ctx.storage.kv.delete(key);
+    }
+    this.ctx.storage.kv.put("planner:prune-at", now + 3_600_000);
+  }
+
   async alarm() {
     const now = Date.now();
-    const ready = (at: number | null | undefined) => at != null && at <= now;
-    const work: Promise<void>[] = [];
-    if (ready(this.mailAttention.nextDue()))
-      work.push(this.commitTaskWrite(() => this.mailAttention.deliver()));
-    if (ready(this.chatTitles.nextDue())) work.push(this.chatTitles.process(this.commitTaskWrite, opening => generateChatTitle(this.env.AI, opening)));
-    if (ready(this.workspaceDelivery.nextDue())) work.push(this.workspaceDelivery.process());
-    if (ready(this.reminders.nextDue()))
-      work.push(this.reminders.processDue(this.commitTaskWrite));
-    if (ready(this.inbox.nextDue())) work.push(this.inbox.processDue(this.commitTaskWrite));
-    if (ready(this.carryover.nextDue()))
-      work.push(this.commitTaskWrite(() => this.carryover.processDue()));
-    if (this.classification && ready(this.pluginDb.nextDue()))
-      work.push(this.classification.processDue(this.commitTaskWrite));
-    if (ready(this.plugins.workflows.db.nextDue()))
-      work.push(this.plugins.workflows.processDue(this.commitTaskWrite));
-    if (this.extraction && ready(this.extraction.queue.nextDue()))
-      work.push(this.extraction.processDue(this.commitTaskWrite));
-    const failed = (await Promise.allSettled(work)).find((result) => result.status === "rejected");
-    if (failed) throw failed.reason;
-    await this.ctx.storage.transaction(async (txn) => this.scheduleNextAlarm(txn, await txn.getAlarm()));
+    this.pruneRetention(now);
+    const backoff = this.alarmBackoff();
+    const hadBackoff = Object.keys(backoff).length > 0;
+    const subsystems = this.alarmSubsystems();
+    const active = subsystems.filter(({ name, due }) => {
+      const raw = due();
+      if (raw == null) return false;
+      const effective = backoff[name] ? Math.max(raw, backoff[name].until) : raw;
+      return effective <= now;
+    });
+    const results = await Promise.allSettled(active.map((subsystem) => subsystem.run()));
+    const nextBackoff = { ...backoff };
+    for (const [index, result] of results.entries()) {
+      const { name } = active[index];
+      if (result.status === "fulfilled") {
+        delete nextBackoff[name];
+      } else {
+        const attempts = (backoff[name]?.attempts ?? 0) + 1;
+        const delay = Math.min(3_600_000, 2_000 * 2 ** Math.min(attempts - 1, 11));
+        nextBackoff[name] = { attempts, until: Date.now() + delay };
+        console.error(
+          JSON.stringify({
+            event: "planner_alarm_subsystem_failed",
+            subsystem: name,
+            attempts,
+            error: result.reason instanceof Error ? result.reason.message : String(result.reason),
+          }),
+        );
+      }
+    }
+    for (const { name, due } of subsystems) {
+      if (nextBackoff[name] && due() == null) delete nextBackoff[name];
+    }
+    await this.ctx.storage.transaction(async (txn) => {
+      if (Object.keys(nextBackoff).length)
+        this.ctx.storage.kv.put(UserPlanner.alarmBackoffKey, nextBackoff);
+      else if (hadBackoff) this.ctx.storage.kv.delete(UserPlanner.alarmBackoffKey);
+      await this.scheduleNextAlarm(txn, await txn.getAlarm());
+    });
   }
 
   async admitWorkspaceTurn(owner:string,chat:string,input:WorkspaceInput,scope:string[]=[],claim?:string) {
@@ -1123,7 +1646,13 @@ export class UserPlanner extends DurableObject<Env> {
         const model = this.workspace.grant(chat, marker, scope);
         const grantKey="gmail-turn/"+marker;
         const generation=chat==="me" ? this.ctx.storage.kv.get<string>(previous ? grantKey : "gmail-agent-history-generation") : undefined;
-        if(!previous && generation) this.ctx.storage.kv.put(grantKey,generation);
+        if (!previous && generation) {
+          this.ctx.storage.kv.put(grantKey, generation);
+          this.ctx.storage.kv.put(
+            `gmail-turn-at:${String(Math.max(0, Date.now())).padStart(15, "0")}:${marker}`,
+            marker,
+          );
+        }
         // Keep the original wire format for legacy turns and freeze the choice across retries.
         const header = generation ? `${marker} ${model} gmail=${generation}` : model === defaultChatModel ? marker : `${marker} ${model}`;
         return { ...input, message: { ...message, body: `[2do turn ${header}]\n${message.body}` } };
@@ -1146,7 +1675,7 @@ export class UserPlanner extends DurableObject<Env> {
   }
   async receiveDevicePreview(owner:string,chat:string,input:workspaceZod.infer<typeof import('./agents/device-receipt.ts').deviceReceipt>){
     const stored=this.workspace.sql.exec<{claim:string}>("SELECT claim FROM agent_device_origin WHERE chat=? AND submission=?",chat,input.submissionId).toArray()[0];
-    if(stored && (!input.claim || await stableInboxKey([input.claim])!==stored.claim))return Response.json({error:"This action belongs to the original tab."},{status:403});
+    if(stored && (!input.claim || !constantTimeEqual(await stableInboxKey([input.claim]), stored.claim)))return Response.json({error:"This action belongs to the original tab."},{status:403});
     if(!stored && ["preview","authorize"].includes(input.status))return Response.json({error:"This device did not register this submission."},{status:409});
     const id="device-"+taskUuid(await stableInboxKey([chat,input.submissionId,input.toolCallId]));
     try{
@@ -1180,6 +1709,7 @@ export class UserPlanner extends DurableObject<Env> {
     ws.close(code === 1005 || code === 1006 ? 1000 : code, reason);
   }
   webSocketError(ws: WebSocket) {
+    this.sharedDays.disconnect(ws);
     ws.close(1011, "Connection lost");
   }
 
@@ -1191,7 +1721,7 @@ export class UserPlanner extends DurableObject<Env> {
       if (!viewer || !/^[a-f0-9]{64}$/.test(viewer)) return new Response(null, { status: 403 });
       return serveSharedPage(
         request, viewer, this.ctx.id.toString(), shared[1], shared[2], this.sharedDays,
-        () => new Notebook(this.store, this.planner, this.commitTaskWrite, this.plugins, this.goals, this.extractor),
+        () => new Notebook(this.store, this.planner, this.commitTaskWrite, this.plugins, this.goals, this.extractor, this.classification),
         id => this.routes.fetch(new Request(new URL("/api/images/" + encodeURIComponent(id), request.url))),
       );
     }

@@ -4,7 +4,9 @@ import { plannerApi } from "../routes/planner-api.ts";
 import { plannerMcpHandler } from "../mcp/server.ts";
 import { acknowledgementToolError, agentTurn } from "../mcp/connection.ts";
 import { task } from "../interfaces/plan.ts";
-import { connectorLabels, type ConnectorKind } from "../interfaces/connectors.ts";
+import { connectorLabels, defaultMailCapabilities, type ConnectorKind } from "../interfaces/connectors.ts";
+import type { InboxEmailPreview } from "../interfaces/agent-inbox.ts";
+import { computeNewRecipients } from "./email-outbound.ts";
 import type { ConnectorEnv } from "./connection.ts";
 import { connectorAgentToolNames, type ReviewedConnectorCommand } from "./inbox-actions.ts";
 import { HTTPException } from "hono/http-exception";
@@ -22,6 +24,11 @@ export function connectorConnection(bindings: Env, identity: string, conversatio
     action: ReviewedConnectorCommand["action"],
     title: string,
     changes: Change[],
+    extra?: {
+      effect?: "external" | "external-draft";
+      body?: string;
+      emailPreview?: InboxEmailPreview;
+    },
   ) {
     const context = await connection(kind).reviewContext(kind);
     if (!context)
@@ -40,6 +47,9 @@ export function connectorConnection(bindings: Env, identity: string, conversatio
       submission: turn?.submission,
       replaces: turn?.replaces,
       title,
+      ...(extra?.body && { body: extra.body }),
+      ...(extra?.effect && { effect: extra.effect }),
+      ...(extra?.emailPreview && { emailPreview: extra.emailPreview }),
       changes: [
         { field: "Google account", before: context.account, after: context.account },
         ...changes,
@@ -146,6 +156,90 @@ export function connectorConnection(bindings: Env, identity: string, conversatio
       ),
     );
   });
+  async function proposeEmail(mode: "draft" | "send", rawBody: unknown) {
+    const input = ops.proposeEmailDraft.request.body.content["application/json"].schema.parse(rawBody);
+    const gmailConn = connection("gmail");
+    const context = await gmailConn.reviewContext("gmail");
+    if (!context)
+      throw new HTTPException(409, { message: "Connect Gmail in Settings first." });
+    const caps = context.mailCapabilities ?? defaultMailCapabilities;
+    if (!context.mailComposeAuthorized) {
+      throw new HTTPException(409, {
+        message: "Enable Gmail drafting in Settings → Agents to grant compose access.",
+      });
+    }
+    if (mode === "draft" && !caps.draft) {
+      throw new HTTPException(409, {
+        message: "Gmail drafting is disabled in Settings → Agents.",
+      });
+    }
+    if (mode === "send" && !caps.send) {
+      throw new HTTPException(409, {
+        message: caps.draft
+          ? "Sending email replies is disabled in Settings → Agents. Use proposeEmailDraft to save a draft instead."
+          : "Enable Gmail drafting and sending in Settings → Agents first.",
+      });
+    }
+    const thread = input.threadId ? await gmailConn.threadContext(input.threadId) : null;
+    const cc = input.cc ?? [];
+    const inReplyTo = input.inReplyTo ?? thread?.latestRfcMessageId;
+    const references = input.references?.length ? input.references : thread?.references;
+    const newRecipients = thread
+      ? computeNewRecipients(input.to, cc, [...thread.participants, context.account])
+      : [];
+    const op = mode === "draft" ? "createEmailDraft" : "sendEmailReply";
+    const emailPreview: InboxEmailPreview = {
+      account: context.account,
+      mode,
+      to: input.to,
+      cc,
+      subject: input.subject,
+      body: input.body,
+      ...(input.threadId && { threadId: input.threadId }),
+      ...(inReplyTo && { inReplyTo }),
+      ...(references?.length && { references }),
+      ...(thread && { expectedThreadCount: thread.messageCount }),
+      newRecipients,
+      allowSend: caps.send,
+    };
+    return propose(
+      "gmail",
+      {
+        op,
+        to: input.to,
+        cc,
+        subject: input.subject,
+        body: input.body,
+        ...(input.threadId && { threadId: input.threadId }),
+        ...(inReplyTo && { inReplyTo }),
+        ...(references?.length && { references }),
+        ...(thread && { expectedThreadCount: thread.messageCount }),
+        newRecipients,
+      },
+      (mode === "draft" ? "Save Gmail draft: " : "Send email reply: ") + input.subject,
+      [
+        {
+          field: mode === "draft" ? "Gmail draft" : "Gmail reply",
+          before: null,
+          after: { to: input.to, ...(cc.length ? { cc } : {}), subject: input.subject },
+        },
+      ],
+      {
+        effect: mode === "draft" ? "external-draft" : "external",
+        body:
+          mode === "draft"
+            ? "Review and save this Gmail draft."
+            : "Review, edit if needed, and approve sending this email.",
+        emailPreview,
+      },
+    );
+  }
+  app.post(ops.proposeEmailDraft.path, async (c) =>
+    c.json(await proposeEmail("draft", await c.req.json())),
+  );
+  app.post(ops.proposeEmailReply.path, async (c) =>
+    c.json(await proposeEmail("send", await c.req.json())),
+  );
   const mcp = plannerMcpHandler(
     (request) => Promise.resolve(app.fetch(request)),
     (name) => connectorAgentToolNames.has(name),

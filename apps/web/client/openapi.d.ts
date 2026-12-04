@@ -192,6 +192,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/planning/calendar-range": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prepare native recurring occurrences for a viewed calendar range (exclusive end). Then search the range or read its day context. */
+        post: operations["readCalendarRange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planning/assign-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign selected tasks to a day together, preserving their timed intervals and work sessions */
+        post: operations["assignTaskDay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planning/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read planner and enabled plugin statistics, previous-period comparisons, coverage and contributing records */
+        get: operations["readOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planning/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview dependency-aware work sessions across available hours and explain shortages. Read only. */
+        post: operations["proposeSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planning/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply a reviewed schedule atomically at its planner revision */
+        post: operations["applySchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planning/calendar-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a revised schedule suggested after calendar sync */
+        get: operations["readScheduleChange"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planning/series/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change a recurring series or following occurrences, or stop repeating. Use updateTask for one occurrence. */
+        post: operations["editSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agent/inbox/{id}/revision": {
         parameters: {
             query?: never;
@@ -312,6 +431,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agents/memory/handling/{event}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateHandlingMemory"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agents/memory": {
         parameters: {
             query?: never;
@@ -322,6 +457,86 @@ export interface paths {
         get: operations["listAgentMemory"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents/memory/email-playbook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getEmailPlaybook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents/memory/email-playbook/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["upsertEmailPlaybookRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents/memory/email-playbook/rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteEmailPlaybookRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents/memory/email-playbook/muted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["muteEmailSender"];
+        delete: operations["unmuteEmailSender"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents/memory/email-playbook/suggestions/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dismissEmailMuteSuggestion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -528,6 +743,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reminders/preview/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview an item's effective reminder time including the configured time zone, quiet hours and pause state */
+        get: operations["previewItemReminder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reminders": {
         parameters: {
             query?: never;
@@ -570,7 +802,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Create or replace an absolute, task-relative, daily briefing or planner-wide due reminder rule by stable ID */
+        /** Create or edit a timed reminder, daily brief, scheduled agent run or planner-wide due rule by stable ID. For standing email handling use agent memory in Main. */
         put: operations["setReminder"];
         post?: never;
         /** Cancel a reminder and pending deliveries */
@@ -608,6 +840,23 @@ export interface paths {
         put?: never;
         /** Dismiss one reminder occurrence by its inbox notification ID */
         post: operations["dismissReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reminders/push/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a test notification to the signed-in device */
+        post: operations["testReminderDevice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1206,7 +1455,7 @@ export interface paths {
         /** Read the plan in prerequisite-first order */
         get: operations["listTasks"];
         put?: never;
-        /** Create a task, optionally splicing it before or after an anchor */
+        /** Create a task or event. Fixed intervals accept offset timestamps or local timestamps with a timeZone. Set reminder in the same request for an item alert. */
         post: operations["createTask"];
         delete?: never;
         options?: never;
@@ -1514,6 +1763,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/connections/gmail/triage-filter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose which Gmail inbox categories are eligible for proactive analysis */
+        put: operations["setGmailTriageFilter"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/gmail/filter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Configure granular Gmail inbox category toggles, custom labels, and noise guards */
+        put: operations["setGmailFilterConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/gmail/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Gmail labels available for custom include/exclude triage rules */
+        get: operations["listGmailLabels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/connections/gmail/suggestions": {
         parameters: {
             query?: never;
@@ -1525,6 +1825,57 @@ export interface paths {
         /** Allow new Gmail subjects and excerpts to be analyzed for task proposals */
         put: operations["setMailSuggestions"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/gmail/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Enable or disable Gmail drafting and sending capabilities independently */
+        put: operations["setMailCapabilities"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/gmail/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prepare an unsent Gmail draft (optionally threaded via threadId). Returns a reviewable inbox proposal or auto-saves if auto-drafting is enabled. */
+        post: operations["proposeEmailDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/gmail/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prepare a Gmail reply or email for human review and approval before sending. Include threadId when replying to an existing thread. */
+        post: operations["proposeEmailReply"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1616,6 +1967,7 @@ export interface components {
                     type: "string" | "boolean" | "number" | "integer";
                     required: boolean;
                     options?: string[];
+                    optionLabels?: string[];
                     min?: number;
                     max?: number;
                     minLength?: number;
@@ -1642,6 +1994,33 @@ export interface components {
             expiresAt?: string;
             answer?: string;
             source?: string;
+            emailMeta?: {
+                sender?: string;
+                subject?: string;
+                provider?: string;
+            };
+            emailPreview?: {
+                account: string;
+                /** @enum {string} */
+                mode: "draft" | "send";
+                to: string[];
+                /** @default [] */
+                cc?: string[];
+                subject: string;
+                body: string;
+                threadId?: string;
+                inReplyTo?: string;
+                references?: string[];
+                expectedThreadCount?: number;
+                /** @default [] */
+                newRecipients?: string[];
+                draftId?: string;
+                draftUrl?: string;
+                sentMessageId?: string;
+                threadStale?: boolean;
+                /** @default true */
+                allowSend?: boolean;
+            };
         };
         AgentInboxPage: {
             unread: number;
@@ -1679,6 +2058,7 @@ export interface components {
                         type: "string" | "boolean" | "number" | "integer";
                         required: boolean;
                         options?: string[];
+                        optionLabels?: string[];
                         min?: number;
                         max?: number;
                         minLength?: number;
@@ -1705,6 +2085,33 @@ export interface components {
                 expiresAt?: string;
                 answer?: string;
                 source?: string;
+                emailMeta?: {
+                    sender?: string;
+                    subject?: string;
+                    provider?: string;
+                };
+                emailPreview?: {
+                    account: string;
+                    /** @enum {string} */
+                    mode: "draft" | "send";
+                    to: string[];
+                    /** @default [] */
+                    cc?: string[];
+                    subject: string;
+                    body: string;
+                    threadId?: string;
+                    inReplyTo?: string;
+                    references?: string[];
+                    expectedThreadCount?: number;
+                    /** @default [] */
+                    newRecipients?: string[];
+                    draftId?: string;
+                    draftUrl?: string;
+                    sentMessageId?: string;
+                    threadStale?: boolean;
+                    /** @default true */
+                    allowSend?: boolean;
+                };
             }[];
             nextCursor: string | null;
         };
@@ -1712,11 +2119,11 @@ export interface components {
             revision: number;
             rules: {
                 /** @enum {string} */
-                effect: "local-edit" | "local-create" | "local-delete" | "workflow" | "settings" | "external";
+                effect: "local-edit" | "local-create" | "local-delete" | "workflow" | "settings" | "external-draft" | "external";
                 /** @enum {string} */
                 mode: "ask" | "allow";
                 /** @enum {string} */
-                origin: "chat" | "scheduled";
+                origin: "chat" | "scheduled" | "email";
                 operations?: string[];
                 resourceIds?: string[];
                 maxResources?: number;
@@ -1824,6 +2231,7 @@ export interface components {
         TaskSummaries: {
             /** Format: uuid */
             id: string;
+            revision?: number;
             extracting?: boolean;
             /** @enum {string} */
             classification: "idle" | "pending" | "failed";
@@ -1925,7 +2333,7 @@ export interface components {
             openingMessage: string;
         };
         TaskCapture: {
-            /** @description Verbatim task body after the slash command. */
+            /** @description Original user input before deriving the display title or fields. */
             rawInput: string;
             /** Format: date */
             notebookDate: string;
@@ -2015,7 +2423,7 @@ export interface components {
                 kind?: "task" | "event";
                 /** Format: uuid */
                 supportsGoalId?: string;
-                /** @description Verbatim task body after the slash command. */
+                /** @description Original user input before deriving the display title or fields. */
                 rawInput?: string;
                 alias?: string;
                 /** @description Explicitly attach an enabled subtype with a capture command. */
@@ -2031,6 +2439,13 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 title: string;
+                /** @description Original user input before deriving the display title or fields. */
+                rawInput?: string;
+                /**
+                 * Format: date
+                 * @description Local calendar date when the user entered the task.
+                 */
+                captureDate?: string;
             }[];
         };
         ImageReceipt: {
@@ -2058,8 +2473,16 @@ export interface components {
         };
         TaskSearchResult: {
             tasks: {
+                /** @description Original user input before deriving the display title or fields. */
+                rawInput?: string;
                 /** Format: uuid */
                 id: string;
+                /** Format: uuid */
+                seriesId?: string;
+                /** Format: date */
+                occurrenceDay?: string;
+                /** Format: date-time */
+                completedAt?: string | null;
                 /**
                  * Format: date
                  * @description Local creation date, when known.
@@ -2074,6 +2497,47 @@ export interface components {
                 carriedFrom?: string[];
                 siblingOrder?: number;
                 revision: number;
+                recurrence?: {
+                    /** @enum {string} */
+                    frequency: "daily" | "weekly" | "monthly" | "yearly";
+                    interval: number;
+                    timeZone: string;
+                    /** @description ISO weekdays for weekly repeats, Monday=1 through Sunday=7. */
+                    weekdays?: number[];
+                    afterCompletion?: boolean;
+                    /** Format: date */
+                    until?: string;
+                } | null;
+                /** @description A start, deadline, or absolute alert. Null mutes the item default. */
+                reminder?: {
+                    /** @enum {string} */
+                    anchor: "start" | "due";
+                    minutes: number;
+                } | {
+                    /** @enum {string} */
+                    anchor: "at";
+                    /** Format: date-time */
+                    at: string;
+                } | null;
+                meeting?: {
+                    location?: string;
+                    /** Format: uri */
+                    joinUrl?: string;
+                    /** Format: uri */
+                    sourceUrl?: string;
+                    busy?: boolean;
+                } | null;
+                /** @description This is a study session, as selected or inferred at capture. */
+                study?: boolean;
+                workSessions?: {
+                    /** @enum {string} */
+                    type: "fixed";
+                    /** Format: date-time */
+                    start: string;
+                    /** Format: date-time */
+                    end: string;
+                    pinned: boolean;
+                }[];
                 due?: {
                     /** @enum {string} */
                     type: "day";
@@ -2094,6 +2558,8 @@ export interface components {
                 /** Format: uuid */
                 parentId: string | null;
                 title: string;
+                /** @description Free-form multiline details for this task or event. Send null to clear. */
+                description?: string | null;
                 /** @enum {string} */
                 kind: "task" | "event";
                 completed: boolean;
@@ -2127,6 +2593,8 @@ export interface components {
         };
         TaskSearch: {
             title?: string;
+            /** @description Only unassigned tasks when true. */
+            backlog?: boolean;
             completed?: boolean;
             /**
              * Format: date
@@ -2151,8 +2619,16 @@ export interface components {
         Plan: {
             revision: number;
             tasks: {
+                /** @description Original user input before deriving the display title or fields. */
+                rawInput?: string;
                 /** Format: uuid */
                 id: string;
+                /** Format: uuid */
+                seriesId?: string;
+                /** Format: date */
+                occurrenceDay?: string;
+                /** Format: date-time */
+                completedAt?: string | null;
                 /**
                  * Format: date
                  * @description Local creation date, when known.
@@ -2167,6 +2643,47 @@ export interface components {
                 carriedFrom?: string[];
                 siblingOrder?: number;
                 revision: number;
+                recurrence?: {
+                    /** @enum {string} */
+                    frequency: "daily" | "weekly" | "monthly" | "yearly";
+                    interval: number;
+                    timeZone: string;
+                    /** @description ISO weekdays for weekly repeats, Monday=1 through Sunday=7. */
+                    weekdays?: number[];
+                    afterCompletion?: boolean;
+                    /** Format: date */
+                    until?: string;
+                } | null;
+                /** @description A start, deadline, or absolute alert. Null mutes the item default. */
+                reminder?: {
+                    /** @enum {string} */
+                    anchor: "start" | "due";
+                    minutes: number;
+                } | {
+                    /** @enum {string} */
+                    anchor: "at";
+                    /** Format: date-time */
+                    at: string;
+                } | null;
+                meeting?: {
+                    location?: string;
+                    /** Format: uri */
+                    joinUrl?: string;
+                    /** Format: uri */
+                    sourceUrl?: string;
+                    busy?: boolean;
+                } | null;
+                /** @description This is a study session, as selected or inferred at capture. */
+                study?: boolean;
+                workSessions?: {
+                    /** @enum {string} */
+                    type: "fixed";
+                    /** Format: date-time */
+                    start: string;
+                    /** Format: date-time */
+                    end: string;
+                    pinned: boolean;
+                }[];
                 due?: {
                     /** @enum {string} */
                     type: "day";
@@ -2187,6 +2704,8 @@ export interface components {
                 /** Format: uuid */
                 parentId: string | null;
                 title: string;
+                /** @description Free-form multiline details for this task or event. Send null to clear. */
+                description?: string | null;
                 /** @enum {string} */
                 kind: "task" | "event";
                 completed: boolean;
@@ -2223,8 +2742,16 @@ export interface components {
             }[];
         };
         Task: {
+            /** @description Original user input before deriving the display title or fields. */
+            rawInput?: string;
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            seriesId?: string;
+            /** Format: date */
+            occurrenceDay?: string;
+            /** Format: date-time */
+            completedAt?: string | null;
             /**
              * Format: date
              * @description Local creation date, when known.
@@ -2239,6 +2766,47 @@ export interface components {
             carriedFrom?: string[];
             siblingOrder?: number;
             revision: number;
+            recurrence?: {
+                /** @enum {string} */
+                frequency: "daily" | "weekly" | "monthly" | "yearly";
+                interval: number;
+                timeZone: string;
+                /** @description ISO weekdays for weekly repeats, Monday=1 through Sunday=7. */
+                weekdays?: number[];
+                afterCompletion?: boolean;
+                /** Format: date */
+                until?: string;
+            } | null;
+            /** @description A start, deadline, or absolute alert. Null mutes the item default. */
+            reminder?: {
+                /** @enum {string} */
+                anchor: "start" | "due";
+                minutes: number;
+            } | {
+                /** @enum {string} */
+                anchor: "at";
+                /** Format: date-time */
+                at: string;
+            } | null;
+            meeting?: {
+                location?: string;
+                /** Format: uri */
+                joinUrl?: string;
+                /** Format: uri */
+                sourceUrl?: string;
+                busy?: boolean;
+            } | null;
+            /** @description This is a study session, as selected or inferred at capture. */
+            study?: boolean;
+            workSessions?: {
+                /** @enum {string} */
+                type: "fixed";
+                /** Format: date-time */
+                start: string;
+                /** Format: date-time */
+                end: string;
+                pinned: boolean;
+            }[];
             due?: {
                 /** @enum {string} */
                 type: "day";
@@ -2259,6 +2827,8 @@ export interface components {
             /** Format: uuid */
             parentId: string | null;
             title: string;
+            /** @description Free-form multiline details for this task or event. Send null to clear. */
+            description?: string | null;
             /** @enum {string} */
             kind: "task" | "event";
             completed: boolean;
@@ -2288,6 +2858,49 @@ export interface components {
             durationMinutes: number | null;
         };
         CreateTask: {
+            /** @description Original user input before deriving the display title or fields. */
+            rawInput?: string;
+            recurrence?: {
+                /** @enum {string} */
+                frequency: "daily" | "weekly" | "monthly" | "yearly";
+                interval: number;
+                timeZone: string;
+                /** @description ISO weekdays for weekly repeats, Monday=1 through Sunday=7. */
+                weekdays?: number[];
+                afterCompletion?: boolean;
+                /** Format: date */
+                until?: string;
+            } | null;
+            /** @description A start, deadline, or absolute alert. Null mutes the item default. */
+            reminder?: {
+                /** @enum {string} */
+                anchor: "start" | "due";
+                minutes: number;
+            } | {
+                /** @enum {string} */
+                anchor: "at";
+                /** Format: date-time */
+                at: string;
+            } | null;
+            meeting?: {
+                location?: string;
+                /** Format: uri */
+                joinUrl?: string;
+                /** Format: uri */
+                sourceUrl?: string;
+                busy?: boolean;
+            } | null;
+            /** @description This is a study session, as selected or inferred at capture. */
+            study?: boolean;
+            workSessions?: {
+                /** @enum {string} */
+                type: "fixed";
+                /** Format: date-time */
+                start: string;
+                /** Format: date-time */
+                end: string;
+                pinned: boolean;
+            }[];
             due?: {
                 /** @enum {string} */
                 type: "day";
@@ -2311,6 +2924,8 @@ export interface components {
              */
             parentId?: string | null;
             title: string;
+            /** @description Free-form multiline details for this task or event. Send null to clear. */
+            description?: string | null;
             /**
              * @default task
              * @enum {string}
@@ -2318,7 +2933,6 @@ export interface components {
             kind?: "task" | "event";
             /** @default false */
             completed?: boolean;
-            /** @description An all-day date or a half-open interval with end later than start. */
             schedule?: {
                 /** @enum {string} */
                 type: "day";
@@ -2329,19 +2943,19 @@ export interface components {
             } | {
                 /** @enum {string} */
                 type: "fixed";
-                /** Format: date-time */
                 start: string;
-                /** Format: date-time */
                 end: string;
             } | {
                 /** @enum {string} */
                 type: "window";
-                /** Format: date-time */
                 start: string;
-                /** Format: date-time */
                 end: string;
             } | null;
             durationMinutes?: number | null;
+            /** @description Capture without assigning a notebook day. */
+            backlog?: boolean;
+            /** @description IANA zone for local clock times, e.g. America/Toronto. */
+            timeZone?: string;
             /**
              * Format: uuid
              * @description Create a contribution link to this goal in the same transaction.
@@ -2368,6 +2982,47 @@ export interface components {
             };
         };
         PatchTask: {
+            recurrence?: {
+                /** @enum {string} */
+                frequency: "daily" | "weekly" | "monthly" | "yearly";
+                interval: number;
+                timeZone: string;
+                /** @description ISO weekdays for weekly repeats, Monday=1 through Sunday=7. */
+                weekdays?: number[];
+                afterCompletion?: boolean;
+                /** Format: date */
+                until?: string;
+            } | null;
+            /** @description A start, deadline, or absolute alert. Null mutes the item default. */
+            reminder?: {
+                /** @enum {string} */
+                anchor: "start" | "due";
+                minutes: number;
+            } | {
+                /** @enum {string} */
+                anchor: "at";
+                /** Format: date-time */
+                at: string;
+            } | null;
+            meeting?: {
+                location?: string;
+                /** Format: uri */
+                joinUrl?: string;
+                /** Format: uri */
+                sourceUrl?: string;
+                busy?: boolean;
+            } | null;
+            /** @description This is a study session, as selected or inferred at capture. */
+            study?: boolean;
+            workSessions?: {
+                /** @enum {string} */
+                type: "fixed";
+                /** Format: date-time */
+                start: string;
+                /** Format: date-time */
+                end: string;
+                pinned: boolean;
+            }[];
             due?: {
                 /** @enum {string} */
                 type: "day";
@@ -2388,6 +3043,8 @@ export interface components {
             /** Format: uuid */
             parentId?: string | null;
             title?: string;
+            /** @description Free-form multiline details for this task or event. Send null to clear. */
+            description?: string | null;
             /** @enum {string} */
             kind?: "task" | "event";
             completed?: boolean;
@@ -2415,6 +3072,8 @@ export interface components {
                 end: string;
             } | null;
             durationMinutes?: number | null;
+            /** @enum {boolean} */
+            inheritReminder?: true;
             /** @description Task revision from the most recent read */
             revision: number;
         };
@@ -2436,9 +3095,27 @@ export interface components {
                 /** @enum {string} */
                 metricSource?: "wearable" | "manual";
             };
+            emailProvenance?: {
+                provider: string;
+                subject: string;
+                sender: string;
+                evidence: string;
+                sourceUrl: string;
+                receivedAt: number;
+                /** @enum {string} */
+                role: "created" | "amended";
+            }[];
             task: {
+                /** @description Original user input before deriving the display title or fields. */
+                rawInput?: string;
                 /** Format: uuid */
                 id: string;
+                /** Format: uuid */
+                seriesId?: string;
+                /** Format: date */
+                occurrenceDay?: string;
+                /** Format: date-time */
+                completedAt?: string | null;
                 /**
                  * Format: date
                  * @description Local creation date, when known.
@@ -2453,6 +3130,47 @@ export interface components {
                 carriedFrom?: string[];
                 siblingOrder?: number;
                 revision: number;
+                recurrence?: {
+                    /** @enum {string} */
+                    frequency: "daily" | "weekly" | "monthly" | "yearly";
+                    interval: number;
+                    timeZone: string;
+                    /** @description ISO weekdays for weekly repeats, Monday=1 through Sunday=7. */
+                    weekdays?: number[];
+                    afterCompletion?: boolean;
+                    /** Format: date */
+                    until?: string;
+                } | null;
+                /** @description A start, deadline, or absolute alert. Null mutes the item default. */
+                reminder?: {
+                    /** @enum {string} */
+                    anchor: "start" | "due";
+                    minutes: number;
+                } | {
+                    /** @enum {string} */
+                    anchor: "at";
+                    /** Format: date-time */
+                    at: string;
+                } | null;
+                meeting?: {
+                    location?: string;
+                    /** Format: uri */
+                    joinUrl?: string;
+                    /** Format: uri */
+                    sourceUrl?: string;
+                    busy?: boolean;
+                } | null;
+                /** @description This is a study session, as selected or inferred at capture. */
+                study?: boolean;
+                workSessions?: {
+                    /** @enum {string} */
+                    type: "fixed";
+                    /** Format: date-time */
+                    start: string;
+                    /** Format: date-time */
+                    end: string;
+                    pinned: boolean;
+                }[];
                 due?: {
                     /** @enum {string} */
                     type: "day";
@@ -2473,6 +3191,8 @@ export interface components {
                 /** Format: uuid */
                 parentId: string | null;
                 title: string;
+                /** @description Free-form multiline details for this task or event. Send null to clear. */
+                description?: string | null;
                 /** @enum {string} */
                 kind: "task" | "event";
                 completed: boolean;
@@ -2657,8 +3377,7 @@ export interface components {
                 icon?: "tag" | "utensils" | "book" | "calendar" | "card" | "activity";
                 captureCommand?: string;
                 captureAliases?: string[];
-                /** @enum {string} */
-                appliesTo?: "event" | "task";
+                appliesTo?: ("task" | "event") | ("task" | "event")[];
                 /** @enum {string} */
                 captureTiming?: "deadline";
                 schemaVersion: number;
@@ -2811,8 +3530,7 @@ export interface components {
                 icon?: "tag" | "utensils" | "book" | "calendar" | "card" | "activity";
                 captureCommand?: string;
                 captureAliases?: string[];
-                /** @enum {string} */
-                appliesTo?: "event" | "task";
+                appliesTo?: ("task" | "event") | ("task" | "event")[];
                 /** @enum {string} */
                 captureTiming?: "deadline";
                 schemaVersion: number;
@@ -3163,7 +3881,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** Format: uuid */
                         token: string;
                     };
                 };
@@ -3304,7 +4021,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** Format: uuid */
                     token: string;
                 };
             };
@@ -3766,6 +4482,745 @@ export interface operations {
             };
         };
     };
+    readCalendarRange: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    assignTaskDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    date: string;
+                    timeZone: string;
+                    items: {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readOverview: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        from: string;
+                        /** Format: date */
+                        to: string;
+                        cards: {
+                            id: string;
+                            label: string;
+                            group: string;
+                            unit: string;
+                            value: number | null;
+                            previous: number | null;
+                            loggedDays: number;
+                            missing: number;
+                            sources: {
+                                id: string;
+                                title: string;
+                                /** Format: date */
+                                day: string;
+                                value: number | null;
+                                /** Format: uuid */
+                                taskId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    proposeSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    date: string;
+                    /** @default 1 */
+                    days?: number;
+                    timeZone: string;
+                    /** @default 9 */
+                    startHour?: number;
+                    /** @default 17 */
+                    endHour?: number;
+                    /** @default 5 */
+                    minMinutes?: number;
+                    taskIds?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                        request: {
+                            /** Format: date */
+                            date: string;
+                            /** @default 1 */
+                            days?: number;
+                            timeZone: string;
+                            /** @default 9 */
+                            startHour?: number;
+                            /** @default 17 */
+                            endHour?: number;
+                            /** @default 5 */
+                            minMinutes?: number;
+                            taskIds?: string[];
+                        };
+                        /** Format: date-time */
+                        asOf: string;
+                        items: {
+                            /** Format: uuid */
+                            taskId: string;
+                            title: string;
+                            sessions: {
+                                /** @enum {string} */
+                                type: "fixed";
+                                /** Format: date-time */
+                                start: string;
+                                /** Format: date-time */
+                                end: string;
+                                pinned: boolean;
+                            }[];
+                            missingMinutes: number;
+                            reason: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    applySchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    revision: number;
+                    request: {
+                        /** Format: date */
+                        date: string;
+                        /** @default 1 */
+                        days?: number;
+                        timeZone: string;
+                        /** @default 9 */
+                        startHour?: number;
+                        /** @default 17 */
+                        endHour?: number;
+                        /** @default 5 */
+                        minMinutes?: number;
+                        taskIds?: string[];
+                    };
+                    /** Format: date-time */
+                    asOf: string;
+                    items: {
+                        /** Format: uuid */
+                        taskId: string;
+                        title: string;
+                        sessions: {
+                            /** @enum {string} */
+                            type: "fixed";
+                            /** Format: date-time */
+                            start: string;
+                            /** Format: date-time */
+                            end: string;
+                            pinned: boolean;
+                        }[];
+                        missingMinutes: number;
+                        reason: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readScheduleChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                        request: {
+                            /** Format: date */
+                            date: string;
+                            /** @default 1 */
+                            days?: number;
+                            timeZone: string;
+                            /** @default 9 */
+                            startHour?: number;
+                            /** @default 17 */
+                            endHour?: number;
+                            /** @default 5 */
+                            minMinutes?: number;
+                            taskIds?: string[];
+                        };
+                        /** Format: date-time */
+                        asOf: string;
+                        items: {
+                            /** Format: uuid */
+                            taskId: string;
+                            title: string;
+                            sessions: {
+                                /** @enum {string} */
+                                type: "fixed";
+                                /** Format: date-time */
+                                start: string;
+                                /** Format: date-time */
+                                end: string;
+                                pinned: boolean;
+                            }[];
+                            missingMinutes: number;
+                            reason: string | null;
+                        }[];
+                    } | null;
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    revision: number;
+                    /** @enum {string} */
+                    scope: "following" | "all";
+                    title?: string;
+                    /** @enum {boolean} */
+                    stop?: true;
+                    recurrence?: {
+                        /** @enum {string} */
+                        frequency: "daily" | "weekly" | "monthly" | "yearly";
+                        interval: number;
+                        timeZone: string;
+                        /** @description ISO weekdays for weekly repeats, Monday=1 through Sunday=7. */
+                        weekdays?: number[];
+                        afterCompletion?: boolean;
+                        /** Format: date */
+                        until?: string;
+                    };
+                    /** @description An all-day date or a half-open interval with end later than start. */
+                    schedule?: {
+                        /** @enum {string} */
+                        type: "day";
+                        /** Format: date */
+                        date: string;
+                        /** Format: date */
+                        endDateExclusive?: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "fixed";
+                        /** Format: date-time */
+                        start: string;
+                        /** Format: date-time */
+                        end: string;
+                    } | {
+                        /** @enum {string} */
+                        type: "window";
+                        /** Format: date-time */
+                        start: string;
+                        /** Format: date-time */
+                        end: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     requestCommentRevision: {
         parameters: {
             query?: never;
@@ -3823,6 +5278,7 @@ export interface operations {
                                 type: "string" | "boolean" | "number" | "integer";
                                 required: boolean;
                                 options?: string[];
+                                optionLabels?: string[];
                                 min?: number;
                                 max?: number;
                                 minLength?: number;
@@ -3849,6 +5305,33 @@ export interface operations {
                         expiresAt?: string;
                         answer?: string;
                         source?: string;
+                        emailMeta?: {
+                            sender?: string;
+                            subject?: string;
+                            provider?: string;
+                        };
+                        emailPreview?: {
+                            account: string;
+                            /** @enum {string} */
+                            mode: "draft" | "send";
+                            to: string[];
+                            /** @default [] */
+                            cc?: string[];
+                            subject: string;
+                            body: string;
+                            threadId?: string;
+                            inReplyTo?: string;
+                            references?: string[];
+                            expectedThreadCount?: number;
+                            /** @default [] */
+                            newRecipients?: string[];
+                            draftId?: string;
+                            draftUrl?: string;
+                            sentMessageId?: string;
+                            threadStale?: boolean;
+                            /** @default true */
+                            allowSend?: boolean;
+                        };
                     };
                 };
             };
@@ -4286,6 +5769,7 @@ export interface operations {
                                 type: "string" | "boolean" | "number" | "integer";
                                 required: boolean;
                                 options?: string[];
+                                optionLabels?: string[];
                                 min?: number;
                                 max?: number;
                                 minLength?: number;
@@ -4312,6 +5796,33 @@ export interface operations {
                         expiresAt?: string;
                         answer?: string;
                         source?: string;
+                        emailMeta?: {
+                            sender?: string;
+                            subject?: string;
+                            provider?: string;
+                        };
+                        emailPreview?: {
+                            account: string;
+                            /** @enum {string} */
+                            mode: "draft" | "send";
+                            to: string[];
+                            /** @default [] */
+                            cc?: string[];
+                            subject: string;
+                            body: string;
+                            threadId?: string;
+                            inReplyTo?: string;
+                            references?: string[];
+                            expectedThreadCount?: number;
+                            /** @default [] */
+                            newRecipients?: string[];
+                            draftId?: string;
+                            draftUrl?: string;
+                            sentMessageId?: string;
+                            threadStale?: boolean;
+                            /** @default true */
+                            allowSend?: boolean;
+                        };
                     };
                 };
             };
@@ -4714,6 +6225,110 @@ export interface operations {
             };
         };
     };
+    updateHandlingMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event: "email.received" | "schedule.fired";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    revision: number;
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                        text: string;
+                        /** @enum {string} */
+                        event: "email.received" | "schedule.fired";
+                        source: {
+                            chat: "me" | string;
+                            /** Format: uuid */
+                            submission: string;
+                            /** @enum {string} */
+                            mode: "explicit" | "automatic";
+                        } | null;
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listAgentMemory: {
         parameters: {
             query?: never;
@@ -4747,6 +6362,64 @@ export interface operations {
                                 mode: "explicit" | "automatic";
                             } | null;
                         }[];
+                        handling: {
+                            revision: number;
+                            text: string;
+                            /** @enum {string} */
+                            event: "email.received" | "schedule.fired";
+                            source: {
+                                chat: "me" | string;
+                                /** Format: uuid */
+                                submission: string;
+                                /** @enum {string} */
+                                mode: "explicit" | "automatic";
+                            } | null;
+                        }[];
+                        emailPlaybook: {
+                            revision: number;
+                            rules: {
+                                /** Format: uuid */
+                                id: string;
+                                label: string;
+                                /** @default true */
+                                enabled?: boolean;
+                                /** @default 50 */
+                                priority?: number;
+                                match: {
+                                    senders?: string[];
+                                    labels?: string[];
+                                    categories?: ("primary" | "updates" | "social" | "forums" | "promotions")[];
+                                    subjectContains?: string[];
+                                    semanticCondition?: string;
+                                };
+                                /** @enum {string} */
+                                action: "quiet" | "digest" | "notify_now" | "react" | "draft_reply" | "propose_send" | "ask";
+                                /** @default  */
+                                instruction?: string;
+                                /** @default 0 */
+                                hitCount?: number;
+                                /**
+                                 * Format: date-time
+                                 * @default null
+                                 */
+                                lastMatchedAt?: string | null;
+                                source: {
+                                    chat: "me" | string;
+                                    /** Format: uuid */
+                                    submission: string;
+                                    /** @enum {string} */
+                                    mode: "explicit" | "automatic";
+                                } | null;
+                                /** Format: date-time */
+                                updatedAt: string;
+                            }[];
+                            mutedSenders: string[];
+                            /** @default [] */
+                            suggestedMutes?: {
+                                sender: string;
+                                dismissals: number;
+                            }[];
+                        };
                     };
                 };
             };
@@ -4761,6 +6434,535 @@ export interface operations {
             };
             /** @description The supplied X-Planner-Scope belongs to another planner */
             412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getEmailPlaybook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                        rules: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                            /** @default true */
+                            enabled?: boolean;
+                            /** @default 50 */
+                            priority?: number;
+                            match: {
+                                senders?: string[];
+                                labels?: string[];
+                                categories?: ("primary" | "updates" | "social" | "forums" | "promotions")[];
+                                subjectContains?: string[];
+                                semanticCondition?: string;
+                            };
+                            /** @enum {string} */
+                            action: "quiet" | "digest" | "notify_now" | "react" | "draft_reply" | "propose_send" | "ask";
+                            /** @default  */
+                            instruction?: string;
+                            /** @default 0 */
+                            hitCount?: number;
+                            /**
+                             * Format: date-time
+                             * @default null
+                             */
+                            lastMatchedAt?: string | null;
+                            source: {
+                                chat: "me" | string;
+                                /** Format: uuid */
+                                submission: string;
+                                /** @enum {string} */
+                                mode: "explicit" | "automatic";
+                            } | null;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        mutedSenders: string[];
+                        /** @default [] */
+                        suggestedMutes?: {
+                            sender: string;
+                            dismissals: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    upsertEmailPlaybookRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    id?: string;
+                    label: string;
+                    enabled?: boolean;
+                    priority?: number;
+                    match: {
+                        senders?: string[];
+                        labels?: string[];
+                        categories?: ("primary" | "updates" | "social" | "forums" | "promotions")[];
+                        subjectContains?: string[];
+                        semanticCondition?: string;
+                    };
+                    /** @enum {string} */
+                    action: "quiet" | "digest" | "notify_now" | "react" | "draft_reply" | "propose_send" | "ask";
+                    instruction?: string;
+                    expectedRevision?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                        rule: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                            /** @default true */
+                            enabled?: boolean;
+                            /** @default 50 */
+                            priority?: number;
+                            match: {
+                                senders?: string[];
+                                labels?: string[];
+                                categories?: ("primary" | "updates" | "social" | "forums" | "promotions")[];
+                                subjectContains?: string[];
+                                semanticCondition?: string;
+                            };
+                            /** @enum {string} */
+                            action: "quiet" | "digest" | "notify_now" | "react" | "draft_reply" | "propose_send" | "ask";
+                            /** @default  */
+                            instruction?: string;
+                            /** @default 0 */
+                            hitCount?: number;
+                            /**
+                             * Format: date-time
+                             * @default null
+                             */
+                            lastMatchedAt?: string | null;
+                            source: {
+                                chat: "me" | string;
+                                /** Format: uuid */
+                                submission: string;
+                                /** @enum {string} */
+                                mode: "explicit" | "automatic";
+                            } | null;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteEmailPlaybookRule: {
+        parameters: {
+            query?: {
+                revision?: number | null;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                        removed: boolean;
+                    };
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    muteEmailSender: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sender: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                        sender: string;
+                        mutedSenders: string[];
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    unmuteEmailSender: {
+        parameters: {
+            query: {
+                sender: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                        removed: boolean;
+                        mutedSenders: string[];
+                    };
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    dismissEmailMuteSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sender: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Suggestion dismissed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5242,6 +7444,7 @@ export interface operations {
                                 type: "string" | "boolean" | "number" | "integer";
                                 required: boolean;
                                 options?: string[];
+                                optionLabels?: string[];
                                 min?: number;
                                 max?: number;
                                 minLength?: number;
@@ -5268,6 +7471,33 @@ export interface operations {
                         expiresAt?: string;
                         answer?: string;
                         source?: string;
+                        emailMeta?: {
+                            sender?: string;
+                            subject?: string;
+                            provider?: string;
+                        };
+                        emailPreview?: {
+                            account: string;
+                            /** @enum {string} */
+                            mode: "draft" | "send";
+                            to: string[];
+                            /** @default [] */
+                            cc?: string[];
+                            subject: string;
+                            body: string;
+                            threadId?: string;
+                            inReplyTo?: string;
+                            references?: string[];
+                            expectedThreadCount?: number;
+                            /** @default [] */
+                            newRecipients?: string[];
+                            draftId?: string;
+                            draftUrl?: string;
+                            sentMessageId?: string;
+                            threadStale?: boolean;
+                            /** @default true */
+                            allowSend?: boolean;
+                        };
                     }[];
                 };
             };
@@ -5755,6 +7985,13 @@ export interface operations {
                     /** @enum {string} */
                     decision: "approve" | "reject" | "answer" | "revise";
                     answer?: string;
+                    /** @enum {string} */
+                    emailAction?: "draft" | "send";
+                    editedEmail?: {
+                        subject: string;
+                        body: string;
+                    };
+                    forceStaleThread?: boolean;
                 };
             };
         };
@@ -6118,11 +8355,11 @@ export interface operations {
                     revision: number;
                     rules: {
                         /** @enum {string} */
-                        effect: "local-edit" | "local-create" | "local-delete" | "workflow" | "settings" | "external";
+                        effect: "local-edit" | "local-create" | "local-delete" | "workflow" | "settings" | "external-draft" | "external";
                         /** @enum {string} */
                         mode: "ask" | "allow";
                         /** @enum {string} */
-                        origin: "chat" | "scheduled";
+                        origin: "chat" | "scheduled" | "email";
                         operations?: string[];
                         resourceIds?: string[];
                         maxResources?: number;
@@ -6143,11 +8380,11 @@ export interface operations {
                         revision: number;
                         rules: {
                             /** @enum {string} */
-                            effect: "local-edit" | "local-create" | "local-delete" | "workflow" | "settings" | "external";
+                            effect: "local-edit" | "local-create" | "local-delete" | "workflow" | "settings" | "external-draft" | "external";
                             /** @enum {string} */
                             mode: "ask" | "allow";
                             /** @enum {string} */
-                            origin: "chat" | "scheduled";
+                            origin: "chat" | "scheduled" | "email";
                             operations?: string[];
                             resourceIds?: string[];
                             maxResources?: number;
@@ -6222,6 +8459,107 @@ export interface operations {
             };
         };
     };
+    previewItemReminder: {
+        parameters: {
+            query: {
+                anchor: "start" | "due";
+                minutes: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        at: number | null;
+                        timeZone: string;
+                        note: string | null;
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listReminders: {
         parameters: {
             query?: never;
@@ -6242,6 +8580,9 @@ export interface operations {
                             timeZone: string;
                             paused: boolean;
                             dayTime: string;
+                            eventLead?: number | null;
+                            deadlineLead?: number | null;
+                            taskLead?: number | null;
                             quietStart: string | null;
                             quietEnd: string | null;
                         };
@@ -6250,6 +8591,15 @@ export interface operations {
                             /** Format: uuid */
                             taskId?: string;
                             trigger: {
+                                /** @enum {string} */
+                                kind: "gmail";
+                                condition: string;
+                                /** @enum {string} */
+                                matchBy?: "meaning" | "subject";
+                                instruction: string;
+                                /** @enum {string} */
+                                action: "notify" | "notify-fixed" | "propose-task";
+                            } | {
                                 /** @enum {string} */
                                 kind: "at";
                                 /** Format: date-time */
@@ -6281,6 +8631,8 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             nextAt: number | null;
+                            managed?: boolean;
+                            deliveryNote?: string;
                         }[];
                         pushPublicKey: string | null;
                     };
@@ -6328,6 +8680,9 @@ export interface operations {
                     timeZone: string;
                     paused: boolean;
                     dayTime: string;
+                    eventLead?: number | null;
+                    deadlineLead?: number | null;
+                    taskLead?: number | null;
                     quietStart: string | null;
                     quietEnd: string | null;
                 };
@@ -6344,6 +8699,9 @@ export interface operations {
                         timeZone: string;
                         paused: boolean;
                         dayTime: string;
+                        eventLead?: number | null;
+                        deadlineLead?: number | null;
+                        taskLead?: number | null;
                         quietStart: string | null;
                         quietEnd: string | null;
                     };
@@ -6440,6 +8798,15 @@ export interface operations {
                     taskId?: string;
                     trigger: {
                         /** @enum {string} */
+                        kind: "gmail";
+                        condition: string;
+                        /** @enum {string} */
+                        matchBy?: "meaning" | "subject";
+                        instruction: string;
+                        /** @enum {string} */
+                        action: "notify" | "notify-fixed" | "propose-task";
+                    } | {
+                        /** @enum {string} */
                         kind: "at";
                         /** Format: date-time */
                         at: string;
@@ -6483,6 +8850,15 @@ export interface operations {
                         taskId?: string;
                         trigger: {
                             /** @enum {string} */
+                            kind: "gmail";
+                            condition: string;
+                            /** @enum {string} */
+                            matchBy?: "meaning" | "subject";
+                            instruction: string;
+                            /** @enum {string} */
+                            action: "notify" | "notify-fixed" | "propose-task";
+                        } | {
+                            /** @enum {string} */
                             kind: "at";
                             /** Format: date-time */
                             at: string;
@@ -6513,6 +8889,8 @@ export interface operations {
                         /** Format: uuid */
                         id: string;
                         nextAt: number | null;
+                        managed?: boolean;
+                        deliveryNote?: string;
                     };
                 };
             };
@@ -6819,6 +9197,102 @@ export interface operations {
                     "application/json": {
                         /** Format: uuid */
                         id: string;
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    testReminderDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accepted: boolean;
                     };
                 };
             };
@@ -8450,8 +10924,12 @@ export interface operations {
                                 [key: string]: string | number;
                             };
                         } | null;
+                        /** @enum {string} */
+                        subtypeSource?: "automatic" | "manual";
                         timeZone: string;
                         dailyMetric: string | null;
+                        /** @enum {string} */
+                        classification?: "pending" | "failed";
                         /** Format: uuid */
                         id: string;
                         /** Format: uuid */
@@ -8530,6 +11008,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description Original user input before deriving the display title or fields. */
+                    rawInput?: string;
                     /** Format: uuid */
                     id: string;
                     title: string;
@@ -8592,8 +11072,12 @@ export interface operations {
                                 [key: string]: string | number;
                             };
                         } | null;
+                        /** @enum {string} */
+                        subtypeSource?: "automatic" | "manual";
                         timeZone: string;
                         dailyMetric: string | null;
+                        /** @enum {string} */
+                        classification?: "pending" | "failed";
                         /** Format: uuid */
                         id: string;
                         /** Format: uuid */
@@ -8779,6 +11263,9 @@ export interface operations {
                     revision: string;
                     change: {
                         /** @enum {string} */
+                        action: "retry-classification";
+                    } | {
+                        /** @enum {string} */
                         action: "edit";
                         title: string;
                         /** Format: date */
@@ -8886,8 +11373,12 @@ export interface operations {
                                 [key: string]: string | number;
                             };
                         } | null;
+                        /** @enum {string} */
+                        subtypeSource?: "automatic" | "manual";
                         timeZone: string;
                         dailyMetric: string | null;
+                        /** @enum {string} */
+                        classification?: "pending" | "failed";
                         /** Format: uuid */
                         id: string;
                         /** Format: uuid */
@@ -11715,6 +14206,7 @@ export interface operations {
                                 type: "string" | "boolean" | "number" | "integer";
                                 required: boolean;
                                 options?: string[];
+                                optionLabels?: string[];
                                 min?: number;
                                 max?: number;
                                 minLength?: number;
@@ -11741,6 +14233,33 @@ export interface operations {
                         expiresAt?: string;
                         answer?: string;
                         source?: string;
+                        emailMeta?: {
+                            sender?: string;
+                            subject?: string;
+                            provider?: string;
+                        };
+                        emailPreview?: {
+                            account: string;
+                            /** @enum {string} */
+                            mode: "draft" | "send";
+                            to: string[];
+                            /** @default [] */
+                            cc?: string[];
+                            subject: string;
+                            body: string;
+                            threadId?: string;
+                            inReplyTo?: string;
+                            references?: string[];
+                            expectedThreadCount?: number;
+                            /** @default [] */
+                            newRecipients?: string[];
+                            draftId?: string;
+                            draftUrl?: string;
+                            sentMessageId?: string;
+                            threadStale?: boolean;
+                            /** @default true */
+                            allowSend?: boolean;
+                        };
                     } | {
                         /** @enum {string} */
                         status: "complete";
@@ -11803,8 +14322,40 @@ export interface operations {
                             exportEvents: boolean;
                         };
                         mailSuggestions?: boolean;
+                        /** @enum {string} */
+                        mailFilter?: "exclude-promotions" | "primary" | "all-inbox";
+                        mailFilterConfig?: {
+                            categories: {
+                                primary: boolean;
+                                updates: boolean;
+                                social: boolean;
+                                forums: boolean;
+                                promotions: boolean;
+                            };
+                            /** @default [] */
+                            includeLabels?: string[];
+                            /** @default [] */
+                            excludeLabels?: string[];
+                            /** @default true */
+                            skipSentBySelf?: boolean;
+                            /** @default true */
+                            skipAutomatedBulk?: boolean;
+                        };
+                        mailCapabilities?: {
+                            /** @default false */
+                            draft?: boolean;
+                            /** @default false */
+                            send?: boolean;
+                        };
+                        mailComposeAuthorized?: boolean;
+                        mailAnalysisRetry?: {
+                            pending: number;
+                            at: number;
+                            quota: boolean;
+                        };
                         health?: {
                             recovery: boolean;
+                            overviewActivity?: boolean;
                             chatRecovery: boolean;
                             trackWorkouts: boolean;
                         };
@@ -11905,8 +14456,14 @@ export interface operations {
                     exportEvents: boolean;
                 } | {
                     recovery: boolean;
+                    overviewActivity?: boolean;
                     chatRecovery: boolean;
                     trackWorkouts: boolean;
+                } | {
+                    /** @default false */
+                    draft?: boolean;
+                    /** @default false */
+                    send?: boolean;
                 } | Record<string, never>;
             };
         };
@@ -12244,6 +14801,7 @@ export interface operations {
             content: {
                 "application/json": {
                     recovery: boolean;
+                    overviewActivity?: boolean;
                     chatRecovery: boolean;
                     trackWorkouts: boolean;
                 };
@@ -12381,7 +14939,7 @@ export interface operations {
                         day: string;
                         readings: {
                             /** @enum {string} */
-                            metric: "sleep" | "restingHr" | "hrv";
+                            metric: "sleep" | "restingHr" | "hrv" | "steps" | "averageHr";
                             value: number;
                             median: number | null;
                             samples: number;
@@ -12473,6 +15031,227 @@ export interface operations {
             };
         };
     };
+    setGmailTriageFilter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    filter: "exclude-promotions" | "primary" | "all-inbox";
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        filter: "exclude-promotions" | "primary" | "all-inbox";
+                    };
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setGmailFilterConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    categories: {
+                        primary: boolean;
+                        updates: boolean;
+                        social: boolean;
+                        forums: boolean;
+                        promotions: boolean;
+                    };
+                    /** @default [] */
+                    includeLabels?: string[];
+                    /** @default [] */
+                    excludeLabels?: string[];
+                    /** @default true */
+                    skipSentBySelf?: boolean;
+                    /** @default true */
+                    skipAutomatedBulk?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        categories: {
+                            primary: boolean;
+                            updates: boolean;
+                            social: boolean;
+                            forums: boolean;
+                            promotions: boolean;
+                        };
+                        /** @default [] */
+                        includeLabels?: string[];
+                        /** @default [] */
+                        excludeLabels?: string[];
+                        /** @default true */
+                        skipSentBySelf?: boolean;
+                        /** @default true */
+                        skipAutomatedBulk?: boolean;
+                    };
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listGmailLabels: {
+        parameters: {
+            query?: {
+                refresh?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        /** @enum {string} */
+                        type: "system" | "user";
+                    }[];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     setMailSuggestions: {
         parameters: {
             query?: never;
@@ -12496,6 +15275,380 @@ export interface operations {
                 content: {
                     "application/json": {
                         enabled: boolean;
+                    };
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setMailCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default false */
+                    draft?: boolean;
+                    /** @default false */
+                    send?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        authorized: boolean;
+                        mailCapabilities: {
+                            /** @default false */
+                            draft?: boolean;
+                            /** @default false */
+                            send?: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    proposeEmailDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    to: string[];
+                    cc?: string[];
+                    subject: string;
+                    body: string;
+                    threadId?: string;
+                    inReplyTo?: string;
+                    references?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "proposal" | "question" | "notification";
+                        title: string;
+                        body: string;
+                        createdAt: string;
+                        version: number;
+                        read: boolean;
+                        archived: boolean;
+                        /** @enum {string} */
+                        status: "pending" | "applied" | "rejected" | "answered" | "revision-requested" | "published" | "stale" | "queued" | "failed" | "undone";
+                        changes: {
+                            field: string;
+                            before?: unknown;
+                            after?: unknown;
+                        }[];
+                        taskTitles?: {
+                            [key: string]: string;
+                        };
+                        choices: string[];
+                        elicitation?: {
+                            provider: string;
+                            message: string;
+                            /** @enum {string} */
+                            mode: "form";
+                            fields: {
+                                name: string;
+                                label: string;
+                                /** @enum {string} */
+                                type: "string" | "boolean" | "number" | "integer";
+                                required: boolean;
+                                options?: string[];
+                                optionLabels?: string[];
+                                min?: number;
+                                max?: number;
+                                minLength?: number;
+                                maxLength?: number;
+                            }[];
+                        } | {
+                            provider: string;
+                            message: string;
+                            /** @enum {string} */
+                            mode: "url";
+                            /** Format: uri */
+                            url: string;
+                            host: string;
+                        };
+                        deviceCallId?: string;
+                        conversation?: string;
+                        references?: string[];
+                        replaces?: string;
+                        replacementId?: string;
+                        nextItemId?: string;
+                        taskId?: string;
+                        reminderId?: string;
+                        /** Format: date-time */
+                        expiresAt?: string;
+                        answer?: string;
+                        source?: string;
+                        emailMeta?: {
+                            sender?: string;
+                            subject?: string;
+                            provider?: string;
+                        };
+                        emailPreview?: {
+                            account: string;
+                            /** @enum {string} */
+                            mode: "draft" | "send";
+                            to: string[];
+                            /** @default [] */
+                            cc?: string[];
+                            subject: string;
+                            body: string;
+                            threadId?: string;
+                            inReplyTo?: string;
+                            references?: string[];
+                            expectedThreadCount?: number;
+                            /** @default [] */
+                            newRecipients?: string[];
+                            draftId?: string;
+                            draftUrl?: string;
+                            sentMessageId?: string;
+                            threadStale?: boolean;
+                            /** @default true */
+                            allowSend?: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    proposeEmailReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    to: string[];
+                    cc?: string[];
+                    subject: string;
+                    body: string;
+                    threadId?: string;
+                    inReplyTo?: string;
+                    references?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "proposal" | "question" | "notification";
+                        title: string;
+                        body: string;
+                        createdAt: string;
+                        version: number;
+                        read: boolean;
+                        archived: boolean;
+                        /** @enum {string} */
+                        status: "pending" | "applied" | "rejected" | "answered" | "revision-requested" | "published" | "stale" | "queued" | "failed" | "undone";
+                        changes: {
+                            field: string;
+                            before?: unknown;
+                            after?: unknown;
+                        }[];
+                        taskTitles?: {
+                            [key: string]: string;
+                        };
+                        choices: string[];
+                        elicitation?: {
+                            provider: string;
+                            message: string;
+                            /** @enum {string} */
+                            mode: "form";
+                            fields: {
+                                name: string;
+                                label: string;
+                                /** @enum {string} */
+                                type: "string" | "boolean" | "number" | "integer";
+                                required: boolean;
+                                options?: string[];
+                                optionLabels?: string[];
+                                min?: number;
+                                max?: number;
+                                minLength?: number;
+                                maxLength?: number;
+                            }[];
+                        } | {
+                            provider: string;
+                            message: string;
+                            /** @enum {string} */
+                            mode: "url";
+                            /** Format: uri */
+                            url: string;
+                            host: string;
+                        };
+                        deviceCallId?: string;
+                        conversation?: string;
+                        references?: string[];
+                        replaces?: string;
+                        replacementId?: string;
+                        nextItemId?: string;
+                        taskId?: string;
+                        reminderId?: string;
+                        /** Format: date-time */
+                        expiresAt?: string;
+                        answer?: string;
+                        source?: string;
+                        emailMeta?: {
+                            sender?: string;
+                            subject?: string;
+                            provider?: string;
+                        };
+                        emailPreview?: {
+                            account: string;
+                            /** @enum {string} */
+                            mode: "draft" | "send";
+                            to: string[];
+                            /** @default [] */
+                            cc?: string[];
+                            subject: string;
+                            body: string;
+                            threadId?: string;
+                            inReplyTo?: string;
+                            references?: string[];
+                            expectedThreadCount?: number;
+                            /** @default [] */
+                            newRecipients?: string[];
+                            draftId?: string;
+                            draftUrl?: string;
+                            sentMessageId?: string;
+                            threadStale?: boolean;
+                            /** @default true */
+                            allowSend?: boolean;
+                        };
                     };
                 };
             };
@@ -12714,8 +15867,8 @@ export interface operations {
     };
     deletePublishedEvent: {
         parameters: {
-            query?: {
-                revision?: number | null;
+            query: {
+                revision: number;
             };
             header?: never;
             path: {

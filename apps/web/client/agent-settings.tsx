@@ -4,10 +4,11 @@ import { rememberPushScope } from "./push-scope.ts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import type { ApprovalPolicy } from "@2do/api/agent-inbox";
-import { api, queryClient, getVerifiedScope } from "./query.ts";
+import { api, queryClient, useVerifiedScope } from "./query.ts";
 import { usePlan } from "./use-plan.ts";
 import { AgentConnections } from "./agent-connections.tsx";
 import { AgentMemorySettings } from "./agent-memory-settings.tsx";
+import { EmailPlaybookSettings } from "./email-playbook-settings.tsx";
 import type {
   ReminderRule,
   ReminderInput as RuleInput,
@@ -23,7 +24,19 @@ const effectLabels = {
   "local-delete": "Delete planner records",
   workflow: "Run plugin workflows",
   settings: "Change settings",
-  external: "Change connected accounts",
+  "external-draft": "Save Gmail drafts",
+  external: "Change connected accounts & send email",
+} as const;
+const emailConfigurableEffects: ReadonlyArray<keyof typeof effectLabels> = [
+  "local-create",
+  "local-edit",
+  "workflow",
+  "external-draft",
+];
+const originLabels = {
+  chat: "User request",
+  scheduled: "Scheduled",
+  email: "Incoming email",
 } as const;
 type PolicyRule = ApprovalPolicy["rules"][number];
 function isScoped(rule: PolicyRule) {
@@ -63,9 +76,10 @@ function ScopedApprovalRules({
       resourceIds = fields.getAll("resource").map(String),
       max = String(fields.get("max") || "");
     const account = String(fields.get("account") ?? "").trim();
+    const rawOrigin = fields.get("origin");
     const rule: PolicyRule = {
       effect,
-      origin: fields.get("origin") === "scheduled" ? "scheduled" : "chat",
+      origin: rawOrigin === "scheduled" || rawOrigin === "email" ? rawOrigin : "chat",
       mode: fields.get("mode") === "allow" ? "allow" : "ask",
       ...(operations.length ? { operations } : {}),
       ...(resourceIds.length ? { resourceIds } : {}),
@@ -84,14 +98,14 @@ function ScopedApprovalRules({
       {rules.map(
         (rule, i) =>
           isScoped(rule) && (
-            <div key={JSON.stringify(rule)}>
+            <div key={`${i}:${JSON.stringify(rule)}`}>
               <strong>
                 {effectLabels[rule.effect]} ·{" "}
                 {rule.mode === "allow" ? "Apply automatically" : "Ask"}
               </strong>
               <p>
                 {[
-                  rule.origin === "chat" ? "User request" : "Scheduled",
+                  originLabels[rule.origin],
                   rule.operations?.join(", "),
                   rule.resourceIds
                     ?.map((id) => tasks.find((t) => t.id === id)?.title ?? id)
@@ -134,6 +148,7 @@ function ScopedApprovalRules({
             <select name="origin">
               <option value="chat">User request</option>
               <option value="scheduled">Scheduled request</option>
+              <option value="email">Incoming email</option>
             </select>
           </label>
           <label>
@@ -190,7 +205,7 @@ function ScopedApprovalRules({
     </div>
   );
 }
-function ApprovalSettings() {
+export function ApprovalSettings() {
   const query = useQuery({
     queryKey: policyKey,
     queryFn: async ({ signal }) => {
@@ -253,6 +268,59 @@ function ApprovalSettings() {
           </fieldset>
         )}
         {policy && (
+          <fieldset disabled={save.isPending}>
+            <legend>When triggered by incoming email</legend>
+            {emailConfigurableEffects.map((effect) => {
+              const current = policy.rules.filter(
+                (r) => !isScoped(r) && r.effect === effect && r.origin === "email",
+              );
+              const allowed =
+                current.some((r) => r.mode === "allow") && !current.some((r) => r.mode === "ask");
+              return (
+                <label key={`email:${effect}`}>
+                  <span>{effectLabels[effect]}</span>
+                  <select
+                    aria-label={`Incoming email: ${effectLabels[effect]}`}
+                    value={allowed ? "allow" : "ask"}
+                    onChange={(e) => {
+                      const rules = policy.rules.filter(
+                        (r) => isScoped(r) || r.effect !== effect || r.origin !== "email",
+                      );
+                      save.mutate({
+                        ...policy,
+                        rules: [
+                          ...rules,
+                          {
+                            effect,
+                            origin: "email",
+                            mode: e.target.value === "allow" ? "allow" : "ask",
+                          },
+                        ],
+                      });
+                    }}
+                  >
+                    <option value="ask">Ask for approval</option>
+                    <option value="allow">Apply automatically</option>
+                  </select>
+                </label>
+              );
+            })}
+            <label>
+              <span>Send email replies &amp; change connected accounts</span>
+              <select
+                aria-label="Incoming email: Send email replies and change connected accounts"
+                value="ask"
+                disabled
+              >
+                <option value="ask">Always ask for approval</option>
+              </select>
+            </label>
+            <small className="approval-locked-note">
+              External messages and connected account changes triggered by incoming email always require your review.
+            </small>
+          </fieldset>
+        )}
+        {policy && (
           <ScopedApprovalRules
             rules={policy.rules}
             busy={save.isPending}
@@ -278,6 +346,7 @@ function DeliverySettings({ settings }: { settings: ReminderSettings }) {
     save.mutate({
       ...settings,
       timeZone: String(form.get("zone")).trim(),
+      ...Object.fromEntries(["eventLead","taskLead","deadlineLead"].map(k=>[k,form.get(k)===""?null:Number(form.get(k))])),
       paused: form.has("paused"),
       dayTime: String(form.get("day")),
       quietStart: String(form.get("start") || "") || null,
@@ -293,10 +362,12 @@ function DeliverySettings({ settings }: { settings: ReminderSettings }) {
       <form onSubmit={submit}>
         <label>
           Time zone
-          <input name="zone" defaultValue={settings.timeZone} required />
+          <input name="zone" list="notification-zones" defaultValue={settings.timeZone} required />
+          <datalist id="notification-zones">{[...new Set([Intl.DateTimeFormat().resolvedOptions().timeZone,"UTC",...Intl.supportedValuesOf("timeZone")])].map(z=><option key={z} value={z}/>)}</datalist>
+          <small>This device uses {Intl.DateTimeFormat().resolvedOptions().timeZone}.</small>
         </label>
         <label>
-          Time for all-day tasks
+          Time for all-day items
           <input type="time" name="day" defaultValue={settings.dayTime} required />
         </label>
         <label>
@@ -312,6 +383,7 @@ function DeliverySettings({ settings }: { settings: ReminderSettings }) {
             <input type="checkbox" name="paused" defaultChecked={settings.paused} /> Pause reminders
           </span>
         </label>
+        {(["eventLead","deadlineLead","taskLead"] as const).map((key,i)=><label key={key}>{["Event starts","Deadlines","Scheduled tasks"][i]}<select name={key} defaultValue={settings[key]??""}><option value="">No automatic alert</option>{[0,5,15,30,60,1440].map(m=><option key={m} value={m}>{m?m+" minutes before":"At the time"}</option>)}</select></label>)}
         <button type="submit" disabled={save.isPending}>
           Save delivery settings
         </button>
@@ -326,9 +398,10 @@ function localInput(instant: string) {
   const date = new Date(instant);
   return new Date(+date - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
-function RuleEditor({ rule, close }: { rule?: ReminderRule; close: () => void }) {
+function RuleEditor({ rule, close,automations=false }: { rule?: ReminderRule; automations?:boolean; close: () => void }) {
   const plan = usePlan().data;
-  const [kind, setKind] = useState<RuleInput["trigger"]["kind"]>(rule?.trigger.kind ?? "at");
+  type ClockTrigger = Exclude<RuleInput["trigger"]["kind"], "gmail">;
+  const [kind, setKind] = useState<ClockTrigger>(rule && rule.trigger.kind !== "gmail" ? rule.trigger.kind : (automations?"daily":"at"));
   const [error, setError] = useState("");
   const [id] = useState(() => rule?.id ?? crypto.randomUUID());
   const save = useMutation({
@@ -390,11 +463,11 @@ function RuleEditor({ rule, close }: { rule?: ReminderRule; close: () => void })
           value={kind}
           onChange={(e) => setKind(e.target.value as typeof kind)}
         >
-          <option value="at">Specific time</option>
+          {!automations && <><option value="at">Specific time</option>
           <option value="before">Before a task</option>
-          <option value="due-tasks">Before every due task</option>
-          <option value="daily">Daily brief</option>
-          <option value="routine">Scheduled agent routine</option>
+          <option value="due-tasks">Before every due task</option></>}
+          {automations && <><option value="daily">Daily brief</option>
+          <option value="routine">Scheduled agent routine</option></>}
         </select>
       </label>
       {(kind === "at" || kind === "before") && (
@@ -416,7 +489,7 @@ function RuleEditor({ rule, close }: { rule?: ReminderRule; close: () => void })
         </label>
       )}
       {kind === "at" && (
-        <PlannerDatePicker label="Local date and time" withTime name="at" required
+        <PlannerDatePicker label={"Date and time ("+Intl.DateTimeFormat().resolvedOptions().timeZone+")"} withTime name="at" required
           defaultValue={rule?.trigger.kind === "at" ? localInput(rule.trigger.at) : undefined} />
       )}
       {kind === "before" && (
@@ -454,12 +527,8 @@ function RuleEditor({ rule, close }: { rule?: ReminderRule; close: () => void })
         <>
           <label>
             Time
-            <input
-              type="time"
-              name="time"
-              required
-              defaultValue={rule?.trigger.kind === "routine" ? rule.trigger.time : "09:00"}
-            />
+            <input type="time" name="time" required
+              defaultValue={rule?.trigger.kind === "routine" ? rule.trigger.time : "09:00"} />
           </label>
           <label>
             Agent instruction
@@ -467,7 +536,7 @@ function RuleEditor({ rule, close }: { rule?: ReminderRule; close: () => void })
               name="instruction"
               maxLength={2000}
               required
-              defaultValue={rule?.trigger.kind === "routine" ? rule.trigger.instruction : ""}
+              defaultValue={rule && "instruction" in rule.trigger ? rule.trigger.instruction : ""}
             />
           </label>
         </>
@@ -523,7 +592,32 @@ function RuleEditor({ rule, close }: { rule?: ReminderRule; close: () => void })
   );
 }
 
-function ReminderList({ rules }: { rules: ReminderRule[] }) {
+function SavedEmailRules({ rules }: { rules: ReminderRule[] }) {
+  const entries = rules.filter(rule => rule.trigger.kind === "gmail");
+  const change = useMutation({
+    mutationFn: async ({rule, remove}: {rule:ReminderRule; remove?:boolean}) => {
+      const params = {path:{id:rule.id}};
+      if (remove) await api.DELETE("/api/reminders/{id}", {params});
+      else await api.PUT("/api/reminders/{id}", {params, body:{title:rule.title, trigger:rule.trigger, enabled:!rule.enabled}});
+    },
+    onSuccess: () => queryClient.invalidateQueries({queryKey:remindersKey}),
+  });
+  if (!entries.length) return null;
+  return <details className="connection-card">
+    <summary>Previously saved email rules ({entries.length})</summary>
+    {entries.map(rule => <div key={rule.id} className="rule-fields">
+      <strong>{rule.title}</strong>
+      {rule.trigger.kind === "gmail" && <p>{rule.trigger.condition} · {rule.trigger.instruction}</p>}
+      <div className="actions">
+        <button type="button" disabled={change.isPending} onClick={() => change.mutate({rule})}>{rule.enabled ? "Pause" : "Resume"}</button>
+        <button type="button" disabled={change.isPending} onClick={() => change.mutate({rule,remove:true})}>Delete</button>
+      </div>
+    </div>)}
+    {change.error && <p role="alert">{change.error.message}</p>}
+  </details>;
+}
+
+function ReminderList({ rules,automations }: { rules: ReminderRule[];automations:boolean }) {
   const [editing, setEditing] = useState<string>();
   const remove = useMutation({
     mutationFn: async (id: string) => {
@@ -534,23 +628,23 @@ function ReminderList({ rules }: { rules: ReminderRule[] }) {
   return (
     <section className="setting-row">
       <div>
-        <h2>Reminders</h2>
-        <p>Schedule an update for a task or a daily brief.</p>
+        <h2>{automations?"Briefs and routines":"Reminders"}</h2>
+        <p>{automations?"Schedule a brief or a recurring agent instruction.":"Set alerts from any notebook item, or manage custom rules here."}</p>
       </div>
       <div>
         {rules.map((rule) => (
           <div key={rule.id} className="rule-fields">
             {editing === rule.id ? (
-              <RuleEditor rule={rule} close={() => setEditing(undefined)} />
+              <RuleEditor automations={automations} rule={rule} close={() => setEditing(undefined)} />
             ) : (
               <>
                 <strong>{rule.title}</strong>
                 <small>
-                  {rule.enabled
+                  {rule.deliveryNote ?? (rule.enabled
                     ? rule.nextAt
                       ? new Date(rule.nextAt).toLocaleString()
                       : "Waiting for a matching time"
-                    : "Paused"}
+                    : "Paused")}
                 </small>
                 <div className="actions">
                   <button type="button" onClick={() => setEditing(rule.id)}>
@@ -569,10 +663,10 @@ function ReminderList({ rules }: { rules: ReminderRule[] }) {
           </div>
         ))}
         {editing === "new" ? (
-          <RuleEditor close={() => setEditing(undefined)} />
+          <RuleEditor automations={automations} close={() => setEditing(undefined)} />
         ) : (
           <button type="button" onClick={() => setEditing("new")}>
-            New reminder
+            {automations?"New automation":"New reminder"}
           </button>
         )}
         {remove.error && <p role="alert">{remove.error.message}</p>}
@@ -595,10 +689,11 @@ function subscriptionKey(key: string) {
 }
 function PushSettings({ publicKey }: { publicKey: string | null }) {
   const prefix = "2do.push.";
-  const owner = getVerifiedScope();
+  const owner = useVerifiedScope();
   const [device, setDevice] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const supported = supportsPush();
+  const test=useMutation({mutationFn:async()=>{if(device)await api.POST("/api/reminders/push/{id}/test",{params:{path:{id:device}}});}});
   useEffect(() => {
     let active = true;
     async function check() {
@@ -682,13 +777,16 @@ function PushSettings({ publicKey }: { publicKey: string | null }) {
         >
           {device ? "Disable on this device" : "Enable on this device"}
         </button>
+        {device && <button type="button" disabled={test.isPending} onClick={()=>test.mutate()}>Send test notification</button>}
+        {test.isSuccess && <p role="status">Test accepted by the push provider. Check this device.</p>}
+        {test.error && <p role="alert">{test.error.message}</p>}
         {toggle.error && <p role="alert">{toggle.error.message}</p>}
       </div>
     </section>
   );
 }
 
-export function AgentSettings() {
+export function NotificationSettings({automations=false}:{automations?:boolean}) {
   const query = useQuery({
     queryKey: remindersKey,
     queryFn: async ({ signal }) => {
@@ -699,16 +797,6 @@ export function AgentSettings() {
   });
   return (
     <div className="agent-settings">
-      <AgentConnections />
-      <AgentMemorySettings />
-      <section className="setting-row">
-        <div>
-          <h2>Default chat model</h2>
-          <p>Main and side chats use this model unless you choose one in the conversation.</p>
-        </div>
-        <ChatModelPicker />
-      </section>
-      <ApprovalSettings />
       {query.isError ? (
         <p role="alert">
           {query.error.message}{" "}
@@ -719,15 +807,30 @@ export function AgentSettings() {
       ) : (
         query.data && (
           <>
-            <DeliverySettings
+            {!automations && <DeliverySettings
               key={JSON.stringify(query.data.settings)}
               settings={query.data.settings}
-            />
-            <ReminderList rules={query.data.rules} />
-            <PushSettings publicKey={query.data.pushPublicKey} />
+            />}
+            {automations && <SavedEmailRules rules={query.data.rules} />}
+            <ReminderList automations={automations} rules={query.data.rules.filter(rule=>rule.trigger.kind !== "gmail" && (rule.trigger.kind==="daily" || rule.trigger.kind==="routine")===automations && !rule.managed)} />
+            {!automations && <PushSettings publicKey={query.data.pushPublicKey} />}
           </>
         )
       )}
     </div>
   );
 }
+
+export function AgentSettings(){return <div className="agent-settings">
+      <AgentConnections />
+      <EmailPlaybookSettings />
+      <AgentMemorySettings />
+      <section className="setting-row">
+        <div>
+          <h2>Default chat model</h2>
+          <p>Main and side chats use this model unless you choose one in the conversation.</p>
+        </div>
+        <ChatModelPicker />
+      </section>
+      <ApprovalSettings />
+<NotificationSettings automations/></div>;}

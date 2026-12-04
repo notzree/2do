@@ -6,6 +6,7 @@ const field = z.strictObject({
   type: z.enum(["string", "boolean", "number", "integer"]),
   required: z.boolean(),
   options: z.array(z.string()).optional(),
+  optionLabels: z.array(z.string()).optional(),
   min: z.number().optional(),
   max: z.number().optional(),
   minLength: z.int().nonnegative().optional(),
@@ -30,6 +31,7 @@ export interface McpContinuation {
   args: Record<string, unknown>;
   key: string;
   requestState?: string;
+  gmail?: import("./gmail-search.ts").GmailCheckpoint;
 }
 
 export function validateElicitationReply(

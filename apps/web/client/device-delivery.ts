@@ -52,7 +52,11 @@ export function tabIdentity() {
           })
           .catch(acquired.reject);
         if (await acquired.promise) {
-          sessionStorage.setItem(nameKey, id);
+          try {
+            sessionStorage.setItem(nameKey, id);
+          } catch {
+            // Storage quota or privacy mode should not drop an acquired tab identity.
+          }
           return id;
         }
         id = crypto.randomUUID();
@@ -68,7 +72,11 @@ function persist() {
     entry.calls?.every((call) => call.reported),
   );
   for (const [id] of settled.slice(0, -100)) delete journal.entries[id];
-  sessionStorage.setItem(journal.key, JSON.stringify(journal.entries));
+  try {
+    sessionStorage.setItem(journal.key, JSON.stringify(journal.entries));
+  } catch {
+    // Storage quota or privacy mode must not abort live device delivery or receipt reporting.
+  }
 }
 async function openJournal(scope: string): Promise<Journal> {
   const tab = await tabIdentity();
@@ -124,7 +132,7 @@ async function report(scope: string, submission: Submission, call: StoredCall) {
 async function reviewOnDevice(scope:string,entry:Submission,call:StoredCall,status:"preview"|"authorize"){
   const claim=await tabIdentity();
   if(!claim || getVerifiedScope()!==scope)throw new Error("This preview requires its original browser tab.");
-  const response=await fetch("/api/chats/"+entry.chat+"/device-receipt",{method:"POST",redirect:"error",
+  const response=await fetch("/api/chats/"+encodeURIComponent(entry.chat)+"/device-receipt",{method:"POST",redirect:"error",
     headers:{"Content-Type":"application/json",[plannerScopeHeader]:scope},
     body:JSON.stringify({claim,submissionId:entry.receipt.submissionId,toolCallId:call.id,status,label:call.receipt?.label??"Device change",
       ...(status==="preview" && {changes:call.receipt?.changes})})});
@@ -186,7 +194,7 @@ async function follow(j: Journal, entry: Submission, client: FlueClient, draft?:
       try {
         await client.wait({
           ...entry.receipt,
-          streamUrl: new URL("/api/agents/copilot/" + entry.chat, location.origin).href,
+          streamUrl: new URL("/api/agents/copilot/" + encodeURIComponent(entry.chat), location.origin).href,
         });
       } catch (error) {
         if (error instanceof FlueExecutionError) {

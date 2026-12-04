@@ -7,7 +7,7 @@ export {
 	readFieldValue,
 	readEditorValue,
 } from "./subtype-field-values.ts";
-import { task, type Task } from "./plan.ts";
+import { kind, task, type Task } from "./plan.ts";
 import {
 	actionDefinition,
 	workflowDetails,
@@ -16,6 +16,16 @@ import {
 } from "./plugin-workflows.ts";
 import { metricDefinition, type MetricDefinition } from "./plugin-reports.ts";
 import { fitnessKind } from "./fitness-catalog.ts";
+
+type PlannerKind = Task["kind"];
+type SubtypeKinds = PlannerKind | readonly PlannerKind[] | undefined;
+export function supportsKind(appliesTo: SubtypeKinds, kind: PlannerKind) {
+	if (appliesTo === undefined) return kind === "task";
+	return typeof appliesTo === "string" ? appliesTo === kind : appliesTo.includes(kind);
+}
+export function subtypeKinds(appliesTo: SubtypeKinds): readonly PlannerKind[] {
+	return typeof appliesTo === "string" ? [appliesTo] : appliesTo ?? ["task"];
+}
 
 export const pluginId = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
 export const subtypeId = z.string().regex(/^[a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9-]{0,63}$/);
@@ -31,8 +41,20 @@ export const taskSubtype = z.strictObject({
 	data: subtypeData.nullable(),
 });
 
+export const taskEmailProvenance = z.strictObject({
+	provider: z.string(),
+	subject: z.string(),
+	sender: z.string(),
+	evidence: z.string(),
+	sourceUrl: z.string(),
+	receivedAt: z.int().nonnegative(),
+	role: z.enum(["created", "amended"]),
+});
+export type TaskEmailProvenance = z.infer<typeof taskEmailProvenance>;
+
 export const taskDetails = z.strictObject({
   wearable:z.object({activity:z.string(), exercise: z.object({id:z.string(), label:z.string(), kind:fitnessKind}).optional(), start:z.string(), minutes:z.number(), elapsedMinutes:z.number(), km:z.number().nullable(), origin:z.enum(["created","matched"]).optional(), metricSource:z.enum(["wearable","manual"]).optional()}).optional(),
+	emailProvenance: z.array(taskEmailProvenance).optional(),
 	task,
 	subtypes: z.array(taskSubtype),
 	workflows: z.array(workflowDetails).optional(),
@@ -122,7 +144,7 @@ export const pluginInstallation = z.strictObject({
 			icon: taskTypeIcon.optional(),
 			captureCommand: pluginId.optional(),
 			captureAliases: z.array(pluginId).optional(),
-			appliesTo: z.enum(["event", "task"]).optional(),
+			appliesTo: z.union([kind, z.array(kind).min(1).refine(kinds => new Set(kinds).size === kinds.length, "Duplicate primitive kind")]).optional(),
 			captureTiming: z.literal("deadline").optional(),
 			schemaVersion: z.int().positive(),
 			classification: z
@@ -179,7 +201,8 @@ export interface TaskSubtypeDefinition<Data extends NonNullable<TaskSubtype["dat
 	readonly schemaVersion: number;
 	readonly schema: z.ZodType<Data>;
 	readonly initialData: Data;
-	readonly appliesTo?: "event" | "task";
+	/** The first kind is the default for the subtype’s slash command. */
+	readonly appliesTo?: PlannerKind | readonly PlannerKind[];
 	readonly captureTiming?: "deadline";
 	readonly fromTitle?: (text: string) => Partial<Data>;
 	readonly extraction?: Readonly<Record<string, string>>;
@@ -215,6 +238,7 @@ export interface TaskPlugin {
 	readonly label: string;
 	readonly description?: string;
 	readonly metrics?: readonly MetricDefinition[];
+  overview?(): readonly {metricId:string; average?:boolean; label?:string}[];
 	readonly goalSubtypes?: readonly GoalSubtypeDefinition[];
 	readonly subtypes: readonly TaskSubtypeDefinition<NonNullable<TaskSubtype["data"]>, unknown>[];
 	readonly facts?: readonly PluginFact[];

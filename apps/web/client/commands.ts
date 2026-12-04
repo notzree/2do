@@ -2,7 +2,7 @@ import { createContext } from "react";
 import { NodeSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { lineStart } from "./editor-keys.ts";
-import type { TaskPluginInstallation, TaskTypeIconName } from "@2do/api/task-plugins";
+import { subtypeKinds, type TaskPluginInstallation, type TaskTypeIconName } from "@2do/api/task-plugins";
 import type { Command } from "./preferences.ts";
 import { nextPeriods, previousPeriods } from "./calendar.ts";
 
@@ -47,7 +47,7 @@ export function notebookCommands(plugins: readonly TaskPluginInstallation[] = []
 	const typed = shortcuts.map(({type,name})=>{
 		const alias=name!==type.captureCommand;
 		return {kind:"typed" as const, name:counts.get(name)===1?name:alias?type.id+"."+name:type.id,
-			typeId:type.id,...(type.appliesTo && {appliesTo:type.appliesTo}),...(alias && {alias:name}),icon:type.icon,description:"Create "+type.label.toLowerCase()+" "+(type.appliesTo ?? "task")};
+			typeId:type.id,...(type.appliesTo && {appliesTo:subtypeKinds(type.appliesTo)[0]}),...(alias && {alias:name}),icon:type.icon,description:"Create "+type.label.toLowerCase()+" "+subtypeKinds(type.appliesTo)[0]};
 	});
 	return [...captureCommands, ...typed, ...otherCommands];
 }

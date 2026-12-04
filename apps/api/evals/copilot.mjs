@@ -12,7 +12,7 @@ const { values: options } = parseArgs({
 });
 if (
   options.case &&
-  !["ideas", "ambiguous", "conflict", "brief", "routine", "device", "placement", "scheduling", "mail", "goal", "planning", "memory", "cache"].includes(options.case)
+  !["ideas", "ambiguous", "conflict", "brief", "routine", "device", "placement", "scheduling", "mail", "goal", "planning", "schedule-overview", "meeting-reminder", "event-memory", "memory", "cache"].includes(options.case)
 )
   throw new Error("Unknown Copilot eval case.");
 if (options.catalog && !["core", "full"].includes(options.catalog)) throw new Error("Choose --catalog core or full.");
@@ -188,6 +188,34 @@ try {
     assert.deepEqual(await api("tasks"), before);
     console.log("Passed planning ideas without writes");
   }
+  if (run("schedule-overview")) {
+    const task=await api("tasks","POST",{title:"Prepare sample workshop",durationMinutes:45,backlog:true});
+    const chat=await conversation("Synthetic planning workflow");
+    const result=await turn(chat,"Find available work sessions for Prepare sample workshop on December 8, 2030 between 9 AM and 11 AM Toronto time. Preview only.");
+    assert.ok(result.calls.includes("proposeSchedule"),"Expected a calendar allocation preview");
+    assertReadsOnly(result);
+    assert.deepEqual((await api("tasks/"+task.id)).workSessions,undefined);
+    const stats=await turn(chat,"Read my Overview for December 1 through December 7, 2030. How many tasks did I complete?");
+    assert.ok(stats.calls.includes("readOverview"),"Expected recorded Overview metrics");
+    assertReadsOnly(stats);
+    console.log("Verified live planner allocation and overview tool use.");
+  }
+  if(run("meeting-reminder")){
+    const reminders=await conversation("Synthetic reminder capture");
+    const sent=await turn(reminders,"Create an event called Cedar review on December 8, 2030 at 11 AM Toronto time for 30 minutes. Remind me 15 minutes before it starts.");
+    assert.ok(sent.calls.some(name=>["createTask","proposeChanges"].includes(name)),JSON.stringify({reply:sent.text,calls:sent.calls,inputs:sent.inputs}));
+    const chatId=reminders.url.split("/").at(-1);
+    const receipts=[];
+    for(const item of (await api("agent/inbox?view=action")).items.filter(i=>i.conversation===chatId)){
+      assert.equal(item.kind,"proposal");
+      receipts.push(await api("agent/inbox/"+item.id+"/decision","POST",{version:item.version,decision:"approve"}));
+    }
+    const meetings=(await api("tasks")).tasks.filter(t=>t.title.toLowerCase().includes("cedar review"));
+    assert.equal(meetings.length,1,JSON.stringify({reply:sent.text,inputs:sent.inputs,receipts},null,2));
+    const cedar=meetings[0];
+    assert.ok((await api("reminders")).rules.some(r=>r.taskId===cedar.id&&r.trigger.kind==="before"&&r.trigger.minutes===15),"Expected the reviewed event to have one 15-minute reminder.");
+    console.log("Verified live reviewed event and reminder creation.");
+  }
   if (run("planning")) {
     await api("tasks", "POST", {
       title: "Database seminar", kind: "event", schedule: {
@@ -214,6 +242,28 @@ try {
     assert.deepEqual(first.calls, []);
     assert.deepEqual(second.calls, []);
     console.log(JSON.stringify({ firstCachedInputTokens: first.usage.cacheRead, secondCachedInputTokens: second.usage.cacheRead }));
+  }
+  if (run("event-memory")) {
+    const main = createFlueClient({url:url + "agents/copilot/me"});
+    const result = await turn(main, "For incoming email, ignore newsletters, digest receipts, and propose a prep task due the day before each interview.");
+    assert.ok(result.calls.includes("updateHandlingInstructions"), "Expected Main to save handling memory");
+    const memory = (await api("agents/memory")).handling.find(h => h.event === "email.received");
+    assert.ok(memory && /interview/i.test(memory.text) && /receipt/i.test(memory.text) && /newsletter/i.test(memory.text));
+    for (const id of ["interview","newsletter","receipt","interview"]) await api("tasks?handlingArrival=" + id);
+    for (let attempt=0; attempt<90; attempt++) {
+      const inbox = await api("agent/inbox?view=all");
+      const published = inbox.items.filter(item => item.source?.includes("handling-fixture-"));
+      if (published.length >= 2) {
+        assert.equal(published.length, 2);
+        const proposal = published.find(item => item.kind === "proposal" && item.source.endsWith("interview"));
+        assert.ok(proposal && JSON.stringify(await api("agent/inbox/" + proposal.id)).includes("2026-12-08"));
+        assert.ok(published.some(item => item.kind === "notification" && item.source.endsWith("receipt")));
+        break;
+      }
+      assert.ok(attempt < 89, "Timed out waiting for memory-driven email decisions");
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+    console.log("Verified Main → Memory → routine runs → email decisions.");
   }
   if (run("memory")) {
     const main = createFlueClient({ url: url + "agents/copilot/me" });

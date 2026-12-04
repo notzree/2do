@@ -75,7 +75,7 @@ function EmptyChat({
 
 export function Chatbar({route}:{route?:AgentLocation}={}) {
 	const id = useChats((s) => s.selected);
-	const chat=route?(route.page==="chat"?route.id!:"me"):id;
+	const chat = route ? (route.page === "chat" && route.id ? route.id : "me") : id;
 	return <ChatPanel key={chat} id={chat} route={route} />;
 }
 
@@ -97,7 +97,7 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
 	useEffect(() => {
 		if (composer.version) refresh();
 	}, [composer.version, refresh]);
-	const focusComposer = !route || composer.isNew;
+	const focusComposer = !route || route.compose || composer.isNew;
 	useEffect(() => {
 		if (focusComposer) input.current?.focus({ preventScroll: true });
 	}, [focus, focusComposer]);

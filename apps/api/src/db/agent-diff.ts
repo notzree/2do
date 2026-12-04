@@ -4,7 +4,7 @@ import type { InboxChange } from "../interfaces/agent-inbox.ts";
 
 type Surface = { table: string; key: string[]; value: string };
 const surfaces: Surface[] = [
-  { table: "task", key: ["id"], value: "json_remove(@.document,'$.revision')" },
+  { table: "task", key: ["id"], value: "json_remove(@.document,'$.revision','$.completedAt')" },
   {
     table: "dependency",
     key: ["prerequisite", "dependent"],
@@ -35,7 +35,7 @@ const surfaces: Surface[] = [
     key: ["taskId", "promptId"],
     value: "json_object('skipped',json('true'))",
   },
-  { table: "task_classification", key: ["taskId"], value: "json_object('requested',json('true'))" },
+  { table: "task_classification", key: ["taskId", "goalId"], value: "json_object('requested',json('true'))" },
   { table: "plugin_workflow", key: ["taskId", "typeId"], value: "json(@.document)" },
   {
     table: "plugin_effect",
@@ -61,8 +61,12 @@ const surfaces: Surface[] = [
     value: "json_object('published',json('true'),'origin',@.origin)",
   },
 ];
+const diffSchemaVersion = 5;
 export function installChangeCapture(storage: DurableObjectStorage) {
-  if (storage.kv.get("agent:diff-schema") === 3) return;
+  const triggerCount = storage.sql
+    .exec<{ n: number }>("SELECT count(*) AS n FROM sqlite_master WHERE type='trigger' AND name LIKE 'agent_diff_%'")
+    .one().n;
+  if (storage.kv.get("agent:diff-schema") === diffSchemaVersion && triggerCount === surfaces.length * 3) return;
   storage.transactionSync(() => {
     storage.sql.exec("CREATE TABLE IF NOT EXISTS agent_diff_scope (enabled INTEGER PRIMARY KEY)");
     storage.sql.exec(
@@ -75,13 +79,14 @@ export function installChangeCapture(storage: DurableObjectStorage) {
         const value = (ref: string) => surface.value.replaceAll("@", ref);
         const oldValue = event === "INSERT" ? "NULL" : value("OLD");
         const newValue = event === "DELETE" ? "NULL" : value("NEW");
+        storage.sql.exec(`DROP TRIGGER IF EXISTS agent_diff_${surface.table}_${event}`);
         storage.sql
-          .exec(`CREATE TRIGGER IF NOT EXISTS agent_diff_${surface.table}_${event} AFTER ${event}
+          .exec(`CREATE TRIGGER agent_diff_${surface.table}_${event} AFTER ${event}
 					ON ${surface.table} WHEN EXISTS(SELECT 1 FROM agent_diff_scope)
 					BEGIN INSERT INTO agent_diff_log VALUES ('${surface.table}',${key},${oldValue},${newValue}); END`);
       }
     }
-    storage.kv.put("agent:diff-schema", 3);
+    storage.kv.put("agent:diff-schema", diffSchemaVersion);
   });
 }
 
@@ -97,7 +102,10 @@ export function endChangeCapture(storage: DurableObjectStorage) {
   }>("SELECT * FROM agent_diff_log ORDER BY rowid");
   const grouped = new Map<string, { before: unknown; after: unknown }>();
   for (const row of rows) {
-    const label = row.entity + " " + (JSON.parse(row.target) as unknown[]).join(" / ");
+    const label =
+      row.entity +
+      " " +
+      (JSON.parse(row.target) as unknown[]).filter((part) => part != null).join(" / ");
     const existing = grouped.get(label);
     const after: unknown = row.new_value === null ? null : JSON.parse(row.new_value);
     if (existing) existing.after = after;

@@ -1,5 +1,562 @@
 [
   {
+    "name": "readCalendarRange",
+    "description": "Prepare native recurring occurrences for a viewed calendar range (exclusive end). Then search the range or read its day context.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "format": "date"
+        },
+        "to": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "method": "post",
+    "pathTemplate": "/api/planning/calendar-range",
+    "queryParameters": [
+      "from",
+      "to"
+    ]
+  },
+  {
+    "name": "assignTaskDay",
+    "description": "Assign selected tasks to a day together, preserving their timed intervals and work sessions",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "timeZone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "id",
+                  "revision"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 200
+            }
+          },
+          "required": [
+            "date",
+            "timeZone",
+            "items"
+          ],
+          "additionalProperties": false,
+          "description": "The JSON request body."
+        }
+      },
+      "required": [
+        "requestBody"
+      ]
+    },
+    "method": "post",
+    "pathTemplate": "/api/planning/assign-day",
+    "requestBodyContentType": "application/json"
+  },
+  {
+    "name": "readOverview",
+    "description": "Read planner and enabled plugin statistics, previous-period comparisons, coverage and contributing records",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "format": "date"
+        },
+        "to": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "method": "get",
+    "pathTemplate": "/api/planning/overview",
+    "queryParameters": [
+      "from",
+      "to"
+    ]
+  },
+  {
+    "name": "proposeSchedule",
+    "description": "Preview dependency-aware work sessions across available hours and explain shortages. Read only.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 31,
+              "default": 1
+            },
+            "timeZone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "startHour": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 23,
+              "default": 9
+            },
+            "endHour": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24,
+              "default": 17
+            },
+            "minMinutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 480,
+              "default": 5
+            },
+            "taskIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "minItems": 1,
+              "maxItems": 200
+            }
+          },
+          "required": [
+            "date",
+            "timeZone"
+          ],
+          "additionalProperties": false,
+          "description": "The JSON request body."
+        }
+      },
+      "required": [
+        "requestBody"
+      ]
+    },
+    "method": "post",
+    "pathTemplate": "/api/planning/proposals",
+    "requestBodyContentType": "application/json"
+  },
+  {
+    "name": "applySchedule",
+    "description": "Apply a reviewed schedule atomically at its planner revision",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "integer"
+            },
+            "request": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "days": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 31,
+                  "default": 1
+                },
+                "timeZone": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "startHour": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 23,
+                  "default": 9
+                },
+                "endHour": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 24,
+                  "default": 17
+                },
+                "minMinutes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 480,
+                  "default": 5
+                },
+                "taskIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "minItems": 1,
+                  "maxItems": 200
+                }
+              },
+              "required": [
+                "date",
+                "timeZone"
+              ],
+              "additionalProperties": false
+            },
+            "asOf": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "taskId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "sessions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "fixed"
+                          ]
+                        },
+                        "start": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "pinned": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "start",
+                        "end",
+                        "pinned"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "missingMinutes": {
+                    "type": "number"
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "taskId",
+                  "title",
+                  "sessions",
+                  "missingMinutes",
+                  "reason"
+                ]
+              }
+            }
+          },
+          "required": [
+            "revision",
+            "request",
+            "asOf",
+            "items"
+          ],
+          "description": "The JSON request body."
+        }
+      },
+      "required": [
+        "requestBody"
+      ]
+    },
+    "method": "post",
+    "pathTemplate": "/api/planning/apply",
+    "requestBodyContentType": "application/json"
+  },
+  {
+    "name": "readScheduleChange",
+    "description": "Read a revised schedule suggested after calendar sync",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "method": "get",
+    "pathTemplate": "/api/planning/calendar-change"
+  },
+  {
+    "name": "editSeries",
+    "description": "Change a recurring series or following occurrences, or stop repeating. Use updateTask for one occurrence.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "integer"
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "following",
+                "all"
+              ]
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            },
+            "stop": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "recurrence": {
+              "type": "object",
+              "properties": {
+                "frequency": {
+                  "type": "string",
+                  "enum": [
+                    "daily",
+                    "weekly",
+                    "monthly",
+                    "yearly"
+                  ]
+                },
+                "interval": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 366
+                },
+                "timeZone": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "weekdays": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "description": "ISO weekdays for weekly repeats, Monday=1 through Sunday=7."
+                },
+                "afterCompletion": {
+                  "type": "boolean"
+                },
+                "until": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "required": [
+                "frequency",
+                "interval",
+                "timeZone"
+              ],
+              "additionalProperties": false
+            },
+            "schedule": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "day"
+                      ]
+                    },
+                    "date": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "endDateExclusive": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "date"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "fixed"
+                      ]
+                    },
+                    "start": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "end": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "start",
+                    "end"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "window"
+                      ]
+                    },
+                    "start": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "end": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "start",
+                    "end"
+                  ],
+                  "additionalProperties": false
+                }
+              ],
+              "description": "An all-day date or a half-open interval with end later than start."
+            }
+          },
+          "required": [
+            "revision",
+            "scope"
+          ],
+          "additionalProperties": false,
+          "description": "The JSON request body."
+        }
+      },
+      "required": [
+        "id",
+        "requestBody"
+      ]
+    },
+    "method": "post",
+    "pathTemplate": "/api/planning/series/{id}",
+    "requestBodyContentType": "application/json"
+  },
+  {
     "name": "requestCommentRevision",
     "description": "Request a replacement for this comment's proposal when the user explicitly asks for a change. Pass its reviewed version and the requested change.",
     "annotations": {
@@ -491,6 +1048,45 @@
     "requestBodyContentType": "application/json"
   },
   {
+    "name": "previewItemReminder",
+    "description": "Preview an item's effective reminder time including the configured time zone, quiet hours and pause state",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "anchor": {
+          "type": "string",
+          "enum": [
+            "start",
+            "due"
+          ]
+        },
+        "minutes": {
+          "type": "string",
+          "pattern": "^\\d{1,5}$"
+        }
+      },
+      "required": [
+        "id",
+        "anchor",
+        "minutes"
+      ]
+    },
+    "method": "get",
+    "pathTemplate": "/api/reminders/preview/{id}",
+    "queryParameters": [
+      "anchor",
+      "minutes"
+    ]
+  },
+  {
     "name": "listReminders",
     "description": "List reminder rules, delivery settings and their next wakeup",
     "annotations": {
@@ -531,6 +1127,30 @@
               "type": "string",
               "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
             },
+            "eventLead": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 43200
+            },
+            "deadlineLead": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 43200
+            },
+            "taskLead": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 43200
+            },
             "quietStart": {
               "type": [
                 "string",
@@ -567,7 +1187,7 @@
   },
   {
     "name": "setReminder",
-    "description": "Create or replace an absolute, task-relative, daily briefing or planner-wide due reminder rule by stable ID",
+    "description": "Create or edit a timed reminder, daily brief, scheduled agent run or planner-wide due rule by stable ID. For standing email handling use agent memory in Main.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -595,6 +1215,49 @@
             },
             "trigger": {
               "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "gmail"
+                      ]
+                    },
+                    "condition": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "matchBy": {
+                      "type": "string",
+                      "enum": [
+                        "meaning",
+                        "subject"
+                      ]
+                    },
+                    "instruction": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    },
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "notify",
+                        "notify-fixed",
+                        "propose-task"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "condition",
+                    "instruction",
+                    "action"
+                  ],
+                  "additionalProperties": false
+                },
                 {
                   "type": "object",
                   "properties": {
@@ -1405,6 +2068,12 @@
         "requestBody": {
           "type": "object",
           "properties": {
+            "rawInput": {
+              "type": "string",
+              "maxLength": 4000,
+              "pattern": "\\S",
+              "description": "Original user input before deriving the display title or fields."
+            },
             "id": {
               "type": "string",
               "format": "uuid"
@@ -1570,6 +2239,21 @@
             },
             "change": {
               "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "retry-classification"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "action"
+                  ],
+                  "additionalProperties": false
+                },
                 {
                   "type": "object",
                   "properties": {
@@ -2364,7 +3048,7 @@
                     "type": "string",
                     "maxLength": 4000,
                     "pattern": "\\S",
-                    "description": "Verbatim task body after the slash command."
+                    "description": "Original user input before deriving the display title or fields."
                   },
                   "alias": {
                     "type": "string",
@@ -2407,6 +3091,17 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 240
+                  },
+                  "rawInput": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "pattern": "\\S",
+                    "description": "Original user input before deriving the display title or fields."
+                  },
+                  "captureDate": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Local calendar date when the user entered the task."
                   }
                 },
                 "required": [
@@ -2614,6 +3309,10 @@
               "minLength": 1,
               "maxLength": 240
             },
+            "backlog": {
+              "type": "boolean",
+              "description": "Only unassigned tasks when true."
+            },
             "completed": {
               "type": "boolean"
             },
@@ -2681,7 +3380,7 @@
   },
   {
     "name": "createTask",
-    "description": "Create a task, optionally splicing it before or after an anchor",
+    "description": "Create a task or event. Fixed intervals accept offset timestamps or local timestamps with a timeZone. Set reminder in the same request for an item alert.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -2694,6 +3393,176 @@
         "requestBody": {
           "type": "object",
           "properties": {
+            "rawInput": {
+              "type": "string",
+              "maxLength": 4000,
+              "pattern": "\\S",
+              "description": "Original user input before deriving the display title or fields."
+            },
+            "recurrence": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "frequency": {
+                  "type": "string",
+                  "enum": [
+                    "daily",
+                    "weekly",
+                    "monthly",
+                    "yearly"
+                  ]
+                },
+                "interval": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 366
+                },
+                "timeZone": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "weekdays": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "description": "ISO weekdays for weekly repeats, Monday=1 through Sunday=7."
+                },
+                "afterCompletion": {
+                  "type": "boolean"
+                },
+                "until": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "required": [
+                "frequency",
+                "interval",
+                "timeZone"
+              ],
+              "additionalProperties": false
+            },
+            "reminder": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "anchor": {
+                      "type": "string",
+                      "enum": [
+                        "start",
+                        "due"
+                      ]
+                    },
+                    "minutes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 43200
+                    }
+                  },
+                  "required": [
+                    "anchor",
+                    "minutes"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "anchor": {
+                      "type": "string",
+                      "enum": [
+                        "at"
+                      ]
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "anchor",
+                    "at"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A start, deadline, or absolute alert. Null mutes the item default."
+            },
+            "meeting": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "location": {
+                  "type": "string",
+                  "maxLength": 400
+                },
+                "joinUrl": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "format": "uri"
+                },
+                "sourceUrl": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "format": "uri"
+                },
+                "busy": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            "study": {
+              "type": "boolean",
+              "description": "This is a study session, as selected or inferred at capture."
+            },
+            "workSessions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "fixed"
+                    ]
+                  },
+                  "start": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "start",
+                  "end",
+                  "pinned"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 200
+            },
             "due": {
               "oneOf": [
                 {
@@ -2767,6 +3636,14 @@
               "minLength": 1,
               "maxLength": 240
             },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 4000,
+              "description": "Free-form multiline details for this task or event. Send null to clear."
+            },
             "kind": {
               "type": "string",
               "enum": [
@@ -2815,12 +3692,28 @@
                       ]
                     },
                     "start": {
-                      "type": "string",
-                      "format": "date-time"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d{1,9})?)?$"
+                        }
+                      ]
                     },
                     "end": {
-                      "type": "string",
-                      "format": "date-time"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d{1,9})?)?$"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -2840,12 +3733,28 @@
                       ]
                     },
                     "start": {
-                      "type": "string",
-                      "format": "date-time"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d{1,9})?)?$"
+                        }
+                      ]
                     },
                     "end": {
-                      "type": "string",
-                      "format": "date-time"
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d{1,9})?)?$"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -2858,8 +3767,7 @@
                 {
                   "type": "null"
                 }
-              ],
-              "description": "An all-day date or a half-open interval with end later than start."
+              ]
             },
             "durationMinutes": {
               "type": [
@@ -2868,6 +3776,16 @@
               ],
               "exclusiveMinimum": 0,
               "maximum": 525600
+            },
+            "backlog": {
+              "type": "boolean",
+              "description": "Capture without assigning a notebook day."
+            },
+            "timeZone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "IANA zone for local clock times, e.g. America/Toronto."
             },
             "supportsGoalId": {
               "type": "string",
@@ -3017,6 +3935,170 @@
         "requestBody": {
           "type": "object",
           "properties": {
+            "recurrence": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "frequency": {
+                  "type": "string",
+                  "enum": [
+                    "daily",
+                    "weekly",
+                    "monthly",
+                    "yearly"
+                  ]
+                },
+                "interval": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 366
+                },
+                "timeZone": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "weekdays": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "description": "ISO weekdays for weekly repeats, Monday=1 through Sunday=7."
+                },
+                "afterCompletion": {
+                  "type": "boolean"
+                },
+                "until": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "required": [
+                "frequency",
+                "interval",
+                "timeZone"
+              ],
+              "additionalProperties": false
+            },
+            "reminder": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "anchor": {
+                      "type": "string",
+                      "enum": [
+                        "start",
+                        "due"
+                      ]
+                    },
+                    "minutes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 43200
+                    }
+                  },
+                  "required": [
+                    "anchor",
+                    "minutes"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "anchor": {
+                      "type": "string",
+                      "enum": [
+                        "at"
+                      ]
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "anchor",
+                    "at"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A start, deadline, or absolute alert. Null mutes the item default."
+            },
+            "meeting": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "location": {
+                  "type": "string",
+                  "maxLength": 400
+                },
+                "joinUrl": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "format": "uri"
+                },
+                "sourceUrl": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "format": "uri"
+                },
+                "busy": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            "study": {
+              "type": "boolean",
+              "description": "This is a study session, as selected or inferred at capture."
+            },
+            "workSessions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "fixed"
+                    ]
+                  },
+                  "start": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "start",
+                  "end",
+                  "pinned"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 200
+            },
             "due": {
               "oneOf": [
                 {
@@ -3088,6 +4170,14 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 240
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 4000,
+              "description": "Free-form multiline details for this task or event. Send null to clear."
             },
             "kind": {
               "type": "string",
@@ -3188,6 +4278,12 @@
               ],
               "exclusiveMinimum": 0,
               "maximum": 525600
+            },
+            "inheritReminder": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
             },
             "revision": {
               "type": "integer",
@@ -3570,6 +4666,168 @@
     ]
   },
   {
+    "name": "proposeEmailDraft",
+    "description": "Prepare an unsent Gmail draft (optionally threaded via threadId). Returns a reviewable inbox proposal or auto-saves if auto-drafting is enabled.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "to": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 320
+              },
+              "minItems": 1,
+              "maxItems": 20
+            },
+            "cc": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 320
+              },
+              "maxItems": 20
+            },
+            "subject": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            },
+            "body": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12000
+            },
+            "threadId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "inReplyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 320
+            },
+            "references": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 320
+              },
+              "maxItems": 20
+            }
+          },
+          "required": [
+            "to",
+            "subject",
+            "body"
+          ],
+          "additionalProperties": false,
+          "description": "The JSON request body."
+        }
+      },
+      "required": [
+        "requestBody"
+      ]
+    },
+    "method": "post",
+    "pathTemplate": "/api/connections/gmail/drafts",
+    "requestBodyContentType": "application/json"
+  },
+  {
+    "name": "proposeEmailReply",
+    "description": "Prepare a Gmail reply or email for human review and approval before sending. Include threadId when replying to an existing thread.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "to": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 320
+              },
+              "minItems": 1,
+              "maxItems": 20
+            },
+            "cc": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 320
+              },
+              "maxItems": 20
+            },
+            "subject": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            },
+            "body": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12000
+            },
+            "threadId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "inReplyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 320
+            },
+            "references": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 320
+              },
+              "maxItems": 20
+            }
+          },
+          "required": [
+            "to",
+            "subject",
+            "body"
+          ],
+          "additionalProperties": false,
+          "description": "The JSON request body."
+        }
+      },
+      "required": [
+        "requestBody"
+      ]
+    },
+    "method": "post",
+    "pathTemplate": "/api/connections/gmail/replies",
+    "requestBodyContentType": "application/json"
+  },
+  {
     "name": "calendarSyncDirections",
     "description": "Executes PUT /api/connections/google-calendar/options",
     "annotations": {
@@ -3685,15 +4943,13 @@
           "format": "uuid"
         },
         "revision": {
-          "type": [
-            "integer",
-            "null"
-          ],
+          "type": "integer",
           "minimum": 0
         }
       },
       "required": [
-        "id"
+        "id",
+        "revision"
       ]
     },
     "method": "delete",

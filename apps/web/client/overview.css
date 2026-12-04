@@ -1,0 +1,302 @@
+.overview-page {
+  width: min(100%, 75rem);
+  margin: 0 auto;
+  padding: clamp(1.2rem, 4vw, 4rem);
+  font-variant-numeric: tabular-nums;
+}
+.overview-top,
+.overview-period,
+.overview-period-controls,
+.overview-switch,
+.overview-trend-head,
+.overview-chart-note,
+.overview-sources li,
+.overview-summary button span,
+.overview-metrics summary,
+.overview-metric,
+.overview-goals > div,
+.overview-empty a {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.overview-top,
+.overview-trend-head,
+.overview-chart-note,
+.overview-goals > div,
+.overview-metric {
+  justify-content: space-between;
+}
+.overview-top {
+  flex-wrap: wrap;
+  padding-bottom: 1.35rem;
+  border-bottom: 1px solid var(--line);
+}
+.overview-top h1 {
+  margin: 0 0 0.3rem;
+  line-height: 1.06;
+  font-weight: 500;
+  font-size: clamp(2.3rem, 4.5vw, 4rem);
+  letter-spacing: -0.045em;
+}
+.overview-period,
+.overview-chart-note,
+.overview-metrics small,
+.overview-metric small,
+.overview-total small,
+.overview-goals span,
+.overview-sources time,
+.overview-summary small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.overview-period-controls,
+.overview-switch {
+  gap: 0.18rem;
+}
+.overview-period-controls {
+  flex-wrap: wrap;
+}
+.overview-switch {
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  padding: 0.17rem;
+  margin-right: 0.5rem;
+}
+.overview-period-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+}
+.overview-switch button[aria-pressed="true"],
+.overview-period-controls button:hover {
+  background: var(--soft);
+}
+.overview-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+  padding-block: 1rem;
+}
+.overview-summary button {
+  text-align: left;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  padding: 0.4rem clamp(0.4rem, 2vw, 1.6rem);
+}
+.overview-summary button:first-child {
+  padding-left: 0;
+}
+.overview-summary button:last-child {
+  border-right: 0;
+}
+.overview-summary button span {
+  font-size: 0.86rem;
+}
+.overview-summary svg {
+  color: var(--accent);
+}
+.overview-summary button > strong {
+  display: block;
+  font-size: clamp(1.8rem, 3vw, 2.7rem);
+  font-weight: 550;
+  letter-spacing: -0.06em;
+  line-height: 1.2;
+  margin: 0.35rem 0;
+}
+.overview-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(13rem, 1fr);
+  gap: clamp(1rem, 3vw, 2.5rem);
+  align-items: start;
+  margin-top: 1.8rem;
+}
+.overview-page h2 {
+  margin: 0;
+  font-size: 1.12rem;
+  letter-spacing: -0.025em;
+}
+.overview-trend,
+.overview-empty {
+  background: color-mix(in srgb, var(--soft) 40%, var(--paper));
+  border: 1px solid var(--line);
+  padding: clamp(0.85rem, 2vw, 1.5rem);
+  border-radius: 0.55rem;
+}
+.overview-trend-head p {
+  margin: 0 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.overview-total {
+  font-size: 1.45rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.overview-chart {
+  height: 10rem;
+  display: flex;
+  align-items: stretch;
+  gap: clamp(2px, 0.5vw, 0.5rem);
+  margin: 1.25rem 0 0.8rem;
+}
+.overview-chart button {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--muted);
+}
+.overview-chart button small {
+  height: 1rem;
+  font-size: 0.66rem;
+}
+.overview-bar-track {
+  width: 100%;
+  height: 100%;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0,
+    transparent calc(25% - 1px),
+    var(--line) 25%
+  );
+}
+.overview-bar {
+  width: 65%;
+  max-width: 2rem;
+  background: var(--accent);
+  border-radius: 3px 3px 0 0;
+  min-height: 2px;
+}
+.overview-bar[data-observed="false"] {
+  background: var(--line);
+}
+.overview-chart button[aria-pressed="true"] .overview-bar {
+  background: var(--ink);
+}
+.overview-chart-note {
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+}
+.overview-sources,
+.overview-metrics details,
+.overview-goals > div {
+  border-top: 1px solid var(--line);
+  margin-top: 0.9rem;
+  padding-top: 0.65rem;
+}
+.overview-sources summary {
+  font-size: 0.85rem;
+}
+.overview-sources ul {
+  padding: 0;
+  list-style: none;
+  margin: 0.6rem 0 0;
+  max-height: 14rem;
+  overflow: auto;
+}
+.overview-sources li {
+  font-size: 0.8rem;
+  padding: 0.3rem 0;
+}
+.overview-sources li strong {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.overview-sources li button,
+.overview-metric {
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.overview-sources li button {
+  padding: 0.15rem 0.25rem;
+}
+.overview-metric {
+  display: flex;
+  width: 100%;
+  font-size: 0.82rem;
+  padding: 0.4rem 0.5rem;
+}
+.overview-metric[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--accent);
+}
+.overview-metrics summary {
+  font-size: 0.9rem;
+  padding: 0.15rem 0;
+}
+.overview-metrics summary small {
+  margin-left: auto;
+}
+.overview-metrics summary::after {
+  content: "›";
+  color: var(--muted);
+}
+.overview-metrics details[open] summary::after {
+  transform: rotate(90deg);
+}
+.overview-empty {
+  padding-block: 2rem;
+}
+.overview-empty > svg {
+  color: var(--accent);
+  margin-bottom: 0.8rem;
+}
+.overview-empty p {
+  font-size: 0.9rem;
+  color: var(--muted);
+  max-width: 36ch;
+}
+.overview-empty a {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.overview-goals {
+  margin-top: 1.4rem;
+}
+@media (max-width: 48rem) {
+  .overview-body {
+    grid-template-columns: 1fr;
+  }
+  .overview-summary button span {
+    flex-wrap: wrap;
+  }
+  .overview-summary button {
+    padding-inline: 0.5rem;
+  }
+  .overview-chart {
+    height: 8rem;
+  }
+  .overview-summary small {
+    font-size: 0.7rem;
+  }
+}
+
+@media (max-width: 38rem) {
+  .overview-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 0;
+  }
+  .overview-summary button:nth-child(2) {
+    border-inline-end: 0;
+  }
+  .overview-summary button:nth-child(3) {
+    padding-inline-start: 0;
+  }
+}

@@ -266,6 +266,27 @@
 
 /* The label column is shared across type chips, editable fields and workflow values. */
 .property-sheet { --property-label-width: 6.25rem; }
+.item-description, .item-description label { display: grid; gap: .35rem; min-width: 0; }
+.item-description {
+  margin-block: 0 .55rem;
+  font-size: .8rem;
+  color: var(--muted);
+}
+.item-description textarea {
+  box-sizing: border-box;
+  width: 100%;
+  field-sizing: content;
+  min-height: 3.25rem;
+  max-height: 18rem;
+  resize: vertical;
+  padding: .45rem .6rem;
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.5;
+}
 .property-row, .property-editor.editor label {
   display: grid;
   grid-template-columns: var(--property-label-width) minmax(0, 1fr);

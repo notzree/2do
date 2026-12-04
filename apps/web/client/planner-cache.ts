@@ -25,7 +25,7 @@ export function refreshPlannerChange(client: QueryClient, change: PlannerChange,
     queryKey: ["planner"],
     predicate: ({ queryKey: [, resource, key], state }) => {
       switch (resource) {
-        case "tasks": return true;
+        case "tasks": case "overview": case "overview-goals": case "reminders": case "calendar-change": return true;
         case "details": return typeof key === "string" && ids.has(key);
         case "summaries": return Array.isArray(key) && key.some((id) => ids.has(id));
         case "capture": return key === change.id && (change.kind === "create" || change.kind === "delete");

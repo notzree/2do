@@ -36,9 +36,9 @@ export function dayPlanningContext(db: SqlitePlannerDatabase, memory: AgentMemor
       const { date, timeZone, after } = parsed.data;
       const interval = planningDayInterval(date, timeZone);
       const page = db.search({ date, interval, after, completed: false, limit: 24 });
-      const tasks = page.tasks.map(({ id, title, schedule, due, durationMinutes, kind, currentDay }) => {
-        const blockers = db.unfinishedPrerequisites(id, 5);
-        return { id, title, kind, schedule, currentDay, due, durationMinutes,
+      const tasks = page.tasks.map(({ id, title, schedule, due, durationMinutes, kind, currentDay, workSessions, recurrence, reminder, meeting }) => {
+        const blockers = db.unfinishedPrerequisites(id, 5, Temporal.Now.plainDateISO(timeZone).toString());
+        return { id, title, kind, schedule, currentDay, due, durationMinutes, workSessions, recurrence, reminder, meeting,
           blockedBy: blockers.slice(0, 4), moreBlockers: blockers.length > 4 };
       });
       const preferences = (["schedule", "work"] as const).flatMap((topic) =>

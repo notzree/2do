@@ -2,6 +2,7 @@ import { reportObservations } from "./fitness-import.ts";
 import { and, asc, eq, gte, inArray, lt, or } from "drizzle-orm";
 import type { PlannerStore } from "./planner.ts";
 import {
+  jobs,
   goalCheckIns,
   goalLinks,
   goalResults,
@@ -17,11 +18,16 @@ export class GoalDatabase {
   transaction<T>(write: () => T) {
     return this.store.transaction(write);
   }
+  private goalsWithJob() {
+    return this.store.select({id: plannerGoals.id, creation: plannerGoals.creation, revision: plannerGoals.revision,
+      document: plannerGoals.document, job: {id: jobs.goalId, due: jobs.due}})
+      .from(plannerGoals).leftJoin(jobs, eq(jobs.goalId, plannerGoals.id));
+  }
   rows() {
-    return this.store.select().from(plannerGoals).orderBy(plannerGoals.id).all();
+    return this.goalsWithJob().orderBy(plannerGoals.id).all();
   }
   row(id: string) {
-    return this.store.select().from(plannerGoals).where(eq(plannerGoals.id, id)).get();
+    return this.goalsWithJob().where(eq(plannerGoals.id, id)).get();
   }
   insert(id: string, creation: string, document: GoalRecord) {
     this.store
@@ -30,9 +36,10 @@ export class GoalDatabase {
       .run();
   }
   update(id: string, document: GoalRecord) {
+    const revision = crypto.randomUUID();
     this.store
       .update(plannerGoals)
-      .set({ document, revision: crypto.randomUUID() })
+      .set({ document, revision })
       .where(eq(plannerGoals.id, id))
       .run();
     if (document.dailyMetric) {
@@ -46,6 +53,7 @@ export class GoalDatabase {
           .where(eq(reportGoals.id, id))
           .run();
     }
+    return revision;
   }
   links(id: string) {
     return this.store

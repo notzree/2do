@@ -1,7 +1,15 @@
 import type { ConnectorEnv } from "../src/connectors/connection.ts";
-import { env } from "cloudflare:test";
+import { env, runInDurableObject } from "cloudflare:test";
+import { drizzle } from "drizzle-orm/durable-sqlite";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
+import { AgentInbox } from "../src/core/agent-inbox.ts";
+import { actionScope, autoApproved } from "../src/core/agent-approval.ts";
+import {
+  beginChangeCapture,
+  endChangeCapture,
+  installChangeCapture,
+} from "../src/db/agent-diff.ts";
 import { plannerConnection, setAgentTurn } from "../src/mcp/connection.ts";
 import type { InboxItem, InboxPage } from "../src/interfaces/agent-inbox.ts";
 
@@ -476,4 +484,180 @@ it("places chat todos on the message's local day in single and grouped proposals
     setAgentTurn(owner, undefined);
     await client.close();
   }
+});
+
+it("reinstalls dropped task_classification diff triggers and distinguishes multiple goal classification jobs", async () => {
+  const { owner, api } = fixture();
+  const g1 = crypto.randomUUID(),
+    g2 = crypto.randomUUID();
+  expect((await api("planner-goals", "POST", { id: g1, title: "A" })).status).toBe(201);
+  expect((await api("planner-goals", "POST", { id: g2, title: "B" })).status).toBe(201);
+  const stub = env.USER_PLANNER.getByName(owner);
+  await runInDurableObject(stub, (_, { storage }) => {
+    const sql = storage.sql;
+    // Simulate a pre-H4 DO at diff schema v4 whose task_classification triggers were dropped by 0021_core_capture.sql.
+    storage.kv.put("agent:diff-schema", 4);
+    for (const op of ["insert", "update", "delete"]) {
+      sql.exec(`DROP TRIGGER IF EXISTS agent_diff_task_classification_${op}`);
+    }
+    installChangeCapture(storage);
+    expect(storage.kv.get("agent:diff-schema")).toBe(5);
+    const triggers = sql
+      .exec<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'agent_diff_task_classification_%'",
+      )
+      .toArray();
+    expect(triggers).toHaveLength(3);
+
+    const now = Date.now();
+    sql.exec("DELETE FROM task_classification WHERE goalId IN (?, ?)", g1, g2);
+    beginChangeCapture(storage);
+    sql.exec("INSERT INTO task_classification(taskId,goalId,token,due,attempts) VALUES(NULL,?,'t1',?,0)", g1, now);
+    sql.exec("INSERT INTO task_classification(taskId,goalId,token,due,attempts) VALUES(NULL,?,'t2',?,0)", g2, now);
+    const { changes } = endChangeCapture(storage);
+    const fields = changes.map((c) => c.field);
+    expect(fields).toContain("task_classification " + g1);
+    expect(fields).toContain("task_classification " + g2);
+  });
+});
+
+it("caps non-queued inbox delivery retries and resets retry attempts when queued work fails to notify a chat", async () => {
+  const { owner, api } = fixture();
+  await api("tasks");
+  const stub = env.USER_PLANNER.getByName(owner);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    await runInDurableObject(stub, async (_, { storage }) => {
+      const store = drizzle(storage);
+      const inbox = new AgentInbox(store, storage, {} as never, {
+        transaction: async (write) => storage.transaction(write),
+        run: async () => ({ changes: [], effects: [] }),
+        trackCalendar: () => {},
+        deliver: async () => {
+          throw new Error("permanent delivery failure");
+        },
+        group: async () => {
+          throw new Error("unused");
+        },
+      });
+      const id = crypto.randomUUID();
+      storage.sql.exec(
+        "INSERT INTO agent_inbox(id,kind,status,version,document,read,due,attempts,createdAt) VALUES(?,'proposal','applied',1,?,0,?,7,?)",
+        id,
+        JSON.stringify({ title: "Done", body: "x", changes: [], conversation: "me" }),
+        Date.now() - 1000,
+        new Date().toISOString(),
+      );
+      await inbox.processDue(async (write) => storage.transactionSync(write));
+      expect(
+        storage.sql.exec<{ status: string; due: number | null; attempts: number }>(
+          "SELECT status, due, attempts FROM agent_inbox WHERE id=?",
+          id,
+        ).one(),
+      ).toEqual({ status: "applied", due: null, attempts: 8 });
+
+      const queuedId = crypto.randomUUID();
+      storage.sql.exec(
+        "INSERT INTO agent_inbox(id,kind,status,version,document,read,due,attempts,createdAt) VALUES(?,'proposal','queued',1,?,0,?,7,?)",
+        queuedId,
+        JSON.stringify({ title: "Queued", body: "x", changes: [], conversation: "me" }),
+        Date.now() - 1000,
+        new Date().toISOString(),
+      );
+      await inbox.processDue(async (write) => storage.transactionSync(write));
+      const transitioned = storage.sql
+        .exec<{ status: string; due: number | null; attempts: number }>(
+          "SELECT status, due, attempts FROM agent_inbox WHERE id=?",
+          queuedId,
+        )
+        .one();
+      expect(transitioned.status).toBe("failed");
+      expect(transitioned.attempts).toBe(0);
+      expect(transitioned.due).not.toBeNull();
+    });
+  } finally {
+    warn.mockRestore();
+  }
+});
+
+it("resumes comment-owned proposals without conversation and avoids phantom applied activity on calendar-linked review approval (M5, M10)", async () => {
+  const { owner, api, decide } = fixture();
+  const stub = (env as unknown as ConnectorEnv).USER_PLANNER.getByName(owner);
+  const before = { type: "fixed", start: "2030-05-01T12:00:00Z", end: "2030-05-01T13:00:00Z" };
+  const after = { type: "fixed", start: "2030-05-01T14:00:00Z", end: "2030-05-01T15:00:00Z" };
+  const event = await (
+    await api("tasks", "POST", { title: "Synced meeting", kind: "event", schedule: before })
+  ).json<{ id: string; revision: number }>();
+  await stub.publishCalendar(event.id, "sub-m10", true);
+  const propId = crypto.randomUUID();
+  expect(
+    (
+      await api("review", "POST", {
+        id: propId,
+        taskId: event.id,
+        revision: event.revision,
+        after,
+        reason: "Move later",
+      })
+    ).status,
+  ).toBe(200);
+
+  // Attach a proposal comment (no document.conversation on the inbox row) — M5.
+  const commentChat = crypto.randomUUID();
+  expect(
+    (
+      await api("chats/" + commentChat, "PUT", {
+        title: "Review comment",
+        comment: { kind: "proposal", itemId: propId },
+      })
+    ).status,
+  ).toBe(200);
+
+  // Approve calendar-linked review proposal — M10: must transition directly to 'queued' with NO phantom 'applied' activity!
+  const approved = await (await decide({ id: propId, version: 1 } as InboxItem, "approve")).json<InboxItem>();
+  expect(approved.status).toBe("queued");
+  await runInDurableObject(stub, (_, { storage }) => {
+    const bodies = storage.sql
+      .exec<{ body: string }>("SELECT body FROM agent_activity WHERE itemId=? ORDER BY seq", propId)
+      .toArray()
+      .map((r) => r.body);
+    expect(bodies).not.toContain("applied");
+    expect(bodies).toContain("queued");
+  });
+
+  // Settling the provider on a comment-owned proposal (without document.conversation) must schedule due for comment resume (M5).
+  await runInDurableObject(stub, async (planner, { storage }) => {
+    const row = planner.calendarExports("sub-m10", "").find((e) => e.link.taskId === event.id)!;
+    await planner.finishCalendarExport(event.id, row.link.remoteId, row.task, {
+      kind: "sync",
+      fields: { title: row.task!.title, schedule: { ...after, type: "fixed" as const } },
+      apply: false,
+      written: true,
+    });
+    const inboxRow = storage.sql
+      .exec<{ status: string; due: number | null }>("SELECT status, due FROM agent_inbox WHERE id=?", propId)
+      .one();
+    expect(inboxRow.status).toBe("applied");
+    expect(inboxRow.due).not.toBeNull();
+  });
+
+  // L7: editDayParagraph diff fields match reversibleOnly approval rules.
+  const scope = actionScope(
+    ["editDayParagraph"],
+    [{ field: "day_page 2026-12-03 · paragraph p1", before: "Old", after: "New" }],
+  );
+  expect(scope.reversible).toBe(true);
+  expect(
+    autoApproved(
+      {
+        revision: 1,
+        rules: [
+          { effect: "local-edit", origin: "chat", mode: "allow", reversibleOnly: true },
+        ],
+      },
+      ["local-edit"],
+      "chat",
+      scope,
+    ),
+  ).toBe(true);
 });

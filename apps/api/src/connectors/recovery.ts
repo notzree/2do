@@ -8,7 +8,10 @@ const dateAt = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 export const sleepScope = "https://www.googleapis.com/auth/googlehealth.sleep.readonly";
 export const vitalsScope =
   "https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly";
+const activityScope = "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly";
 const feeds = {
+  steps: { type: "steps", scope: activityScope },
+  averageHr: { type: "heart-rate", scope: vitalsScope },
   sleep: {
     type: "sleep",
     filter: "sleep.interval.civil_end_time",
@@ -34,6 +37,7 @@ type Scan = {
   to: string;
   full: boolean;
   page?: string;
+  chunk?: string;
   values: Record<string, number>;
 };
 
@@ -64,23 +68,37 @@ export class RecoveryStore {
       "CREATE TABLE IF NOT EXISTS health_recovery(metric TEXT,day TEXT,value REAL NOT NULL,synced INTEGER NOT NULL,PRIMARY KEY(metric,day))",
     );
   }
-  restrict(permissions: string[]) {
+  restrict(permissions: string[], recovery = true, activity = false) {
     for (const [key, feed] of Object.entries(feeds)) {
-      if (permissions.includes(feed.scope)) continue;
+      if (
+        permissions.includes(feed.scope) &&
+        (key === "steps" || key === "averageHr" ? activity : recovery)
+      )
+        continue;
       this.storage.sql.exec("DELETE FROM health_recovery WHERE metric=?", key);
       this.storage.kv.delete("recovery-scan/" + key);
       this.storage.kv.delete("recovery-next/" + key);
       this.storage.kv.delete("recovery-full/" + key);
     }
   }
-  async sync(auth: OAuth2Client, permissions: string[], now: number) {
+  async sync(
+    auth: OAuth2Client,
+    permissions: string[],
+    now: number,
+    recovery = true,
+    activity = false,
+  ) {
     const source = health({ version: "v4", auth, timeout: 15000, retry: false }).users.dataTypes
       .dataPoints;
     let next = now + 900000;
     let error = false;
     for (const metric of Object.keys(feeds) as RecoveryMetric[]) {
       const feed = feeds[metric];
-      if (!permissions.includes(feed.scope)) continue;
+      if (
+        !permissions.includes(feed.scope) ||
+        !(metric === "steps" || metric === "averageHr" ? activity : recovery)
+      )
+        continue;
       const key = "recovery-scan/" + metric;
       const clock = "recovery-next/" + metric;
       const due = this.storage.kv.get<number>(clock) ?? now;
@@ -97,22 +115,69 @@ export class RecoveryStore {
         full,
       };
       try {
-        const { data } = await source.reconcile({
-          parent: "users/me/dataTypes/" + feed.type,
-          dataSourceFamily: "users/me/dataSourceFamilies/google-wearables",
-          filter:
-            feed.filter + ' >= "' + scan.from + '" AND ' + feed.filter + ' < "' + scan.to + '"',
-          fields: "nextPageToken,dataPoints(" + feed.fields + ")",
-          pageSize: 100,
-          pageToken: scan.page,
-        });
-        for (const p of data.dataPoints ?? []) {
-          const row = sample(metric, p);
-          if (row && row.day >= scan.from && row.day < scan.to) scan.values[row.day] = row.value;
+        let pageToken: string | null | undefined;
+        if (metric === "steps" || metric === "averageHr") {
+          const civil = (day: string) => {
+            const [year, month, date] = day.split("-").map(Number);
+            return { date: { year, month, day: date } };
+          };
+          // Heart-rate rollups support fourteen civil days per request. Advance
+          // the same bounded scan across chunks before replacing stored readings.
+          const from = scan.chunk ?? scan.from;
+          const to = [
+            dateAt(Date.parse(from) + (metric === "steps" ? 90 : 14) * dayMs),
+            scan.to,
+          ].sort()[0];
+          const { data } = await source.dailyRollUp({
+            parent: "users/me/dataTypes/" + feed.type,
+            requestBody: {
+              dataSourceFamily: "users/me/dataSourceFamilies/google-wearables",
+              windowSizeDays: 1,
+              range: { start: civil(from), end: civil(to) },
+              pageToken: scan.page,
+            },
+          });
+          for (const point of data.rollupDataPoints ?? []) {
+            const d = point.civilStartTime?.date;
+            const value =
+              metric === "steps" ? point.steps?.countSum : point.heartRate?.beatsPerMinuteAvg;
+            if (
+              d?.year &&
+              d.month &&
+              d.day &&
+              value != null &&
+              Number.isFinite(Number(value)) &&
+              Number(value) >= 0
+            ) {
+              const key = dateAt(Date.UTC(d.year, d.month - 1, d.day));
+              if (key >= from && key < to) scan.values[key] = Number(value);
+            }
+          }
+          pageToken = data.nextPageToken;
+          if (!pageToken && to < scan.to) {
+            this.storage.kv.put(key, { ...scan, chunk: to, page: undefined });
+            next = now + 1;
+            continue;
+          }
+        } else if ("filter" in feed) {
+          const { data } = await source.reconcile({
+            parent: "users/me/dataTypes/" + feed.type,
+            dataSourceFamily: "users/me/dataSourceFamilies/google-wearables",
+            filter:
+              feed.filter + ' >= "' + scan.from + '" AND ' + feed.filter + ' < "' + scan.to + '"',
+            fields: "nextPageToken,dataPoints(" + feed.fields + ")",
+            pageSize: 100,
+            pageToken: scan.page,
+          });
+          for (const p of data.dataPoints ?? []) {
+            const row = sample(metric, p);
+            if (row && row.day >= scan.from && row.day < scan.to) scan.values[row.day] = row.value;
+          }
+          pageToken = data.nextPageToken;
         }
         this.storage.transactionSync(() => {
-          if (data.nextPageToken) {
-            this.storage.kv.put(key, { ...scan, page: data.nextPageToken });
+          if (pageToken) {
+            this.storage.kv.put(key, { ...scan, page: pageToken });
             next = now + 1;
             return;
           }
@@ -132,6 +197,7 @@ export class RecoveryStore {
             );
           if (scan.full) this.storage.kv.put("recovery-full/" + metric, now);
           this.storage.kv.delete(key);
+          this.storage.kv.delete("recovery-failures/" + metric);
           this.storage.kv.put(clock, now + 900000);
         });
       } catch (err) {
@@ -139,8 +205,28 @@ export class RecoveryStore {
         if ((err as { response?: { status?: number } }).response?.status === 400)
           this.storage.kv.delete(key);
         error = true;
-        this.storage.kv.put(clock, now + 300000);
-        next = Math.min(next, now + 300000);
+        const failureKey = "recovery-failures/" + metric;
+        const failures = (this.storage.kv.get<number>(failureKey) ?? 0) + 1;
+        this.storage.kv.put(failureKey, failures);
+        const headers = (
+          err as { response?: { headers?: Headers | Record<string, string | undefined> } }
+        )?.response?.headers;
+        const retryAfter =
+          headers && typeof (headers as Headers).get === "function"
+            ? (headers as Headers).get("Retry-After")
+            : ((headers as Record<string, string | undefined> | undefined)?.["retry-after"] ??
+              (headers as Record<string, string | undefined> | undefined)?.["Retry-After"]);
+        const retryAfterMs = retryAfter
+          ? /^\d+$/.test(retryAfter)
+            ? Number(retryAfter) * 1000
+            : Date.parse(retryAfter) - now
+          : 0;
+        const delay = Math.max(
+          Number.isFinite(retryAfterMs) ? retryAfterMs : 0,
+          Math.min(3_600_000, 60_000 * 2 ** Math.min(failures - 1, 6)),
+        );
+        this.storage.kv.put(clock, now + delay);
+        next = Math.min(next, now + delay);
       }
     }
     return { delay: Math.max(1, next - now), error };

@@ -82,3 +82,70 @@ it("exchanges a browser-bound code, isolates users, rotates expired sessions and
     expect(logout.headers.getSetCookie()[0]).toContain("wos-session=");
   } finally { upstream.mockRestore(); }
 });
+
+it("isolates parallel WorkOS session refreshes per request and enforces JSON body limits on copilot and planner routes", async () => {
+  const { publicKey, privateKey } = await generateKeyPair("RS256");
+  const jwk = { ...await exportJWK(publicKey), kid: "workos-parallel", alg: "RS256" };
+  let expire = true, refreshes = 0;
+  const upstream = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const req = new Request(input, init);
+    if (new URL(req.url).pathname === "/sso/jwks/" + clientId) return Response.json({ keys: [jwk] });
+    const body = await req.json<{ grant_type: string }>();
+    if (body.grant_type === "refresh_token") refreshes++;
+    const now = Math.floor(Date.now() / 1000);
+    const token = await new SignJWT({ client_id: clientId, sid: "session_parallel", auth_time: now })
+      .setProtectedHeader({ alg: "RS256", kid: jwk.kid }).setSubject("user_parallel")
+      .setIssuer("https://api.workos.com/user_management/" + clientId)
+      .setIssuedAt(now).setExpirationTime(expire ? now - 10 : now + 300).sign(privateKey);
+    return Response.json({
+      user: { id: "user_parallel", email_verified: true, created_at: new Date(), updated_at: new Date() },
+      access_token: token, refresh_token: "refresh_token", authentication_method: "Password",
+    });
+  });
+  try {
+    // Malformed WORKOS_REDIRECT_URI fails closed without throwing an uncaught TypeError.
+    expect((await app.request(origin + "/api/tasks", undefined, { ...settings, WORKOS_REDIRECT_URI: "://bad-uri" } as unknown as Env)).status).toBe(401);
+
+    const login = await request("/auth/login");
+    const url = new URL(login.headers.get("Location")!);
+    const pkce = login.headers.getSetCookie()[0].split(";")[0];
+    const callback = await request("/auth/callback?code=test&state=" + encodeURIComponent(url.searchParams.get("state")!), { headers: { Cookie: pkce } });
+    expect(callback.status).toBe(303);
+    const cookie = callback.headers.getSetCookie().find((v) => v.startsWith("wos-session="))!.split(";")[0];
+
+    // Two concurrent requests with an expired access token refresh independently (no shared module AuthService).
+    expire = false;
+    const [a, b] = await Promise.all([
+      request("/api/tasks", { headers: { Cookie: cookie } }),
+      request("/api/tasks", { headers: { Cookie: cookie } }),
+    ]);
+    expect(a.status).toBe(200);
+    expect(b.status).toBe(200);
+    expect(refreshes).toBe(2);
+
+    const freshCookie = a.headers.getSetCookie().find((v) => v.startsWith("wos-session="))!.split(";")[0];
+    const scope = a.headers.get("X-Planner-Scope")!;
+    const authed = (headers: Record<string, string>) => ({ Cookie: freshCookie, Origin: origin, "X-Planner-Scope": scope, ...headers });
+
+    // H11: POST /api/agents/copilot/:chat rejects non-JSON Content-Type, oversized payloads, and disallowed MIME types.
+    expect((await request("/api/agents/copilot/me", { method: "POST", headers: authed({ "Content-Type": "text/plain" }), body: "hello" })).status).toBe(415);
+    expect((await request("/api/agents/copilot/me", { method: "POST", headers: authed({ "Content-Type": "application/json" }), body: JSON.stringify({ message: { kind: "user", body: "x".repeat(140_000) } }) })).status).toBe(413);
+    expect((await request("/api/agents/copilot/me", { method: "POST", headers: authed({ "Content-Type": "application/json" }), body: JSON.stringify({ message: { kind: "user", body: "hi", attachments: [{ kind: "file", mediaType: "text/html", data: "abc" }] } }) })).status).toBe(400);
+
+    // H11: JSON routes enforce jsonLimits() (415 on wrong Content-Type).
+    expect((await request("/api/settings/carryover", { method: "PUT", headers: authed({ "Content-Type": "text/plain" }), body: "{}" })).status).toBe(415);
+    expect((await request("/api/fitness/catalog/activities", { method: "POST", headers: authed({ "Content-Type": "text/plain" }), body: "{}" })).status).toBe(415);
+
+    // M4: API responses include hardening headers.
+    expect(a.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(a.headers.get("X-Frame-Options")).toBe("DENY");
+    expect(a.headers.get("Referrer-Policy")).toBe("no-referrer");
+    expect(a.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
+
+    // M1: Cross-site or missing Origin on mutations is rejected with 403 BEFORE refreshing expired cookies.
+    const refreshesBefore = refreshes;
+    expect((await request("/api/tasks", { method: "POST", headers: { Cookie: cookie, Origin: "https://evil.example", "Content-Type": "application/json" }, body: JSON.stringify({ title: "x" }) })).status).toBe(403);
+    expect((await request("/api/tasks", { method: "POST", headers: { Cookie: cookie, "Content-Type": "application/json" }, body: JSON.stringify({ title: "x" }) })).status).toBe(403);
+    expect(refreshes).toBe(refreshesBefore);
+  } finally { upstream.mockRestore(); }
+});

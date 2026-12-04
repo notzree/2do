@@ -71,6 +71,8 @@ export function NotebookReference({ node, selected }: NodeViewProps) {
             {task ? (
               <TaskHints
                 task={task}
+                update={actions.mutate.updateTask}
+                busy={actions.busy}
                 subtasks={actions.plan.tasks.filter(child => child.parentId === task.id)}
                 inspect={() => actions.open(task)}
                 meta={[timeRange(task),dueLabel(task)].filter(Boolean).join(" · ")}
