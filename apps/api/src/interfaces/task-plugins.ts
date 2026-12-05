@@ -91,8 +91,8 @@ export const eligibleTaskPrompt = prompt.extend({
 export type EligibleTaskPrompt = z.infer<typeof eligibleTaskPrompt>;
 const field = { key: fieldKey, label: z.string(), inlayLabel: z.string().min(1).optional() };
 const subtypeField = z.discriminatedUnion("kind", [
-	z.strictObject({ ...field, kind: z.literal("text"), maxLength:z.int().positive() }),
-	z.strictObject({ ...field, kind: z.literal("choice"), options:z.array(z.string().min(1)).min(1) }),
+	z.strictObject({ ...field, kind: z.literal("text"), maxLength:z.int().positive(), suggestions: z.array(z.string().min(1)).optional() }),
+	z.strictObject({ ...field, kind: z.literal("choice"), options:z.array(z.string().min(1)).min(1), defaultSetting: fieldKey.optional() }),
 	z.strictObject({
 		...field,
 		kind: z.literal("text-list"),
@@ -110,8 +110,13 @@ const subtypeEditor = z.array(
 	}),
 );
 
+const pluginSetting = z.strictObject({
+  key: fieldKey, label: z.string().min(1), kind: z.literal("choice"),
+  options: z.array(z.string().min(1)).min(1), defaultValue: z.string().min(1),
+});
 export const pluginInstallation = z.strictObject({
 	id: pluginId,
+	settings: z.array(pluginSetting.extend({ value: z.string() })).optional(),
 	label: z.string(),
 	description: z.string().optional(),
 	metrics: z.array(metricDefinition).optional(),
@@ -233,6 +238,7 @@ export type ConnectorSubscription = {
   };
 }[keyof ConnectorFactValues];
 export interface TaskPlugin {
+  readonly settings?: readonly z.infer<typeof pluginSetting>[];
   readonly subscriptions?: readonly ConnectorSubscription[];
 	readonly id: string;
 	readonly label: string;

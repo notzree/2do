@@ -35,6 +35,7 @@ const surfaces: Record<string, string[]> = {
     "classifyTask",
     "listTaskPlugins",
     "setTaskPluginEnabled",
+    "setTaskPluginSetting",
     "writeTaskSubtype",
     "setTaskPromptSkipped",
     "runPluginAction",

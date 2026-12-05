@@ -72,6 +72,7 @@ export const workflowDetails = z.strictObject({
 export type WorkflowDetails = z.infer<typeof workflowDetails>;
 
 export interface WorkflowSnapshot<Data = PluginData> {
+  settings?: Readonly<Record<string, string>>;
   task: Task;
   data: Data;
   revision: string;

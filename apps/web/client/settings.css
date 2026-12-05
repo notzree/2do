@@ -497,3 +497,5 @@ button.theme-card[aria-pressed="true"] {
 .email-mute-suggestion { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
 .approval-locked-note { display: block; color: var(--muted); font-size: 0.78rem; margin-top: 0.35rem; }
 .email-memory-summary { margin-top: 0.65rem; font-size: 0.85rem; }
+.plugin-preference { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; margin-block: 1rem; }
+.plugin-preference label { display: grid; gap: .35rem; font-size: .87rem; font-weight: 600; }

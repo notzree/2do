@@ -149,3 +149,41 @@
 .goal-detail { display:grid; gap:.65rem; padding: .75rem 0; }
 .goal-detail h3, .goal-detail p, .goal-detail ul { margin:0; }
 .goal-detail select { max-width:100%; }
+
+.goals-page { width: min(100%, 64rem); margin: 0 auto; padding: clamp(1.25rem, 5vw, 4rem); }
+.goals-heading, .goals-heading button, .goal-form-footer, .goal-dates summary, .goal-meta, .goal-meta span {
+  display: flex; align-items: center; gap: .5rem;
+}
+.goals-heading { justify-content: space-between; }
+.goals-heading h1 { font: 500 clamp(2.8rem, 6vw, 4.6rem)/1.12 "Baskervville", Georgia, serif; margin: 0; }
+.goals-tabs { display: flex; flex-wrap: wrap; gap: 1.25rem; border-bottom: 1px solid var(--line); margin: 1.4rem 0; }
+.goals-tabs button { border: 0; border-radius: 0; border-bottom: 2px solid transparent; padding: .7rem .1rem; color: var(--muted); background: transparent; }
+.goals-tabs button[aria-pressed="true"] { color: var(--accent); border-color: currentColor; font-weight: 650; }
+.goals-empty { color: var(--muted); padding: 2.25rem 1.25rem; text-align: center; border: 1px dashed var(--line); border-radius: .75rem; }
+.goals-empty h2 { color: var(--ink); font: 500 1.65rem "Baskervville", Georgia, serif; margin: .6rem 0 .3rem; }
+.goals-empty p { margin: 0; }
+.planner-goals .goal-entry { padding: .95rem; background: var(--panel); border: 1px solid var(--line); border-radius: .65rem; margin-bottom: .65rem; }
+.planner-goals .goal-summary { border: 0; background: transparent; padding: 0; align-items: center; justify-content: start; gap: .8rem; }
+.goal-summary-copy { display: grid; gap: .2rem; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.goal-summary-copy strong { font-size: 1.05rem; color: var(--ink); }
+.goal-summary-copy span, .goal-meta, .goal-chevron { color: var(--muted); }
+.goal-summary[aria-expanded="true"] .goal-chevron { transform: rotate(90deg); }
+.goal-symbol { display: grid; place-items: center; width: 2rem; height: 2rem; flex-shrink: 0; color: var(--accent); border-radius: .5rem; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.goal-meta { margin: .6rem 0 0 2.8rem; flex-wrap: wrap; column-gap: 1rem; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.goal-entry .goal-detail { border-top: 1px solid var(--line); padding: 1rem 0 0; margin-top: 1rem; }
+.goal-zone { margin-top: 1.25rem; color: var(--muted); font-size: .85rem; }
+.goal-dialog > .section-head h2, .schedule-dialog > .section-head h2 { font: 500 2rem/1.2 "Baskervville", Georgia, serif; margin: 0; }
+.goal-composer .goal-title-field input { padding: .65rem .75rem; font-size: 1rem; }
+.goal-rules { border: 0; padding: 0; margin: 0; display: grid; gap: .35rem; min-width: 0; }
+.goal-rules legend { padding: 0; margin-bottom: .4rem; font-size: .84rem; font-weight: 600; }
+.goal-rules .goal-rule { display: flex; align-items: center; gap: .65rem; padding: .5rem .65rem; border: 1px solid var(--line); border-radius: .45rem; cursor: pointer; }
+.goal-rule:has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.goal-rule input { accent-color: var(--accent); margin: 0; width: 1rem; height: 1rem; }
+.goal-rule span { display: grid; gap: .12rem; }
+.goal-rule small { color: var(--muted); font-weight: normal; }
+.goal-dates { border-block: 1px solid var(--line); padding-block: .7rem; }
+.goal-dates summary { cursor: pointer; font-size: .85rem; font-weight: 550; }
+.goal-dates summary::after { content: "+"; margin-inline-start: auto; }
+.goal-dates[open] summary::after { content: "−"; }
+.goal-dates .report-toolbar { margin-top: .75rem; }
+.goal-form-footer { justify-content: end; }

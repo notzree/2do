@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { SuggestedInput } from "./suggested-input.tsx";
+import { useState, useSyncExternalStore, type ReactNode, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   plannerGoal,
@@ -13,7 +14,7 @@ import { plannerGoalsQuery } from "./planner-goal-query.ts";
 import { api, planKey } from "./query.ts";
 import { useTaskPlugins } from "./task-plugin-api.ts";
 import { Modal } from "./modal.tsx";
-import { Target } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Circle, Flag, ListChecks, Plus, Target } from "lucide-react";
 import { InspectorSection } from "./inspector-section.tsx";
 import { PlannerDatePicker } from "./planner-date-picker.tsx";
 import { PlannerMonthPicker } from "./planner-month-picker.tsx";
@@ -46,12 +47,7 @@ function Criteria({ type, data }: { type: GoalType; data: GoalConfig }) {
         <label key={f.key}>
           {f.label}
           {f.kind === "choice" ? (
-            <select name={"field-" + f.key} defaultValue={data[f.key] ?? ""} required>
-              <option value="">Choose…</option>
-              {f.options.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
+            <SuggestedInput options={f.options} name={"field-" + f.key} defaultValue={data[f.key] ?? ""} required />
           ) : (
             <input
               name={"field-" + f.key}
@@ -67,15 +63,42 @@ function Criteria({ type, data }: { type: GoalType; data: GoalConfig }) {
     </>
   );
 }
+function GoalRulePicker({ types, selected: typeId, select }: {
+  types: GoalType[]; selected: string; select: (id: string) => void;
+}) {
+  const type = types.find(t => t.id === typeId);
+  return (<fieldset className="goal-rules">
+          <legend>How will you track progress?</legend>
+          {[
+            {id: "", label: "Personal judgment", detail: "Check in and mark it achieved when you’re ready."},
+            {id: "measurement", label: "Measured target", detail: "Record results against a number you choose."},
+            ...(types.length ? [{ id: type?.id ?? types[0].id, label: "Plugin activity", detail: "Use activity recorded by an enabled plugin." }] : []),
+            ...(typeId && typeId !== "measurement" && !type ? [{id: typeId, label: typeId + " (unavailable)", detail: ""}] : []),
+          ].map(rule => <label key={rule.id} className="goal-rule">
+            <input type="radio" name="progress-rule" value={rule.id} checked={typeId === rule.id} onChange={() => select(rule.id)} />
+            <span><strong>{rule.label}</strong>{rule.detail && <small>{rule.detail}</small>}</span>
+          </label>)}
+          {type && <label className="goal-plugin-rule">Activity rule
+            <SuggestedInput options={types.map(t => t.label)} defaultValue={type.label} required
+              onChange={e => {
+                const match = types.find(t => t.label === e.target.value);
+                if (match) select(match.id);
+              }} />
+          </label>}
+        </fieldset>);
+}
+
 function GoalForm({
   goal,
   types,
   supportsTaskId,
+  onCreated,
   close,
 }: {
   goal?: PlannerGoal;
   types: GoalType[];
   supportsTaskId?: string;
+  onCreated?: () => void;
   close: () => void;
 }) {
   const [id] = useState(() => crypto.randomUUID());
@@ -120,49 +143,31 @@ function GoalForm({
     },
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ["planner", "reports"] });
+      if (!goal) onCreated?.();
       close();
     },
     onError: () => client.invalidateQueries({ queryKey: plannerGoalsQuery.queryKey }),
   });
   return (
-    <Modal title={goal ? "Edit goal" : "New goal"} close={close}>
+    <Modal className="goal-dialog" title={goal ? "Edit goal" : "New goal"} close={close}>
       <form
-        className="report-form"
+        className="report-form goal-composer"
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate(new FormData(e.currentTarget));
         }}
       >
-        <label>
-          Goal
+        <label className="goal-title-field">
+          What do you want to achieve?
           <input
             name="title"
             maxLength={goal?.dailyMetric ? 120 : 240}
-            autoFocus
             required
             defaultValue={goal?.title}
-            placeholder="Feel ready for interviews"
+            placeholder="e.g. Feel ready for interviews"
           />
         </label>
-        <div className="report-toolbar">
-          <PlannerDatePicker label="Target date" name="targetDate" defaultValue={goal?.targetDate ?? ""} />
-          <PlannerDatePicker label="Next check-in" name="nextCheckIn" defaultValue={goal?.nextCheckIn ?? ""} />
-        </div>
-        {!goal?.dailyMetric && (
-          <label>
-            Progress rule
-            <select value={typeId} onChange={(e) => select(e.target.value)}>
-              <option value="">Personal judgment</option>
-              <option value="measurement">Measured target</option>
-              {typeId && typeId !== "measurement" && !type && <option value={typeId}>{typeId} (unavailable)</option>}
-              {types.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        {!goal?.dailyMetric && <GoalRulePicker types={types} selected={typeId} select={select} />}
         {typeId === "measurement" && <>
           <label>Unit<input name="unit" required maxLength={60} placeholder="%, minutes, kg…" defaultValue={goal?.measurement?.unit} /></label>
           <div className="report-toolbar">
@@ -180,14 +185,22 @@ function GoalForm({
             data={goal?.subtype?.typeId === type.id ? goal.subtype.data : {}}
           />
         )}
+        <details className="goal-dates" open={goal?.targetDate || goal?.nextCheckIn ? true : undefined}>
+          <summary><CalendarDays size={16} /> Dates and check-ins</summary>
+          <div className="report-toolbar">
+            <PlannerDatePicker label="Target date" name="targetDate" defaultValue={goal?.targetDate ?? ""} />
+            <PlannerDatePicker label="Next check-in" name="nextCheckIn" defaultValue={goal?.nextCheckIn ?? ""} />
+          </div>
+        </details>
         {save.error && (
           <p className="error" role="alert">
             {save.error.message}
           </p>
         )}
-        <button className="primary" disabled={save.isPending}>
-          Save goal
-        </button>
+        <footer className="goal-form-footer">
+          <button type="button" className="plain" onClick={close}>Cancel</button>
+          <button type="submit" className="primary" disabled={save.isPending}>{save.isPending ? "Saving…" : goal ? "Save changes" : "Create goal"}</button>
+        </footer>
       </form>
     </Modal>
   );
@@ -292,7 +305,7 @@ function GoalInspector({ goal, edit }: { goal: PlannerGoal; edit: () => void }) 
             <option value="contributes">Contributes</option>
             <option value="satisfies">Completes goal</option>
           </select>
-          <button disabled={change.isPending}>Save link</button>
+          <button type="submit" disabled={change.isPending}>Save link</button>
         </form>
       ) : (
         <p>{tasks.error?.message ?? "Capture a task to link it here."}</p>
@@ -324,7 +337,7 @@ function GoalInspector({ goal, edit }: { goal: PlannerGoal; edit: () => void }) 
           />
         </label>
         <PlannerDatePicker key={goal.nextCheckIn} label="Next check-in" name="next" defaultValue={goal.nextCheckIn ?? ""} />
-        <button disabled={change.isPending}>Record check-in</button>
+        <button type="submit" disabled={change.isPending}>Record check-in</button>
       </form>
       {change.error && (
         <p role="alert" className="error">
@@ -362,49 +375,63 @@ function GoalResults({goal}: {goal: PlannerGoal}) {
     </form>
   </>;
 }
-export function PlannerGoalPanel() {
+const goalViews = { Active: "active", Achieved: "achieved", "Daily targets": "daily-targets" } as const;
+const goalTabs = Object.keys(goalViews) as (keyof typeof goalViews)[];
+function readGoalTab() {
+  return goalTabs.find(tab => "#" + goalViews[tab] === location.hash) ?? "Active";
+}
+function subscribeGoalTab(notify: () => void) {
+  window.addEventListener("hashchange", notify);
+  return () => window.removeEventListener("hashchange", notify);
+}
+
+export function PlannerGoalPanel({ dailyTargets }: {dailyTargets: ReactNode}) {
   const goals = useQuery(plannerGoalsQuery);
   const { plugins } = useTaskPlugins();
-  const types = (plugins ?? []).filter((p) => p.enabled).flatMap((p) => p.goalSubtypes ?? []);
+  const types = (plugins ?? []).filter(p => p.enabled).flatMap(p => p.goalSubtypes ?? []);
   const [editing, setEditing] = useState<PlannerGoal | "new" | null>(null);
   const [expanded, setExpanded] = useState("");
+  const tab = useSyncExternalStore(subscribeGoalTab, readGoalTab, () => "Active");
+  const visible = goals.data?.filter(goal => goal.achieved === (tab === "Achieved"));
   return (
-    <section className="goal-settings planner-goals">
-      <div className="section-head">
-        <h2>Goals</h2>
-        <button onClick={() => setEditing("new")}>New goal</button>
-      </div>
-      {goals.error && (
-        <p className="error" role="alert">
-          {goals.error.message} <button onClick={() => goals.refetch()}>Retry</button>
-        </p>
-      )}
-      {goals.data?.map((g) => (
-        <article key={g.id}>
-          <button
-            className="goal-summary"
-            aria-expanded={expanded === g.id}
-            onClick={() => setExpanded(expanded === g.id ? "" : g.id)}
-          >
-            <strong>{g.title}</strong>
-            <span>{g.achieved ? "Achieved" : "Active"}</span>
-          </button>
-          {g.targetDate && <small>Due {g.targetDate} </small>}
-          {g.nextCheckIn && <small>Check in {g.nextCheckIn}</small>}
-          {g.progress ? (
-            <p>{g.progress.label}</p>
-          ) : g.subtype ? (
-            <p>Enable a compatible plugin to see progress.</p>
-          ) : g.dailyMetric ? (
-            <p>Daily target · {g.dailyMetric}</p>
-          ) : null}
-          {expanded === g.id && <GoalInspector goal={g} edit={() => setEditing(g)} />}
-        </article>
-      ))}
+    <section className="planner-goals">
+      <header className="goals-heading"><h1>Goals</h1>
+        <button className="primary" onClick={() => setEditing("new")}><Plus size={16} /> New goal</button>
+      </header>
+      <nav className="goals-tabs" aria-label="Goal views">
+        {goalTabs.map(name =>
+          <button key={name} aria-pressed={tab === name} onClick={() => { location.hash = goalViews[name]; }}>{name}</button>)}
+      </nav>
+      {tab === "Daily targets" ? dailyTargets : <>
+        {goals.error && <p className="error" role="alert">{goals.error.message} <button onClick={() => goals.refetch()}>Retry</button></p>}
+        {goals.isPending && <p role="status">Loading goals…</p>}
+        {visible?.length === 0 && <div className="goals-empty"><Flag size={26} />
+          <h2>{tab === "Active" ? "No active goals yet" : "No achieved goals yet"}</h2>
+          <p>{tab === "Active" ? "Create a goal to track an outcome you care about." : "Goals you complete will appear here."}</p>
+        </div>}
+        {visible?.map(g => (
+          <article key={g.id} className="goal-entry">
+            <button className="goal-summary" aria-expanded={expanded === g.id}
+              onClick={() => setExpanded(expanded === g.id ? "" : g.id)}>
+              <span className="goal-symbol">{g.achieved ? <Check size={17} /> : <Target size={17} />}</span>
+              <span className="goal-summary-copy"><strong>{g.title}</strong>
+                <span>{g.progress?.label ?? (g.subtype ? "Enable the plugin to see progress" : g.dailyMetric ? "Daily target" : g.measurement ? "Measured target" : "Personal judgment")}</span>
+              </span><ChevronRight size={16} className="goal-chevron" />
+            </button>
+            {(g.targetDate || g.nextCheckIn || g.links.length > 0) && <div className="goal-meta">
+              {g.nextCheckIn && <span><Circle size={12} /> Check in {g.nextCheckIn}</span>}
+              {g.targetDate && <span><CalendarDays size={13} /> Due {g.targetDate}</span>}
+              {g.links.length > 0 && <span><ListChecks size={14}/>{g.links.filter(link => link.completed).length}/{g.links.length} tasks</span>}
+            </div>}
+            {expanded === g.id && <GoalInspector goal={g} edit={() => setEditing(g)} />}
+          </article>
+        ))}
+      </>}
       {editing && (
         <GoalForm
           goal={editing === "new" ? undefined : editing}
           types={types}
+          onCreated={() => { location.hash = goalViews.Active; }}
           close={() => setEditing(null)}
         />
       )}

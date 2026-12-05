@@ -1,7 +1,7 @@
 import { useState, type MouseEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  CalendarDays, ChartNoAxesColumn,
+  Target, CalendarDays, ChartNoAxesColumn,
   Columns3,
   Settings,
   PanelLeftClose,
@@ -21,6 +21,7 @@ const nav = [
   { view: "overview", title: "Overview", Icon: ChartNoAxesColumn },
   { view: "week", title: "Week", Icon: Columns3 },
   { view: "calendar", title: "Month", Icon: CalendarDays },
+  { view: "goals", title: "Goals", Icon: Target },
 ] as const;
 
 type Props = {

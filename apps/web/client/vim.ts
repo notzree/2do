@@ -54,7 +54,7 @@ export function usePlannerKeys(options: Options) {
 			return false;
 		if (
 			document.querySelector("dialog[open]") ||
-			target.closest(".graph, .copilot, .task-inspector, .review-panel, [role=dialog], [role=menu]")
+			target.closest(".graph, .copilot, .task-inspector, .subtask-checklist, .review-panel, [role=dialog], [role=menu]")
 		)
 			return false;
 		const title = target.matches("button[data-task]") ? target :

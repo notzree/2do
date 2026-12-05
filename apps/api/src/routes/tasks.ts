@@ -231,6 +231,16 @@ export const taskOperations = {
 			...accessErrors,
 		},
 	}),
+  setTaskPluginSetting: createRoute({
+    operationId: "setTaskPluginSetting", "x-mcp": true, method: "put",
+    path: "/api/task-plugins/{pluginId}/settings/{key}",
+    summary: "Update one declared workspace plugin preference",
+    middleware: jsonLimits(),
+    request: { params: z.object({ pluginId, key: z.string().min(1).max(64) }),
+      body: jsonBody(z.strictObject({value: z.string().min(1).max(240)})) },
+    responses: { 200: jsonResponse(named(pluginInstallation, "PluginInstallation")),
+      ...accessErrors, ...jsonErrors, 404: missing },
+  }),
 	setTaskPluginEnabled: createRoute({
 		operationId: "setTaskPluginEnabled",
 		"x-mcp": true,
@@ -417,6 +427,10 @@ export function plannerRoutes(
 		return c.json(await commit(() => plugins.write(id, typeId, c.req.valid("json"))), 200);
 	});
 	app.openapi(op.listTaskPlugins, (c) => c.json(plugins.installations(), 200));
+  app.openapi(op.setTaskPluginSetting, async c => {
+    const {pluginId, key} = c.req.valid("param");
+    return c.json(await commit(() => plugins.setSetting(pluginId, key, c.req.valid("json").value)), 200);
+  });
 	app.openapi(op.setTaskPluginEnabled, async (c) => {
 		const { pluginId } = c.req.valid("param");
 		const { enabled } = c.req.valid("json");

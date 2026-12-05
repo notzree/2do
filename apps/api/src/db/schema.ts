@@ -52,6 +52,20 @@ export const installations = sqliteTable("task_plugin_install", {
 	id: text().primaryKey(),
 	epoch: text().notNull(),
 });
+// Each workspace owns a separate planner database. Preferences and vocabulary survive disable/re-enable.
+export const pluginSettings = sqliteTable("plugin_setting", {
+  pluginId: text().notNull(),
+  key: text().notNull(),
+  value: text().notNull(),
+}, table => [primaryKey({ columns: [table.pluginId, table.key] })]);
+
+export const pluginFieldOptions = sqliteTable("plugin_field_option", {
+  typeId: text().notNull(),
+  fieldPath: text().notNull(),
+  normalized: text().notNull(),
+  label: text().notNull(),
+}, table => [primaryKey({ columns: [table.typeId, table.fieldPath, table.normalized] })]);
+
 export const subtypes = sqliteTable(
 	"task_subtype",
 	{

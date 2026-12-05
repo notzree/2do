@@ -51,7 +51,7 @@ export class TaskSummaries {
   }
 
   private project(ids: string[]) {
-    const installations = this.plugins.installations().filter((p) => p.enabled);
+    const installations = this.plugins.manifestsWithState().filter((p) => p.enabled);
     const definitions = new Map(
       installations.flatMap((p) => p.subtypes.map((t) => [t.id, t] as const)),
     );

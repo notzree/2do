@@ -19,6 +19,7 @@ import {
 	type TaskSubtypeDefinition,
 	type WriteTaskSubtype,
 } from "../interfaces/task-plugins.ts";
+import { fieldName, fieldGroupData } from "../interfaces/subtype-field-values.ts";
 import { PlannerError } from "./planner.ts";
 import { PluginWorkflows } from "./plugin-workflows.ts";
 import { validateSubtypeDefinition, describeSubtype } from "../interfaces/plugin-fields.ts";
@@ -93,6 +94,12 @@ export class TaskPlugins {
 			pluginId.parse(plugin.id);
 			if (this.plugins.has(plugin.id)) throw new Error("Duplicate task plugin " + plugin.id);
 			this.plugins.set(plugin.id, plugin);
+      const settingKeys = new Set<string>();
+      for (const setting of plugin.settings ?? []) {
+        if (settingKeys.has(setting.key) || !setting.options.includes(setting.defaultValue))
+          throw new Error("Invalid plugin setting " + plugin.id + "." + setting.key);
+        settingKeys.add(setting.key);
+      }
       for(const subscription of plugin.subscriptions ?? []) {
         if(!plugin.subtypes.some(subtype=>subtype.id===subscription.subtypeId) || subscription.version!==1) throw new Error("Invalid connector subscription for "+plugin.id);
       }
@@ -124,6 +131,12 @@ export class TaskPlugins {
 			}
 			for (const definition of plugin.subtypes) {
 				validateSubtypeDefinition(definition);
+        for (const field of (definition.editor ?? []).flatMap(group => group.fields)) {
+          if (field.kind !== "choice" || !field.defaultSetting) continue;
+          const setting = plugin.settings?.find(setting => setting.key === field.defaultSetting);
+          if (!setting || !setting.options.every(option => field.options.includes(option)))
+            throw new Error("Incompatible default setting for " + definition.id + "." + field.key);
+        }
 				if (definition.workflow) {
 					const flow = definition.workflow;
 					if (!Number.isSafeInteger(flow.version) || flow.version < 1)
@@ -163,6 +176,7 @@ export class TaskPlugins {
 					id: plugin.id,
 					label: plugin.label,
 					description: plugin.description,
+					settings: plugin.settings?.map(setting => ({...setting, value: setting.defaultValue})),
 					metrics: plugin.metrics,
 					goalSubtypes: plugin.goalSubtypes?.map(({ id, label, version, fields }) => goalType.parse({ id, label, version, fields })),
 					facts: plugin.facts,
@@ -188,10 +202,43 @@ export class TaskPlugins {
       (p.overview?.() ?? (p.metrics ?? []).map(metric=>({metricId:metric.id,average:false,label:metric.label})))
         .flatMap(card=>{const metric=p.metrics?.find(m=>m.id===card.metricId);return metric?[{group:p.label,metric,average:card.average,label:card.label}]:[];}));
   }
+  manifestsWithState(): TaskPluginInstallation[] {
+    const enabled = this.db.installations();
+    return this.manifests.map(plugin => ({...plugin, enabled: enabled.has(plugin.id)}));
+  }
+
   installations(): TaskPluginInstallation[] {
-		const enabled = this.db.installations();
-		return this.manifests.map((plugin) => ({ ...plugin, enabled: enabled.has(plugin.id) }));
+    return this.manifestsWithState().map(plugin => {
+      const settings = this.settingValues(plugin.id);
+      return {
+        ...plugin,
+        settings: plugin.settings?.map(setting => ({...setting, value: settings[setting.key]})),
+        subtypes: plugin.subtypes.map(type => ({
+          ...type,
+          editor: type.editor?.map(group => ({
+            ...group, fields: group.fields.map(field => field.kind === "text" && field.suggestions
+              ? { ...field, suggestions: [...field.suggestions, ...this.db.fieldOptions(type.id, fieldName(group, field))] }
+              : field),
+          })),
+        })),
+      };
+    });
 	}
+
+  private settingValues(id: string): Record<string, string> {
+    const definitions = this.plugins.get(id)?.settings;
+    if (!definitions?.length) return {};
+    const saved = this.db.savedSettings(id);
+    return Object.fromEntries(definitions.map(s => [s.key, saved.get(s.key) ?? s.defaultValue]));
+  }
+
+  setSetting(id: string, key: string, value: string) {
+    const setting = this.plugins.get(id)?.settings?.find(s => s.key === key);
+    if (!setting) throw new PlannerError(404, "Plugin setting not found");
+    if (!setting.options.includes(value)) throw new PlannerError(400, "Choose a supported " + setting.label.toLowerCase());
+    this.db.setSetting(id, key, value);
+    return this.installations().find(plugin => plugin.id === id)!;
+  }
 
 	private activeFeatures(id: string, timeZone?: string) {
 		const access = this.factAccess;
@@ -303,7 +350,7 @@ export class TaskPlugins {
 		const subtypes = this.db.subtypes(id, task.title).filter(({ typeId }) => enabled.has(typeId));
 		const wearable = enabled.has("fitness.activity") ? this.db.wearables([id]).get(id) : undefined;
 		const workflows = subtypes.flatMap(
-			(s) => this.workflows.describe(task, s, enabled.get(s.typeId)!, wearable) ?? [],
+			(s) => this.workflows.describe(task, s, enabled.get(s.typeId)!, wearable, this.settingValues(s.typeId.split(".")[0])) ?? [],
 		);
 		return {
 			task,
@@ -375,6 +422,29 @@ export class TaskPlugins {
 		});
 	}
 
+  private prepareFields(definition: Definition, data: NonNullable<TaskSubtype["data"]>, task: Task, previous: TaskSubtype | undefined) {
+    const input = { ...data };
+    for (const group of definition.editor ?? []) {
+      const target = group.key ? { ...fieldGroupData(input, group.key) } : input;
+      for (const field of group.fields) {
+        if (field.kind === "choice" && field.defaultSetting && !previous?.data && target[field.key] === undefined) {
+          const inferred = definition.fromTitle?.(task.rawInput ?? task.title);
+          const supplied = inferred && fieldGroupData(inferred, group.key)?.[field.key];
+          target[field.key] = supplied ?? this.settingValues(definition.id.split(".")[0])[field.defaultSetting];
+        }
+        if (field.kind !== "text" || !field.suggestions || typeof target[field.key] !== "string") continue;
+        const label = (target[field.key] as string).trim();
+        if (!label || label.length > field.maxLength) continue; // The schema returns the field error.
+        if (previous?.data && label === fieldGroupData(previous.data, group.key)?.[field.key]) continue;
+        const normalized = label.normalize("NFKC").toLowerCase();
+        target[field.key] = field.suggestions.find(option => option.normalize("NFKC").toLowerCase() === normalized)
+          ?? this.db.rememberOption(definition.id, fieldName(group, field), label);
+      }
+      if (group.key && Object.keys(target).length) input[group.key] = target;
+    }
+    return definition.schema.parse(input);
+  }
+
 	store(
 		id: string,
 		definition: Definition,
@@ -387,7 +457,7 @@ export class TaskPlugins {
 			schemaVersion: definition.schemaVersion,
 			revision: crypto.randomUUID(),
 			source,
-			data: data === null ? null : definition.schema.parse(data),
+			data,
 		};
 		return this.planner.transaction(() => {
 			const stored = this.db.storedTypes(id).find((row) => row.typeId === definition.id);
@@ -397,6 +467,7 @@ export class TaskPlugins {
 			if (data !== null && !supportsKind(definition.appliesTo, task.kind))
 				throw new PlannerError(409, "This subtype belongs to a different kind of planner item.");
 			const previous = this.db.subtypes(id, task.title).find((s) => s.typeId === definition.id);
+			if (subtype.data) subtype.data = this.prepareFields(definition, subtype.data, task, previous);
 			this.db.putSubtype(id, subtype, classifiedTitle);
 			this.workflows.changed(definition.id, task, subtype, task, previous);
 			return subtype;

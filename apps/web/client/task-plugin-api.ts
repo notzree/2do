@@ -24,6 +24,10 @@ export async function saveTaskSubtype(taskId: string, typeId: string, input: Wri
       })
     ).data,
   );
+  const catalog = queryClient.getQueryData<TaskPluginInstallation[]>(["planner", "plugins"]);
+  const type = catalog?.flatMap(plugin => plugin.subtypes).find(type => type.id === typeId);
+  if (type?.editor?.some(group => group.fields.some(field => field.kind === "text" && field.suggestions)))
+    void queryClient.invalidateQueries({ queryKey: ["planner", "plugins"] });
   void queryClient.invalidateQueries({ queryKey: ["planner", "summaries"] });
   void queryClient.invalidateQueries({ queryKey: ["planner", "reports"] });
   return saved;
@@ -38,6 +42,12 @@ export async function setTaskPluginEnabled(id: string, enabled: boolean) {
       })
     ).data,
   );
+}
+
+export async function setTaskPluginSetting(pluginId: string, key: string, value: string) {
+  return pluginInstallation.parse((await api.PUT("/api/task-plugins/{pluginId}/settings/{key}", {
+    params: {path: {pluginId, key}}, body: {value},
+  })).data);
 }
 
 export function useTaskPlugins() {

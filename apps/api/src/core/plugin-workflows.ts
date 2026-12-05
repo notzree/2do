@@ -91,6 +91,7 @@ export class PluginWorkflows {
     subtype: TaskSubtype,
     installationEpoch: string,
     wearable?: TaskDetails["wearable"],
+    settings?: Record<string, string>,
   ): WorkflowDetails | undefined {
     const definition = this.types.get(subtype.typeId)?.definition;
     if (!definition?.workflow) return;
@@ -101,7 +102,7 @@ export class PluginWorkflows {
     if (row && row.version !== flow.version) return;
     const pending = !!this.db.job(task.id, definition.id);
     const view = flow.describe(
-      current,
+      { ...current, settings },
       flow.schema.parse(row?.document ?? flow.initial),
       pending,
       this.effectIds,

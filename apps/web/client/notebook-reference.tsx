@@ -1,3 +1,4 @@
+import { Subtasks } from "./subtasks.tsx";
 import { createContext, useContext, useState } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { GripVertical } from "lucide-react";
@@ -33,6 +34,8 @@ export function NotebookReference({ node, selected }: NodeViewProps) {
   const id: string = node.attrs.id;
   if (node.type.name==="goalRef") return <NodeViewWrapper contentEditable={false} className="embedded goalRef"><GoalReference id={id}/></NodeViewWrapper>;
   const task = actions.plan.tasks.find((item) => item.id === id);
+  const children = actions.plan.tasks.filter(child => child.parentId === id);
+  const nestedIds = new Set(nested.get(id)?.map(child => child.id));
   return (
     <NodeViewWrapper
       contentEditable={false}
@@ -73,7 +76,10 @@ export function NotebookReference({ node, selected }: NodeViewProps) {
                 task={task}
                 update={actions.mutate.updateTask}
                 busy={actions.busy}
-                subtasks={actions.plan.tasks.filter(child => child.parentId === task.id)}
+                outline={nested.has(id) ? <TaskList tasks={nested.get(id)!} {...actions} embeddedParent={id} /> : null}
+                subtasks={children}
+                checklist={task.kind === "task" && <Subtasks key={task.id} parent={task} mutate={actions.mutate} busy={actions.busy}
+                  tasks={children.filter(child => !nestedIds.has(child.id))} inspect={actions.open} />}
                 inspect={() => actions.open(task)}
                 meta={[timeRange(task),dueLabel(task)].filter(Boolean).join(" · ")}
                 title={
@@ -84,7 +90,6 @@ export function NotebookReference({ node, selected }: NodeViewProps) {
             ) : (
               <span className="pending-title">{buffer.taskTitle(id) ?? "Unavailable task"}</span>
             )}
-            {nested.has(id) && <TaskList tasks={nested.get(id)!} {...actions} embeddedParent={id} />}
           </div>
         </>
       )}

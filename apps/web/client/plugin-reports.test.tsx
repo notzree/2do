@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vite-plus/test";
 import type { GoalHistory, MetricDefinition, MetricSeries } from "@2do/api/plugin-reports";
-import { GoalSettings } from "./goal-settings.tsx";
+import { DailyGoalSettings } from "./goal-settings.tsx";
 import { MonthCalendar } from "./month-calendar.tsx";
 import { DailyGoalDetails, PluginReports, SeriesTable } from "./plugin-reports.tsx";
 import { goalsQuery, historyQuery, metricsQuery, seriesQuery } from "./plugin-report-api.ts";
@@ -102,7 +102,7 @@ it("renders generic goal editing and reports from the enabled metric catalog", (
 	client.setQueryData(seriesQuery(study.id, from, to, "day", 1).queryKey, series);
 	const html = renderToStaticMarkup(
 		<QueryClientProvider client={client}>
-			<GoalSettings openPlugins={() => {}} />
+			<DailyGoalSettings openPlugins={() => {}} />
 			<PluginReports
 				date={new Date(2026, 10, 2)}
 				weekStart={1}

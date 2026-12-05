@@ -61,14 +61,16 @@ import { useReportSettings } from "./plugin-report-api.ts";
 import type { Command, Preferences } from "./preferences.ts";
 import { closeNotebookPanel, setActivePanel, useWorkspacePanels } from "./workspace-panels.ts";
 
+const GoalsPage = lazy(() => import("./goal-settings.tsx").then(m => ({ default: m.GoalsPage })));
 const DayEditor = lazy(() => import("./day-editor.tsx").then(m => ({ default: m.DayEditor })));
 
 function readLocation() {
   const url = new URL(currentAgents() ? notebookReturnHref() ?? "/app/week" : location.href, location.origin);
   const segment = url.pathname.split("/")[2];
   const params = url.searchParams;
-  const settings = segment === "settings";
-  const view = segment==="week" && params.get("backlog")==="1" ? "backlog" : views.find((v) => v === (settings ? params.get("from") : segment)) ?? "week";
+  const legacyGoals = segment === "settings" && params.get("section") === "goals";
+  const settings = segment === "settings" && !legacyGoals;
+  const view = legacyGoals ? "goals" : segment==="week" && params.get("backlog")==="1" ? "backlog" : views.find((v) => v === (settings ? params.get("from") : segment)) ?? "week";
   const section = settings
     ? (sections.find((s) => s.id === params.get("section"))?.id ?? "appearance")
     : null;
@@ -185,7 +187,7 @@ type NotebookProps = {
   inspect: () => void;
   inspectorOpen: boolean;
   renderFooter: (hintStatus: string) => ReactNode;
-  openSettings: (section: Section) => void;
+  openSettings: (section: Section, anchor?: string) => void;
   filter: SubtypeFilter;
   changeFilter: (filter: SubtypeFilter) => void;
 };
@@ -295,7 +297,7 @@ function PlannerStatus({ prefs, dateKey, section, view, hintStatus, openNotebook
   view: View;
   hintStatus: string;
   openNotebookChat: () => void;
-  openSettings: (section: Section) => void;
+  openSettings: (section: Section, anchor?: string) => void;
 }) {
   const [editorMode, setEditorMode] = useState(focusedEditorMode);
   useEffect(() => {
@@ -410,10 +412,10 @@ function PlannerView({
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
   }, []);
-  function go(nextView: View, nextDate: Date, nextFocused = false, requestFocus = nextView === "week", nextFilter = filter) {
+  function go(nextView: View, nextDate: Date, nextFocused = false, requestFocus = nextView === "week", nextFilter = filter, anchor = "") {
     closeNotebookPanel();
-    const link = plannerHref(nextView, nextDate, nextFocused, nextFilter);
-    if (location.pathname + location.search !== link) history.pushState(null, "", link);
+    const link = plannerHref(nextView, nextDate, nextFocused, nextFilter) + (anchor ? "#" + anchor : "");
+    if (location.pathname + location.search + location.hash !== link) history.pushState(null, "", link);
     setFocusTarget(requestFocus && (nextView === "calendar" || !nextFilter.ids.length) ? dayKey(nextDate) : null);
     setLocation({ view: nextView, date: nextDate, section: null, focused: nextFocused, filter: nextFilter });
   }
@@ -435,6 +437,7 @@ function PlannerView({
     return withSubtypeFilter("/app/settings?" + params, filter);
   }
   function openSettings(nextSection: Section = "appearance", anchor?: string) {
+    if (nextSection === "goals") return go("goals", date, false, false, filter, anchor);
     closeNotebookPanel();
     const link = settingsHref(nextSection) + (anchor ? "#" + anchor : "");
     if (location.pathname + location.search + location.hash !== link) history.pushState(null, "", link);
@@ -531,7 +534,7 @@ function PlannerView({
         selectChat(action.chatId); break;
       case "commands": setPalette("commands"); break;
       case "capture": startCapture(); break;
-      case "backlog": case "overview": case "week":
+      case "backlog": case "overview": case "goals": case "week":
       case "calendar": go(action.command, action.date ? new Date(action.date + "T00:00:00") : date); break;
       case "editSelection": case "undoDraft": case "redoDraft": reply(false); return;
       default: runCommand(action.command);
@@ -606,6 +609,7 @@ function PlannerView({
           {renderFooter("Ready")}
         </>
     );
+    if (view === "goals") return <><Suspense fallback={<p role="status">Opening goals…</p>}><GoalsPage openPlugins={() => openSettings("plugins")} /></Suspense>{renderFooter("Ready")}</>;
     if(view==="overview")return <><OverviewPage date={date} weekStart={prefs.weekStart} inspect={openTask}/>{renderFooter("Ready")}</>;
 
     return (

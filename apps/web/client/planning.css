@@ -112,3 +112,31 @@
   background: var(--accent);
   display: inline-block;
 }
+.schedule-dialog .schedule-preview { width: 100%; }
+.schedule-date { margin: .3rem 0 1.1rem; color: var(--muted); }
+.availability-strip, .session-list > header, .session-task small, .availability-strip button, .schedule-footer {
+  display: flex; align-items: center; gap: .5rem;
+}
+.availability-strip { gap: .75rem; padding: .75rem; background: var(--rail); border: 1px solid var(--line); border-radius: .55rem; }
+.availability-strip > svg { color: var(--accent); }
+.availability-strip div { display: grid; gap: .18rem; flex: 1; }
+.availability-strip strong, .session-day h4, .unscheduled h4 { font-size: .85rem; }
+.availability-strip small, .session-list small, .session-time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.schedule-availability { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .65rem; margin: .9rem 0; }
+.schedule-availability label { display: grid; gap: .25rem; font-size: .85rem; }
+.schedule-availability input { width: 100%; min-width: 0; }
+.schedule-availability .actions, .schedule-availability [role=alert] { grid-column: 1 / -1; }
+.session-list { margin-top: 1.4rem; }
+.session-list > header { flex-wrap: wrap; justify-content: space-between; }
+.session-list h3 { margin: 0; font-size: 1.05rem; }
+.session-day h4, .unscheduled h4 { color: var(--muted); margin: .9rem 0 .45rem; }
+.session-day ol { list-style: none; padding: 0; margin: 0; }
+.session-day li { display: grid; grid-template-columns: 5.2rem minmax(0,1fr); padding-block: .45rem; }
+.session-time, .session-task { display: grid; align-content: start; gap: .2rem; }
+.session-time { padding-top: .15rem; font-size: .81rem; }
+.session-time time:first-child { color: var(--ink); font-weight: 600; }
+.session-task { padding: .4rem .75rem; border-inline-start: 3px solid var(--accent); background: color-mix(in srgb,var(--accent) 7%, var(--panel)); border-radius: 0 .35rem .35rem 0; overflow-wrap: anywhere; }
+.session-task small { gap: .3rem; }
+.unscheduled p { display: grid; margin: .4rem 0; }
+.schedule-empty { color: var(--muted); }
+.schedule-footer { justify-content: end; border-top: 1px solid var(--line); padding-top: .9rem; margin-top: .9rem; }

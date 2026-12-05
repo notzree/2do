@@ -429,6 +429,7 @@ it("grounds subtype text fields against the raw title, tolerates empty text-list
     storage.sql.exec("UPDATE subtype_extraction SET due=0 WHERE taskId=?", task.id);
     await extraction.processDue(async (write) => db.transaction(write));
     expect(plugins.details(task.id).subtypes[0].data).toEqual({
+      currency: "CAD",
       merchant: "Whole Foods",
     });
   });

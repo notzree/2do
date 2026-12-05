@@ -33,7 +33,7 @@ type Props = {
   open: (task: Task) => void;
   select: (day: Date) => void;
   openWeek: () => void;
-  openSettings: (section: Section) => void;
+  openSettings: (section: Section, anchor?: string) => void;
   filter?: { results: FilterResultsState; clear: () => void };
 };
 
@@ -79,7 +79,7 @@ export function MonthCalendar({ date, weekStart, tasks, update, open, select, op
         {!reportsOpen && filter && <TaskFilterFeedback results={filter.results} clear={filter.clear}
           empty={!tasks.some(task => days.some(day => onDay(task, day)))} message="No matching tasks on this calendar." />}
         {reportsOpen ? <PluginReports key={range.from} date={date} weekStart={weekStart}
-          manage={() => openSettings("goals")} openPlugins={() => openSettings("plugins")} /> : <div className="calendar-grid">
+          manage={() => openSettings("goals", "daily-targets")} openPlugins={() => openSettings("plugins")} /> : <div className="calendar-grid">
           {days.slice(0, 7).map((day) => (
             <span className="calendar-weekday" key={day.getDay()}>
               {formatDate(day, { weekday: "short" })}
@@ -134,7 +134,7 @@ export function MonthCalendar({ date, weekStart, tasks, update, open, select, op
       </section>
       {!reportsOpen && <RecoveryRange from={range.from} to={range.to}><RecoverySummary day={selected} /></RecoveryRange>}
       {!reportsOpen && history.error && <p role="alert" className="error">{history.error.message} <button onClick={() => void history.refetch()}>Retry goals</button></p>}
-      {!reportsOpen && !!history.data?.length && <DailyGoalDetails entries={goals.get(selected) ?? []} day={selected} manage={() => openSettings("goals")} />}
+      {!reportsOpen && !!history.data?.length && <DailyGoalDetails entries={goals.get(selected) ?? []} day={selected} manage={() => openSettings("goals", "daily-targets")} />}
       {!reportsOpen && <section className="calendar-upcoming" aria-labelledby="upcoming-heading">
         <h2 id="upcoming-heading">Upcoming</h2>
         {upcoming.length ? (

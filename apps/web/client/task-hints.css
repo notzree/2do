@@ -403,3 +403,13 @@
   .hint-body { margin-inline-start: 0; padding-inline-start: .55rem; }
   .property-sheet { --property-label-width: 4.6rem; }
 }
+.subtask-checklist { padding-bottom: .65rem; margin-bottom: .5rem; border-bottom: 1px solid var(--line); }
+.subtask-checklist h4, .subtask-line, .subtask-checklist form, .subtask-checklist button {
+  display: flex; align-items: center; gap: .45rem;
+}
+.subtask-checklist h4 { margin: 0 0 .45rem; color: var(--muted); font-size: .83rem; }
+.subtask-line { min-height: 1.9rem; }
+.subtask-line button { text-align: start; overflow-wrap: anywhere; }
+.subtask-checklist form { flex-wrap: wrap; }
+.subtask-checklist form input { flex: 1 1 9rem; min-width: 0; }
+.subtask-checklist button { font-size: .83rem; }

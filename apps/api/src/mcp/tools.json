@@ -4401,6 +4401,53 @@
     "pathTemplate": "/api/task-plugins"
   },
   {
+    "name": "setTaskPluginSetting",
+    "description": "Update one declared workspace plugin preference",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "pluginId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,63}$"
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false,
+          "description": "The JSON request body."
+        }
+      },
+      "required": [
+        "pluginId",
+        "key",
+        "requestBody"
+      ]
+    },
+    "method": "put",
+    "pathTemplate": "/api/task-plugins/{pluginId}/settings/{key}",
+    "requestBodyContentType": "application/json"
+  },
+  {
     "name": "setTaskPluginEnabled",
     "description": "Enable or disable a task plugin for the signed-in user",
     "annotations": {

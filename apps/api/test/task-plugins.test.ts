@@ -8,7 +8,7 @@ import { TaskPlugins } from "../src/core/task-plugins.ts";
 import { SqlitePlannerDatabase } from "../src/db/planner.ts";
 import { SqliteTaskPluginDatabase } from "../src/db/task-plugins.ts";
 import { createTask } from "../src/interfaces/plan.ts";
-import { asTaskSubtype, taskDetails } from "../src/interfaces/task-plugins.ts";
+import { asTaskSubtype, pluginInstallations, taskDetails, taskSubtype } from "../src/interfaces/task-plugins.ts";
 import { mealType, nutritionPlugin } from "../src/plugins/meal.ts";
 
 it("classifies notebook tasks in one batch and preserves a user answer across plugin toggles", async () => {
@@ -347,4 +347,59 @@ it("lets a plugin share one subtype across task and event captures and choose it
 		}
 		expect(registry.candidatesFor("goal")).toEqual([]);
 	});
+});
+
+it("keeps expense vocabulary and defaults in the owning workspace across edits and reinstalls", async () => {
+  const planner = env.USER_PLANNER.getByName(crypto.randomUUID());
+  const other = env.USER_PLANNER.getByName(crypto.randomUUID());
+  function call(path: string, method = "GET", body?: object, stub = planner) {
+    return stub.fetch("https://planner.test/api/" + path, {
+      method, headers: {"Content-Type": "application/json"}, body: JSON.stringify(body),
+    });
+  }
+  const catalog = async (stub = planner) => {
+    const plugins = pluginInstallations.parse(await (await call("task-plugins", "GET", undefined, stub)).json());
+    const budget = plugins.find(p => p.id === "budgeting")!;
+    const field = budget.subtypes[0].editor![0].fields.find(f => f.key === "category");
+    return { currency: budget.settings?.[0].value, options: field?.kind === "text" && field.suggestions };
+  };
+  const preference = "task-plugins/budgeting/settings/defaultCurrency";
+  await call("task-plugins/budgeting", "PUT", {enabled: true});
+  expect((await call(preference, "PUT", {value: "GBP"})).status).toBe(200);
+  expect((await call(preference, "PUT", {value: "fictional"})).status).toBe(400);
+  const expense = async (title: string, data: object) => {
+    const id = crypto.randomUUID();
+    expect((await call("tasks", "POST", {id, title})).status).toBe(201);
+    const path = "tasks/" + id + "/subtypes/budgeting.expense";
+    const r = await call(path, "PUT", {revision: null, data});
+    expect(r.status).toBe(200);
+    return { id, path, row: taskSubtype.parse(await r.json()) };
+  };
+  const first = await expense("Buy gifts", {category: " Gifts "});
+  expect(first.row.data).toEqual({currency: "GBP", category: "Gifts"});
+  expect((await expense("Pay 20 USD", {category: "gIfTs"})).row.data).toEqual({currency: "USD", category: "Gifts"});
+  expect((await expense("Buy flowers", {category: " FOOD ", currency: "EUR"})).row.data).toEqual({currency: "EUR", category: "food"});
+  expect((await call(first.path, "PUT", {revision: null, data: {category: "Stale entry"}})).status).toBe(409);
+  await call(preference, "PUT", {value: "JPY"});
+  await call("task-plugins/budgeting", "PUT", {enabled: false});
+  await call("task-plugins/budgeting", "PUT", {enabled: true});
+  const saved = await catalog();
+  expect(saved.currency).toBe("JPY");
+  expect(saved.options).toEqual(["food", "groceries", "transport", "housing", "fitness", "shopping", "Gifts"]);
+  const details = taskDetails.parse(await (await call("tasks/" + first.id + "/details")).json());
+  expect(details.subtypes[0].data?.currency).toBe("GBP");
+  expect(details.workflows?.[0].actions[0].defaults.currency).toBe("GBP");
+  // A v2 row can predate preferences and carry the old catch-all category.
+  await runInDurableObject(planner, (_, {storage}) => {
+    storage.sql.exec("UPDATE task_subtype SET document=? WHERE taskId=? AND typeId=?",
+      JSON.stringify({category: "other"}), first.id, "budgeting.expense");
+  });
+  const legacy = taskDetails.parse(await (await call("tasks/" + first.id + "/details")).json());
+  expect(legacy.subtypes[0].data).toEqual({category: "other"});
+  expect(legacy.workflows?.[0].actions[0].defaults.currency).toBe("JPY");
+  expect((await call(first.path, "PUT", {revision: legacy.subtypes[0].revision, data: {category: "other", merchant: "Store"}})).status).toBe(200);
+  expect((await catalog()).options).not.toContain("other");
+  const independent = await catalog(other);
+  expect(independent.currency).toBe("CAD");
+  expect(independent.options).not.toContain("Gifts");
 });

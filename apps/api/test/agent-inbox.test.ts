@@ -501,7 +501,7 @@ it("reinstalls dropped task_classification diff triggers and distinguishes multi
       sql.exec(`DROP TRIGGER IF EXISTS agent_diff_task_classification_${op}`);
     }
     installChangeCapture(storage);
-    expect(storage.kv.get("agent:diff-schema")).toBe(5);
+    expect(storage.kv.get("agent:diff-schema")).toBe(6);
     const triggers = sql
       .exec<{ name: string }>(
         "SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'agent_diff_task_classification_%'",

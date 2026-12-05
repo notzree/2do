@@ -138,6 +138,8 @@ export function TaskHints({
   title,
   meta,
   subtasks = [],
+  checklist,
+  outline,
 }: {
   task: Task;
   update: Mutate["updateTask"];
@@ -146,6 +148,8 @@ export function TaskHints({
   title: ReactNode;
   meta?: string;
   subtasks?: Task[];
+  checklist?: ReactNode;
+  outline?: ReactNode;
 }) {
   const summary = useContext(Summaries).get(task.id);
   const [panel, setPanel] = useState<"initial" | "open" | "closed">("initial");
@@ -250,8 +254,11 @@ export function TaskHints({
           </button>
         )}
       </div>
-      {panel !== "initial" && (
-        <div className="hint-body" id={bodyId} ref={body} hidden={!expanded}>
+      {(panel !== "initial" || outline) && (
+        <div className={expanded ? "hint-body" : undefined} id={bodyId} ref={body} hidden={!expanded && !outline}>
+          {panel !== "initial" && <div hidden={!expanded}>{checklist}</div>}
+          {outline}
+          {panel !== "initial" && <div hidden={!expanded}>
           <ItemDescription key={task.id} task={task} update={update} busy={busy} />
           <InlineTaskProperties
             task={task}
@@ -281,6 +288,7 @@ export function TaskHints({
                 ))
             }
           />
+          </div>}
         </div>
       )}
     </div>

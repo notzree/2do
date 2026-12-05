@@ -1,3 +1,4 @@
+import { Subtasks } from "./subtasks.tsx";
 import {prerequisitePending} from "./calendar.ts";
 import { useRef, useState, type FormEvent } from "react";
 import type { Plan, Task } from "@2do/api/plan";
@@ -98,6 +99,9 @@ export function TaskList({
                     update={mutate.updateTask}
                     busy={busy}
                     subtasks={allChildren}
+                    checklist={task.kind === "task" && <Subtasks parent={task} mutate={mutate} busy={busy}
+                      tasks={allChildren.filter(child => !ids.has(child.id) || folded.has(task.id))}
+                      inspect={open} />}
                     inspect={() => open(task)}
                     meta={meta}
                     title={

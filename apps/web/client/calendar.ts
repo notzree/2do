@@ -53,7 +53,7 @@ export function monthDays(date: Date, weekStart: WeekStart = 0) {
 	);
 }
 
-export const views = ["week", "calendar", "backlog", "overview"] as const;
+export const views = ["week", "calendar", "backlog", "overview", "goals"] as const;
 export type View = (typeof views)[number];
 export const formatDate = (date: Date, options: Intl.DateTimeFormatOptions) =>
 	date.toLocaleDateString(undefined, options);

@@ -27,7 +27,6 @@ const AgentSettings = lazy(() => import("./agent-settings.tsx").then(m => ({ def
 const NotificationSettings = lazy(() => import("./agent-settings.tsx").then(m=>({default:m.NotificationSettings})));
 const PluginSettings = lazy(() => import("./plugin-settings.tsx").then(m => ({ default: m.PluginSettings })));
 
-const GoalSettings = lazy(() => import("./goal-settings.tsx").then(m => ({ default: m.GoalSettings })));
 
 const modes = [
   { id: "system", label: "System", Icon: Monitor },
@@ -39,7 +38,7 @@ type Props = {
   prefs: Preferences;
   change: (patch: Partial<Preferences>) => void;
   section: Section;
-  navigate: (section: Section) => void;
+  navigate: (section: Section, anchor?: string) => void;
 };
 
 function WorkspaceSettingsSection({section,navigate}:Pick<Props,"section"|"navigate">){
@@ -47,8 +46,7 @@ function WorkspaceSettingsSection({section,navigate}:Pick<Props,"section"|"navig
     case "notifications":return <NotificationSettings/>;
     case "agent":return <AgentSettings/>;
     case "connections":return <Connections/>;
-    case "plugins":return <PluginSettings openGoals={()=>navigate("goals")}/>;
-    case "goals":return <GoalSettings openPlugins={()=>navigate("plugins")}/>;
+    case "plugins":return <PluginSettings openGoals={daily=>navigate("goals", daily ? "daily-targets" : undefined)}/>;
     default:return <footer className="preferences-note"><Monitor size={13}/> Appearance, shortcuts and week start apply on this device.</footer>;
   }
 }

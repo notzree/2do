@@ -19,12 +19,14 @@ const currency = choiceField({
   label: "Currency",
   options: [...currencies],
   inlayLabel: "Currency",
+  defaultSetting: "defaultCurrency",
 });
 const merchant = textField({ key: "merchant", label: "Merchant", maxLength: 120 });
-const category = choiceField({
+const category = textField({
   key: "category",
   label: "Category",
-  options: ["food", "groceries", "transport", "housing", "fitness", "shopping", "other"],
+  maxLength: 80,
+  suggestions: ["food", "groceries", "transport", "housing", "fitness", "shopping"],
 });
 const data = z.strictObject({
   amount: amount.schema.optional(),
@@ -161,10 +163,11 @@ const workflow = logWorkflow({
       },
     ],
   },
-  defaults({ task, data, timeZone, today }) {
+  defaults({ task, data, timeZone, today, settings }) {
     const fields: Record<string, string | number> = { day: logDay(task, timeZone, today) };
     if (typeof data.amount === "number") fields.amount = data.amount;
-    if (typeof data.currency === "string") fields.currency = data.currency;
+    const unit = data.currency ?? settings?.defaultCurrency;
+    if (typeof unit === "string") fields.currency = unit;
     return fields;
   },
   record(input) {
@@ -190,6 +193,8 @@ export const budgetingPlugin: TaskPlugin = {
   id: "budgeting",
   label: "Budgeting",
   description: "Record payments and compare confirmed spending with monthly limits.",
+  settings: [{ key: "defaultCurrency", kind: "choice", label: "Default currency",
+    options: [...currencies], defaultValue: "CAD" }],
   metrics: currencies.map((unit) => metric(moneyId(unit), "Spending (" + unit + ")", unit)),
   subtypes: [
     {

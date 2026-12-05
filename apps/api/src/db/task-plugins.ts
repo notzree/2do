@@ -9,7 +9,7 @@ import type { FitnessCatalog } from "../core/fitness-catalog.ts";
 import {
 	classificationResults,
 	extractionJobs,
-	installations,
+	installations, pluginSettings, pluginFieldOptions,
 	jobs,
 	subtypes,
 	taskCaptures,
@@ -96,6 +96,30 @@ export class SqliteTaskPluginDatabase {
 	transaction<T>(write: () => T) {
 		return this.db.transaction(write);
 	}
+
+  savedSettings(pluginId: string) {
+    const rows = this.db.select().from(pluginSettings).where(eq(pluginSettings.pluginId, pluginId)).all();
+    return new Map(rows.map(row => [row.key, row.value]));
+  }
+
+  setSetting(pluginId: string, key: string, value: string) {
+    this.db.insert(pluginSettings).values({ pluginId, key, value })
+      .onConflictDoUpdate({ target: [pluginSettings.pluginId, pluginSettings.key], set: { value } }).run();
+  }
+
+  fieldOptions(typeId: string, fieldPath: string) {
+    const t = pluginFieldOptions;
+    return this.db.select({ label: t.label }).from(t).where(and(eq(t.typeId, typeId), eq(t.fieldPath, fieldPath)))
+      .orderBy(t.normalized).all().map(row => row.label);
+  }
+
+  rememberOption(typeId: string, fieldPath: string, label: string) {
+    const normalized = label.normalize("NFKC").toLowerCase();
+    const t = pluginFieldOptions;
+    this.db.insert(t).values({ typeId, fieldPath, normalized, label }).onConflictDoNothing().run();
+    return this.db.select({ label: t.label }).from(t).where(and(eq(t.typeId, typeId),
+      eq(t.fieldPath, fieldPath), eq(t.normalized, normalized))).get()!.label;
+  }
 
 	installations() {
 		return new Map(

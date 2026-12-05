@@ -20,6 +20,7 @@ const effects: Record<string, InboxEffect> = {
   writeTaskSubtype: "local-edit",
   setTaskPromptSkipped: "local-edit",
   carryOverTasks: "local-edit",
+  setTaskPluginSetting: "settings",
   setTaskPluginEnabled: "settings",
   setCarryoverSettings: "settings",
   setReportSettings: "settings",

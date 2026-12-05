@@ -29,6 +29,8 @@ const surfaces: Surface[] = [
     key: ["taskId", "typeId"],
     value: "json_object('data',json(@.document),'source',@.source)",
   },
+  { table: "plugin_setting", key: ["pluginId", "key"], value: "json_object('value',@.value)" },
+  { table: "plugin_field_option", key: ["typeId", "fieldPath", "normalized"], value: "json_object('label',@.label)" },
   { table: "task_plugin_install", key: ["id"], value: "json_object('enabled',json('true'))" },
   {
     table: "task_prompt_skip",
@@ -61,7 +63,7 @@ const surfaces: Surface[] = [
     value: "json_object('published',json('true'),'origin',@.origin)",
   },
 ];
-const diffSchemaVersion = 5;
+const diffSchemaVersion = 6;
 export function installChangeCapture(storage: DurableObjectStorage) {
   const triggerCount = storage.sql
     .exec<{ n: number }>("SELECT count(*) AS n FROM sqlite_master WHERE type='trigger' AND name LIKE 'agent_diff_%'")

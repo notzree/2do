@@ -1,8 +1,9 @@
+import { SuggestedInput } from "./suggested-input.tsx";
 import { useMutation } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { TaskPluginInstallation } from "@2do/api/task-plugins";
 import { notebookCommands } from "./commands.ts";
-import { setTaskPluginEnabled, useTaskPlugins } from "./task-plugin-api.ts";
+import { setTaskPluginEnabled, setTaskPluginSetting, useTaskPlugins } from "./task-plugin-api.ts";
 import { TaskTypeIcon } from "./task-type-icon.tsx";
 import { FitnessCatalogSettings } from "./fitness-catalog-settings.tsx";
 
@@ -88,6 +89,21 @@ function SubtypeCapabilities({ subtype, commands }: { subtype: Subtype; commands
   );
 }
 
+function PluginPreference({ setting, busy, save }: {
+  setting: NonNullable<TaskPluginInstallation["settings"]>[number];
+  busy: boolean; save: (value: string) => void;
+}) {
+  const [draft, setDraft] = useState<string>();
+  const value = draft ?? setting.value;
+  return <form className="plugin-preference" onSubmit={e => { e.preventDefault(); save(value); }}>
+    <label>{setting.label}
+      <SuggestedInput options={setting.options} required value={value} disabled={busy}
+        onChange={e => setDraft(e.target.value)} />
+    </label>
+    <button type="submit" disabled={busy || value === setting.value}>Save</button>
+  </form>;
+}
+
 function PluginSetting({
   plugin,
   catalog,
@@ -97,12 +113,14 @@ function PluginSetting({
 }: {
   plugin: TaskPluginInstallation;
   catalog: TaskPluginInstallation[];
-  openGoals?: () => void;
+  openGoals?: (daily?: boolean) => void;
   children?: ReactNode;
   update: (value: TaskPluginInstallation) => void;
 }) {
-  const toggle = useMutation({
-    mutationFn: (enabled: boolean) => setTaskPluginEnabled(plugin.id, enabled),
+  const change = useMutation({
+    mutationFn: (input: {enabled: boolean} | {key: string; value: string}) =>
+      "enabled" in input ? setTaskPluginEnabled(plugin.id, input.enabled)
+        : setTaskPluginSetting(plugin.id, input.key, input.value),
     onSuccess: update,
   });
   // Preview the exact shortcut that will be available if this plugin is enabled.
@@ -126,17 +144,19 @@ function PluginSetting({
             type="checkbox"
             aria-label={"Enable " + plugin.label}
             checked={plugin.enabled}
-            disabled={toggle.isPending}
-            onChange={(e) => toggle.mutate(e.currentTarget.checked)}
+            disabled={change.isPending}
+            onChange={(e) => change.mutate({enabled: e.currentTarget.checked})}
           />
           <span aria-hidden="true" />
         </label>
       </div>
-      {toggle.error && (
+      {change.error && (
         <p className="error" role="alert">
-          {toggle.error.message}
+          {change.error.message}
         </p>
       )}
+      {plugin.settings?.map(setting => <PluginPreference key={setting.key + "/" + setting.value}
+        busy={change.isPending} setting={setting} save={value => change.mutate({key: setting.key, value})} />)}
       {children}
       {plugin.subtypes.map((subtype) => (
         <SubtypeCapabilities
@@ -147,7 +167,7 @@ function PluginSetting({
       ))}
       {!!plugin.goalSubtypes?.length && <section className="plugin-metrics"><h3>Goal types</h3>
         <ul>{plugin.goalSubtypes.map(type=><li key={type.id}>{type.label}</li>)}</ul>
-        {plugin.enabled && openGoals && <button onClick={openGoals}>Manage goals</button>}
+        {plugin.enabled && openGoals && <button onClick={() => openGoals()}>Manage goals</button>}
       </section>}
       {!!metrics?.length && (
         <section className="plugin-metrics">
@@ -161,7 +181,7 @@ function PluginSetting({
             ))}
           </ul>
           {plugin.enabled && openGoals && (
-            <button type="button" className="plugin-goals" onClick={openGoals}>
+            <button type="button" className="plugin-goals" onClick={() => openGoals(true)}>
               Manage daily goals
             </button>
           )}
@@ -214,7 +234,7 @@ function PluginSetting({
   );
 }
 
-export function PluginSettings({ openGoals }: { openGoals?: () => void }) {
+export function PluginSettings({ openGoals }: { openGoals?: (daily?: boolean) => void }) {
   const { plugins, error, retry, update } = useTaskPlugins();
   return (
     <>

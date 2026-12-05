@@ -16,6 +16,7 @@ export const commands = [
   { id: "week", name: "Open Week", key: "w" },
   {id:"backlog",name:"Open Backlog",key:"u"},
   {id:"overview",name:"Open Overview",key:"v"},
+  { id: "goals", name: "Open Goals", key: "o" },
   { id: "calendar", name: "Open Month", key: "c" },
   { id: "nextDay", name: nextPeriods.nextDay, key: "d" },
   { id: "previousDay", name: previousPeriods.previousDay, key: "h" },

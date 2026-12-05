@@ -1,3 +1,4 @@
+import { SuggestedInput } from "./suggested-input.tsx";
 import { taskPollInterval } from "./task-polling.ts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, queryClient } from "./query.ts";
@@ -108,9 +109,11 @@ function SubtypeEditor({
                   <small className="field-help">One item per line</small>
                 </>
               ) : field.kind === "choice" ? (
-                <select disabled={busy} value={value} onChange={e=>onChange(name,e.target.value)}>
-                  <option value="">Unspecified</option>{field.options.map(v=><option key={v}>{v}</option>)}
-                </select>
+                <SuggestedInput disabled={busy} options={field.options} value={value} onChange={e=>onChange(name,e.target.value)} />
+              ) : field.kind === "text" && field.suggestions ? (
+                <SuggestedInput disabled={busy} options={field.suggestions} custom maxLength={field.maxLength}
+                  value={value} placeholder={"Choose or add " + field.label.toLowerCase() + "…"}
+                  onChange={e=>onChange(name,e.target.value)} />
               ) : field.kind === "text" ? (
                 <TextInput disabled={busy} placeholder={compact ? "Add value…" : undefined} maxLength={field.maxLength} value={value} onChange={e=>onChange(name,e.target.value)} />
               ) : (

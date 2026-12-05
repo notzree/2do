@@ -3,6 +3,7 @@ import * as v from "valibot";
 export const navigationCommands = [
   "backlog",
   "overview",
+  "goals",
   "week",
   "calendar",
   "nextDay",

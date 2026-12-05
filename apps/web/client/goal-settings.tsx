@@ -281,10 +281,10 @@ function GoalList({ goals, edit }: { goals: Goal[]; edit: (goal: Goal) => void }
 	);
 }
 
-export function GoalSettings({ openPlugins }: { openPlugins: () => void }) {
-	return <><PlannerGoalPanel/><DailyGoalSettings openPlugins={openPlugins}/></>;
+export function GoalsPage({ openPlugins }: { openPlugins: () => void }) {
+	return <main className="goals-page" tabIndex={-1}><PlannerGoalPanel dailyTargets={<DailyGoalSettings openPlugins={openPlugins} />} /></main>;
 }
-function DailyGoalSettings({ openPlugins }: { openPlugins: () => void }) {
+export function DailyGoalSettings({ openPlugins }: { openPlugins: () => void }) {
 	const settings = useReportSettings();
 	const metrics = useQuery(metricsQuery);
 	const goals = useQuery(goalsQuery);
@@ -310,7 +310,6 @@ function DailyGoalSettings({ openPlugins }: { openPlugins: () => void }) {
 	const available = metrics.data.length > 0;
 	return (
 		<>
-			<ZoneEditor key={zone} initial={zone} />
 			<section className="goal-settings">
 				<div className="section-head">
 					<h2>Daily goals</h2>
@@ -329,6 +328,7 @@ function DailyGoalSettings({ openPlugins }: { openPlugins: () => void }) {
 					</p>
 				)}
 			</section>
+			<details className="goal-zone"><summary>Reporting time zone · {zone}</summary><ZoneEditor key={zone} initial={zone} /></details>
 			{editing && available && (
 				<GoalEditor
 					goal={editing === "create" ? undefined : editing}

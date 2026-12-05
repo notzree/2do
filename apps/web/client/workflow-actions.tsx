@@ -1,3 +1,4 @@
+import { SuggestedInput } from "./suggested-input.tsx";
 import { useMutation } from "@tanstack/react-query";
 import { ArrowRight, Clock3 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -118,12 +119,7 @@ function WorkflowInput({
     <label>
       {field.label}
       {field.kind === "choice" ? (
-        <select {...props} onChange={(e) => change(e.currentTarget.value)}>
-          <option value="">Choose…</option>
-          {field.options.map((option) => (
-            <option key={option}>{option}</option>
-          ))}
-        </select>
+        <SuggestedInput {...props} options={field.options} onChange={e => change(e.currentTarget.value)} />
       ) : field.kind === "text" ? (
         <textarea
           {...props}

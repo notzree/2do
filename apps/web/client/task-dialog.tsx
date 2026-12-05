@@ -1,3 +1,4 @@
+import { Subtasks } from "./subtasks.tsx";
 import {ItemPlanning} from "./planning-items.tsx";
 import { ItemDescription } from "./item-description.tsx";
 import { PlannerDatePicker } from "./planner-date-picker.tsx";
@@ -8,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, FileText, GitBranch, Mail, PanelRight, PencilLine, Shapes, X } from "lucide-react";
 import { taskCapture } from "@2do/api/notebook";
 import { kind, type Task, type Plan } from "@2do/api/plan";
-import { dayKey, scheduleStart, timeRange } from "./calendar.ts";
+import { scheduleStart, timeRange } from "./calendar.ts";
 import { DependencyGraph } from "./graph.tsx";
 import type { Mutate } from "./use-plan.ts";
 import { api } from "./query.ts";
@@ -263,8 +264,7 @@ export function TaskInspector({
   error: string;
   day: string;
 }) {
-  const [sub, setSub] = useState(""),
-    [prereq, setPrereq] = useState("");
+  const [prereq, setPrereq] = useState("");
   const before = new Set(plan.edges.filter((e) => e.to === task.id).map((e) => e.from));
   const taskTitles = new Map(plan.tasks.map(t => [t.id, t.title]));
   const prompts = useInspectorPrompts(task.id);
@@ -353,42 +353,7 @@ export function TaskInspector({
           </InspectorSection>
           {task.schedule?.type === "fixed" && <ProposeTime task={task} />}
           <InspectorSection title="Relationships" icon={GitBranch} count={children.length + before.size}>
-            <h3>Subtasks</h3>
-            {children.map((t) => (
-              <button className="relation" key={t.id} onClick={() => select(t.id)}>
-                {t.completed ? "✓ " : ""}
-                {t.title} ›
-              </button>
-            ))}
-            <form
-              className="inline-form"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (
-                  await mutate.createTask({
-                    title: sub,
-                    parentId: task.id,
-                    titleContext: {
-                      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-                      defaultDate: task.schedule?.type === "day" ? task.schedule.date
-                        : task.schedule ? dayKey(new Date(task.schedule.start)) : undefined,
-                    },
-                  })
-                )
-                  setSub("");
-              }}
-            >
-              <input
-                aria-label="Subtask title"
-                placeholder="Subtask title"
-                value={sub}
-                maxLength={240}
-                onChange={(e) => setSub(e.target.value)}
-              />
-              <button type="submit" disabled={busy || !sub.trim()}>
-                Add subtask
-              </button>
-            </form>
+            <Subtasks key={task.id} parent={task} tasks={children} mutate={mutate} busy={busy} inspect={child => select(child.id)} />
             {plan.edges.some(edge=>edge.from===task.id) && <><h3>Unblocks</h3>{plan.edges.filter(edge=>edge.from===task.id).map(edge=><button type="button" className="relation" key={edge.to} onClick={()=>select(edge.to)}>{taskTitles.get(edge.to)}</button>)}</>}
             <h3>Prerequisites</h3>
             {Array.from(before, (id) => (
