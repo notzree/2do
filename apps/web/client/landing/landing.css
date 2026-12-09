@@ -10,44 +10,64 @@ body:has(.field-guide) { margin: 0; background: #10130e; }
   --ground: #10130e;
   --paper: #f0f0e4;
   --lichen: #d1e5a5;
-  --edge: clamp(1.25rem, 4vw, 4.5rem);
+  container-type: inline-size;
+  --edge: max(1.25rem, 4cqi, calc((100cqi - 80rem) / 2));
   --nav-y: clamp(1rem, 2.3vh, 1.65rem);
   --notebook-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
-  --brand-size: min(20vw, 26svh);
+  --brand-size: min(22vw, 35svh);
   color: var(--paper);
   background: var(--ground);
   font: 400 1rem/1.5 system-ui, sans-serif;
 }
 .field-guide *, .field-guide *::before, .field-guide *::after { box-sizing: border-box; }
 .field-guide :is(h1,h2,p,figure,dl,dd) { margin: 0; }
-.field-guide a { color: inherit; text-decoration: none; }
+.field-guide a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .22em;
+  text-decoration-color: color-mix(in srgb, currentColor 65%, transparent);
+}
+.field-guide a:hover, .field-guide a:focus-visible { text-decoration-color: currentColor; }
+.field-guide .cover-home { text-decoration: none; }
 .field-guide a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 .field-guide ::selection { background: var(--lichen); color: var(--ground); }
 .field-skip { position: absolute; z-index: 3; top: .5rem; left: .5rem; padding: .6rem 1rem; background: var(--ground); }
 .field-skip:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 
+.bonsai-track { position: relative; }
+.bonsai-anchor { position: absolute; top: 0; }
 .bonsai-stage {
-  position: relative; isolation: isolate; overflow: hidden;
-  height: clamp(22rem, 64svh, 40rem); background: var(--ground);
+  position: sticky; top: 0; isolation: isolate; overflow: hidden;
+  height: 100svh; background: var(--ground);
 }
-.bonsai-reveal { position: absolute; inset: 0; background: #1a2117; }
-.bonsai-reveal img { display: block; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: screen; }
+.bonsai-reveal {
+  display: grid; place-items: center;
+  position: absolute; inset: 0; background: #1a2117;
+}
+.bonsai-reveal img {
+  display: block; width: min(calc(100% - 2 * var(--edge)), calc(150svh - 13.5rem));
+  height: auto; mix-blend-mode: screen;
+}
 .cover-intro {
-  position: absolute; inset: auto 0 0; padding: .7rem var(--edge);
-  display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem;
-  background: var(--ground); flex-wrap: wrap;
+  position: absolute; bottom: var(--nav-y); inset-inline: var(--edge);
+  display: flex; align-items: baseline; justify-content: space-between; gap: .25rem 1rem;
 }
-.cover-intro a { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; color: var(--lichen); }
-.cover-account a:hover, .cover-intro a:hover, .field-footer a:hover { text-decoration: underline; text-underline-offset: .25em; }
+.cover-account, .cover-intro, .cover-enter { font: .875rem/1.5 system-ui, sans-serif; }
+.cover-intro a, .cover-enter {
+  display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem;
+}
+.cover-enter { display: none; }
 
 .cover-header { position: absolute; inset: 0 0 auto; pointer-events: none; }
 .cover-header h1 { font: inherit; }
 .cover-home {
   --ink: var(--paper);
   --brand-surface: var(--ground);
+  --dock-y: calc(var(--nav-y) + (2.75rem - var(--dock-height, 2rem)) / 2);
   position: absolute; left: 0; top: 0; display: flex; width: max-content;
   transform-origin: top left;
-  transform: translate(var(--edge), var(--nav-y)) scale(var(--dock-scale, .12));
+  transform: translate(var(--edge), var(--dock-y)) scale(var(--dock-scale, .12));
   pointer-events: auto;
 }
 .cover-home .notebook-brand { gap: .13em; font-size: var(--brand-size); line-height: 1; }
@@ -59,37 +79,60 @@ body:has(.field-guide) { margin: 0; background: #10130e; }
 }
 .wordmark-opening { display: inline-block; width: 0; height: 1ex; vertical-align: baseline; }
 .cover-account {
-  position: absolute; right: var(--edge); top: calc(var(--nav-y) - .35rem);
-  display: flex; align-items: center; gap: .9rem; pointer-events: auto;
-  font-size: .95rem;
+  position: absolute; right: var(--edge); top: var(--nav-y);
+  display: flex; align-items: center; gap: 1.25rem; pointer-events: auto;
 }
 .cover-account a { display: inline-flex; align-items: center; min-height: 2.75rem; }
-.cover-account .cover-signup { color: var(--ground); background: var(--lichen); padding-inline: 1rem; border-radius: .35rem; }
 @media (prefers-reduced-motion: no-preference) {
+  html:has(.field-guide) { scroll-behavior: smooth; }
+  .bonsai-track { --travel: 78svh; height: calc(110svh + var(--travel)); }
+  .bonsai-anchor { top: var(--travel); }
+  .cover-enter {
+    position: absolute; bottom: var(--nav-y); left: 50%; transform: translateX(-50%);
+    display: inline-flex; white-space: nowrap;
+  }
+  .bonsai-reveal, .bonsai-reveal img, .cover-home, .cover-intro, .cover-enter {
+    animation: 1s linear var(--scroll-delay, 0s) both paused;
+  }
+  .bonsai-reveal { animation-name: bonsai-open; }
+  .bonsai-reveal img { animation-name: pine-center; }
+  .cover-home { animation-name: wordmark-dock; }
+  .cover-intro { animation-name: features-appear; }
+  .cover-enter { animation-name: enter-disappear; }
   @supports (animation-timeline: scroll()) {
-    .bonsai-reveal, .cover-home {
-      animation: auto linear both;
+    .bonsai-reveal, .bonsai-reveal img, .cover-home, .cover-intro, .cover-enter {
+      animation-delay: 0s; animation-play-state: running;
       animation-timeline: scroll(root block);
-      animation-range: 0px 30svh;
+      animation-range: 0px var(--travel);
     }
-    .bonsai-reveal { animation-name: bonsai-open; }
-    .cover-home { animation-name: wordmark-dock; }
   }
 }
 @keyframes bonsai-open {
   from { clip-path: ellipse(var(--iris-rx, 1rem) var(--iris-ry, 1rem) at var(--iris-x, 50%) var(--iris-y, 50%)); }
   to { clip-path: ellipse(130vmax 130vmax at 50% 50%); }
 }
+/* The opening shows the pine canopy before the whole print comes into view. */
+@keyframes pine-center {
+  from { transform: translate(calc(var(--iris-x) - 50cqi + 10%), calc(var(--iris-y) - 50svh + 22%)); }
+  to { transform: none; }
+}
 @keyframes wordmark-dock {
   from { transform: translate(var(--start-x, 0px), var(--start-y, 0px)) scale(1); }
-  to { transform: translate(var(--edge), var(--nav-y)) scale(var(--dock-scale)); }
+  to { transform: translate(var(--edge), var(--dock-y)) scale(var(--dock-scale)); }
+}
+@keyframes features-appear {
+  0%, 30% { opacity: 0; visibility: hidden; }
+  90%, 100% { opacity: 1; visibility: visible; }
+}
+@keyframes enter-disappear {
+  0% { opacity: 1; visibility: visible; }
+  14%, 100% { opacity: 0; visibility: hidden; }
 }
 
 .field-features { background: var(--paper); color: #21271d; padding: clamp(2.8rem, 6vw, 6rem) var(--edge) 0; }
-.feature-width { max-width: 80rem; margin-inline: auto; }
 .field-features h2 { padding-bottom: 1rem; font: 600 1.2rem/1.4 system-ui, sans-serif; }
 .feature-list > div {
-  display: grid; grid-template-columns: 1fr 1fr; align-items: baseline; gap: 2rem;
+  display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 2rem;
   padding-block: clamp(1.35rem, 3.4vw, 3rem); border-top: 1px solid #b7bcae;
 }
 .feature-list dt { font: 400 clamp(2rem, 3.65vw, 3.8rem)/1.07 "Instrument Serif", Georgia, serif; text-wrap: balance; }
@@ -99,7 +142,8 @@ body:has(.field-guide) { margin: 0; background: #10130e; }
 .field-footer a { padding-block: .65rem; }
 @media (max-width: 40rem) {
   .field-guide { --nav-y: 1.2rem; }
-  .cover-intro { display: block; }
+  .cover-intro { align-items: end; }
+  .cover-intro p { max-width: 25ch; padding-block: .65rem; }
   .cover-account { gap: .7rem; }
   .feature-list > div { grid-template-columns: minmax(0, 1fr); gap: .65rem; }
 }
