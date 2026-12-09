@@ -1,10 +1,10 @@
-// Day editors and scheduled rows are siblings in the rendered notebook.
-// Both entry points must traverse the same stops in the same order.
+// Each editor is one stop between days. Its own Vim handler moves through
+// the blocks inside it, including task references that render subtask rows.
 export function stepNotebookSurface(current: HTMLElement, direction: 1 | -1) {
 	const stops = Array.from(
 		current.closest("main")?.querySelectorAll<HTMLElement>(".ProseMirror, .task-row [data-task]") ??
 			[],
-	).filter((el) => el.getClientRects().length);
+	).filter((el) => !el.parentElement?.closest(".ProseMirror") && el.getClientRects().length);
 	const index = stops.indexOf(current);
 	const next = index >= 0 ? stops[index + direction] : undefined;
 	if (!next) return false;

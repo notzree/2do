@@ -172,31 +172,38 @@ it("backs up one character inside a text block and leaves its first position val
 	expect(normalSelection(TextSelection.create(doc, 1)).from).toBe(1);
 });
 
-it("continues upwards through a standalone row into the preceding editor, then back down", () => {
-	const stops = [true, false, true].map((editor) => ({
+it("crosses editor boundaries in both directions without re-entering embedded subtasks", () => {
+	const stop = (editor: boolean, parentEditor: object | null = null) => ({
+		parentElement: { closest: (selector: string) => selector === ".ProseMirror" ? parentEditor : null },
 		getClientRects: () => [{ height: 20 }],
 		matches: () => editor,
 		focus: vi.fn(),
 		scrollIntoView: vi.fn(),
 		dispatchEvent: vi.fn(),
 		closest: () => ({ querySelectorAll: () => stops }),
-	}));
-	const [before, scheduled, after] = stops;
-	const step = (index: number, dir: 1 | -1) =>
-		stepNotebookSurface(stops[index] as unknown as HTMLElement, dir);
-	expect(step(2, -1)).toBe(true);
+	});
+	const before = stop(true);
+	const child = stop(false, before);
+	const scheduled = stop(false);
+	const after = stop(true);
+	const stops = [before, child, scheduled, after];
+	const step = (current: ReturnType<typeof stop>, dir: 1 | -1) =>
+		stepNotebookSurface(current as unknown as HTMLElement, dir);
+	expect(step(after, -1)).toBe(true);
 	expect(scheduled.focus).toHaveBeenCalledOnce();
-	expect(step(1, -1)).toBe(true);
+	expect(step(scheduled, -1)).toBe(true);
 	expect(before.dispatchEvent).toHaveBeenCalledWith(
 		expect.objectContaining({ type: "notebook-enter", detail: -1 }),
 	);
-	expect(step(0, -1)).toBe(false);
-	expect(step(0, 1)).toBe(true);
+	expect(step(before, -1)).toBe(false);
+	expect(step(before, 1)).toBe(true);
 	expect(scheduled.focus).toHaveBeenCalledTimes(2);
-	expect(step(1, 1)).toBe(true);
+	expect(step(scheduled, 1)).toBe(true);
 	expect(after.dispatchEvent).toHaveBeenCalledWith(
 		expect.objectContaining({ type: "notebook-enter", detail: 1 }),
 	);
+	expect(step(after, 1)).toBe(false);
+	expect(child.focus).not.toHaveBeenCalled();
 });
 
 it("dd on a task requests a planner deletion. Its receipt removes only references to that ID", () => {
