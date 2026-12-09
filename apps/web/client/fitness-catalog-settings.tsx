@@ -128,7 +128,7 @@ export function FitnessCatalogSettings() {
           </select>
         </label>
         {provider === "apple-health" && (
-          <p>Set up mappings for a future Apple Health connection.</p>
+          <p>You can save activity mappings now. Apple Health import is unavailable.</p>
         )}
         <label>
           Tracker activity

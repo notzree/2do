@@ -90,4 +90,8 @@ it("rehydrates flat preferences, saves compatible JSON, and restores defaults af
   await usePreferences.persist.rehydrate();
   expect(usePreferences.getState()).toEqual(defaults);
   expect(setItem).toHaveBeenCalledTimes(2);
+
+  usePreferences.setState({ theme: "nord" });
+  await usePreferences.persist.rehydrate();
+  expect(usePreferences.getState()).toMatchObject({ theme: "nord", mode: "dark" });
 });

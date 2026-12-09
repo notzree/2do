@@ -471,8 +471,8 @@ function EmailPreviewCard({
     onSuccess: (_, payload) => {
       if (payload.decision === "reject") feedback("Email proposal rejected.");
       else if (payload.emailAction === "draft" || preview.mode === "draft" || !preview.allowSend)
-        feedback("Draft queued to save in Gmail.");
-      else feedback("Reply approved and queued to send.");
+        feedback("Waiting to save the draft in Gmail.");
+      else feedback("Reply approved. Waiting to send.");
     },
   });
 

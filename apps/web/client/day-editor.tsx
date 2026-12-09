@@ -639,7 +639,7 @@ function WritingSurface({
 					<Plus size={16} />
 				</button>
 				<small>
-					{vim ? mode : "Editing"} · {uploading ? "Uploading" : status}
+					{uploading ? "Uploading…" : status}
 				</small>
 			</div>
 

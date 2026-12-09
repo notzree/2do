@@ -15,7 +15,7 @@
   background: color-mix(in srgb, var(--paper) 72%, var(--rail));
   border-bottom: 1px solid var(--line);
 }
-.quick-avatar, .quick-chat .chat-empty-symbol {
+.quick-avatar {
   display: grid;
   place-items: center;
   color: var(--accent);
@@ -149,11 +149,6 @@
   white-space: nowrap;
 }
 .quick-chat .chat-latest { bottom: .75rem; background: var(--panel); color: var(--accent); }
-.quick-chat .chat-empty-symbol { width: 3.2rem; height: 3.2rem; margin-bottom: 1rem; border-radius: 1.08rem; }
-.quick-chat .chat-empty h2 { font: 500 1.8rem/1.15 "Baskervville", Georgia, serif; letter-spacing: -.04em; }
-.quick-chat .chat-empty p { max-width: 22ch; line-height: 1.55; }
-.quick-chat .chat-starters { margin-top: 1rem; }
-
 .quick-chat .chat-dock {
   padding: .6rem max(.85rem, env(safe-area-inset-right)) max(.85rem, env(safe-area-inset-bottom)) max(.85rem, env(safe-area-inset-left));
   background: var(--paper);
@@ -249,7 +244,7 @@
   list-style: none;
 }
 .quick-call-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4rem; }
-.quick-call-heading code { font: .72rem/1.45 var(--notebook-mono, monospace); color: var(--ink); }
+.quick-call-heading span { font-size: .8rem; font-weight: 600; }
 .quick-call-heading small, .quick-result > summary { font-size: .7rem; }
 .quick-result { margin-top: .2rem; }
 .quick-actions pre {

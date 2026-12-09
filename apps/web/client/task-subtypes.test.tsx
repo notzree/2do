@@ -158,7 +158,7 @@ it("offers the relevant action for disabled, failed and pending classification",
   expect(renderTypes(false, {})).toContain("Enable plugins");
   expect(renderTypes(true, { classification: "failed" })).toContain("Retry classification");
   const pending = renderTypes(true, { classification: "pending" });
-  expect(pending).toContain("Clef is checking");
+  expect(pending).toContain("Checking task types");
   expect(pending).not.toContain("Classify task");
 });
 
@@ -176,7 +176,7 @@ it("allows classification when all enabled types have manual decisions", () => {
   });
   expect(confirmed).toContain("User-confirmed");
   expect(confirmed).toContain("Classify task");
-  expect(confirmed).not.toContain("Inferred by Clef");
+  expect(confirmed).not.toContain("Detected automatically");
 });
 
 it.each(["manual", "automatic"] as const)(
@@ -245,7 +245,7 @@ it.each(["manual", "automatic"] as const)(
     expect(markup).toContain('aria-label="Add type"');
     expect(markup).toContain('aria-label="Remove Session"');
     expect(markup).not.toContain("Hidden type");
-    expect(markup).toContain(source === "manual" ? "User-confirmed" : "Inferred by Clef");
+    expect(markup).toContain(source === "manual" ? "User-confirmed" : "Detected automatically");
   },
 );
 

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { paths } from "./openapi.d.ts";
 import { api } from "./query.ts";
-import { connectionKey, useConnection } from "./connection-query.ts";
+import { connectionIssue, connectionKey, useConnection } from "./connection-query.ts";
 import { defaultHealthOptions, type HealthOptions, connectorKind, connectorLabels, type ConnectorKind as Kind } from "@2do/api/connectors";
 
 type Status =
@@ -130,6 +130,7 @@ function Connection({ kind }: { kind: Kind }) {
   });
   const status = query.data;
   const health = status?.health ?? defaultHealthOptions;
+  const error = mutation.error?.message ?? query.error?.message ?? connectionIssue(status);
   return (
     <section className="connection-card" id={"connection-" + kind} tabIndex={-1}>
       <h2>{connectorLabels[kind]}</h2>
@@ -197,9 +198,7 @@ function Connection({ kind }: { kind: Kind }) {
           </button>
         )}
       </div>
-      {(mutation.error || query.error || status?.error) && (
-        <p role="alert">{mutation.error?.message ?? query.error?.message ?? status?.error}</p>
-      )}
+      {error && <p role="alert">{error}</p>}
     </section>
   );
 }
@@ -288,7 +287,7 @@ export function EventCalendarLink({
       )}
       {deletion.isSuccess && (
         <small role="status">
-          Deletion queued. Both copies will be removed if they still match.
+          Deletion requested. Both copies will be removed if they still match.
         </small>
       )}
       {deletion.error && <p role="alert">{deletion.error.message}</p>}

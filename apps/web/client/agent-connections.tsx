@@ -11,7 +11,7 @@ import {
   type HealthOptions,
   type MailCapabilities,
 } from "@2do/api/connectors";
-import { connectionKey, useConnection } from "./connection-query.ts";
+import { connectionIssue, connectionKey, useConnection } from "./connection-query.ts";
 import { api } from "./query.ts";
 
 function focusConnection(target: HTMLElement | null) {
@@ -43,13 +43,12 @@ function GmailAgentConnection() {
     onSettled: () => client.invalidateQueries({ queryKey: gmailAgentKey }),
   });
   const status = query.data;
-  const error = change.error?.message ?? query.error?.message ?? status?.error;
+  const error = change.error?.message ?? query.error?.message ?? connectionIssue(status);
   return (
     <section className="connection-card" id="connection-gmail-agent" ref={focusConnection} tabIndex={-1}>
       <h3>Gmail search</h3>
-      <p>Use a separate Google connection to let Copilot search Gmail when you ask in Main.</p>
+      <p>Connect Gmail search to look up messages in Main.</p>
       {status?.account && <p><strong>{status.account}</strong></p>}
-      {status?.configured && status.account && !status.reconnectRequired && <p>Gmail search available in Main.</p>}
       {query.isPending && <p role="status">Checking connection…</p>}
       <div className="connection-actions">
         <button type="button" disabled={!status?.configured || change.isPending} onClick={() => change.mutate("connect")}>
@@ -83,6 +82,7 @@ function GmailTriage() {
   const query = useConnection("gmail");
   const [labelsOpen, setLabelsOpen] = useState(false);
   const status = query.data;
+  const issue = connectionIssue(status);
   const connected = Boolean(status?.account && !status.reconnectRequired);
   const filterConfig: EmailFilterConfig = status?.mailFilterConfig
     ? { ...defaultEmailFilterConfig, ...status.mailFilterConfig }
@@ -168,7 +168,7 @@ function GmailTriage() {
                 onChange={(e) => capabilities.mutate({ ...mailCaps, draft: e.target.checked })}
               />
               <span>
-                <strong>Save Gmail drafts</strong> — let Copilot create unsent threaded drafts (incremental Google permission)
+                <strong>Save Gmail drafts</strong>. Google will ask for permission to create drafts.
               </span>
             </label>
             <label>
@@ -178,7 +178,7 @@ function GmailTriage() {
                 onChange={(e) => capabilities.mutate({ ...mailCaps, send: e.target.checked })}
               />
               <span>
-                <strong>Propose replies to send</strong> — let Copilot prepare replies you review and approve before sending
+                <strong>Propose replies to send</strong>. You review each reply before it’s sent.
               </span>
             </label>
           </fieldset>
@@ -198,7 +198,7 @@ function GmailTriage() {
             ))}
           </fieldset>
           <fieldset disabled={filter.isPending}>
-            <legend>Noise guards</legend>
+            <legend>Messages to skip</legend>
             <label>
               <input
                 type="checkbox"
@@ -267,10 +267,10 @@ function GmailTriage() {
       )}
       {filter.error && <p role="alert">{filter.error.message}</p>}
       {status?.mailAnalysisRetry && <p role="status">
-        {status.mailAnalysisRetry.quota ? "Workers AI reached its daily limit." : "Email analysis is retrying."}
-        {" "}{status.mailAnalysisRetry.pending} queued. Next attempt {new Date(status.mailAnalysisRetry.at).toLocaleString()}.
+        {status.mailAnalysisRetry.quota ? "Email review reached its daily limit." : "Email review is delayed."}
+        {" "}{status.mailAnalysisRetry.pending} {status.mailAnalysisRetry.pending === 1 ? "message" : "messages"} waiting. Next attempt {new Date(status.mailAnalysisRetry.at).toLocaleString()}.
       </p>}
-      {status?.error && <p role="alert">{status.error}</p>}
+      {issue && <p role="alert">{issue}</p>}
       {error && <p role="alert">{error}</p>}
     </section>
   );

@@ -99,9 +99,7 @@
 .overview-summary button span {
   font-size: 0.86rem;
 }
-.overview-summary svg {
-  color: var(--accent);
-}
+.overview-summary button[aria-pressed="true"] { background: var(--soft); }
 .overview-summary button > strong {
   display: block;
   font-size: clamp(1.8rem, 3vw, 2.7rem);
@@ -121,18 +119,6 @@
   margin: 0;
   font-size: 1.12rem;
   letter-spacing: -0.025em;
-}
-.overview-trend,
-.overview-empty {
-  background: color-mix(in srgb, var(--soft) 40%, var(--paper));
-  border: 1px solid var(--line);
-  padding: clamp(0.85rem, 2vw, 1.5rem);
-  border-radius: 0.55rem;
-}
-.overview-trend-head p {
-  margin: 0 0 0.25rem;
-  color: var(--muted);
-  font-size: 0.8rem;
 }
 .overview-total {
   font-size: 1.45rem;
@@ -252,18 +238,10 @@
   transform: rotate(90deg);
 }
 .overview-empty {
-  padding-block: 2rem;
-}
-.overview-empty > svg {
-  color: var(--accent);
-  margin-bottom: 0.8rem;
-}
-.overview-empty p {
-  font-size: 0.9rem;
-  color: var(--muted);
-  max-width: 36ch;
+  padding-block: 1rem;
 }
 .overview-empty a {
+  margin-top: .5rem;
   font-size: 0.85rem;
   font-weight: 600;
 }

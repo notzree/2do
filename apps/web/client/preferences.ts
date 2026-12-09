@@ -85,6 +85,8 @@ export function readPreferences(): Preferences {
   try {
     const stored = localStorage.getItem(storageKey);
     const value = { ...(stored ? JSON.parse(stored) : {}) };
+    // Theme-only snapshots from the original picker followed the device color mode.
+    const fallbackMode = themes.some(theme => theme.id === value.theme) ? "system" : defaults.mode;
     for (const field of preferenceFields) {
       const encoded = localStorage.getItem(preferenceFieldKey(field));
       if (encoded != null) value[field] = JSON.parse(encoded);
@@ -94,7 +96,7 @@ export function readPreferences(): Preferences {
     return {
       theme: selectedTheme?.id ?? defaults.theme,
       mode: mode === "system" || mode === "light" || mode === "dark"
-        ? mode : selectedTheme ? "system" : defaults.mode,
+        ? mode : fallbackMode,
       weekStart: value?.weekStart === 1 ? 1 : 0,
       keysEnabled:
         typeof value?.keysEnabled === "boolean"

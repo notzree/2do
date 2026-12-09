@@ -33,7 +33,7 @@ it("keeps each workflow status in the pill for its own type", () => {
     ],
   }]]);
   const markup = renderToStaticMarkup(
-    <WeekTaskHints hints={{ summaries, failed: [], status: "Ready" }}>
+    <WeekTaskHints hints={{ summaries, failed: [] }}>
       <TaskHints task={task} update={async () => true} busy={false} title={task.title} inspect={() => {}} />
     </WeekTaskHints>,
   );

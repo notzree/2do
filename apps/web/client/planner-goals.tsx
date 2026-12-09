@@ -14,7 +14,7 @@ import { plannerGoalsQuery } from "./planner-goal-query.ts";
 import { api, planKey } from "./query.ts";
 import { useTaskPlugins } from "./task-plugin-api.ts";
 import { Modal } from "./modal.tsx";
-import { CalendarDays, Check, ChevronRight, Circle, Flag, ListChecks, Plus, Target } from "lucide-react";
+import { CalendarDays, ChevronRight, Plus, Target } from "lucide-react";
 import { InspectorSection } from "./inspector-section.tsx";
 import { PlannerDatePicker } from "./planner-date-picker.tsx";
 import { PlannerMonthPicker } from "./planner-month-picker.tsx";
@@ -70,7 +70,7 @@ function GoalRulePicker({ types, selected: typeId, select }: {
   return (<fieldset className="goal-rules">
           <legend>How will you track progress?</legend>
           {[
-            {id: "", label: "Personal judgment", detail: "Check in and mark it achieved when you’re ready."},
+            {id: "", label: "Manual check-ins", detail: "Check in and mark it achieved when you’re ready."},
             {id: "measurement", label: "Measured target", detail: "Record results against a number you choose."},
             ...(types.length ? [{ id: type?.id ?? types[0].id, label: "Plugin activity", detail: "Use activity recorded by an enabled plugin." }] : []),
             ...(typeId && typeId !== "measurement" && !type ? [{id: typeId, label: typeId + " (unavailable)", detail: ""}] : []),
@@ -266,7 +266,7 @@ function GoalInspector({ goal, edit }: { goal: PlannerGoal; edit: () => void }) 
         <p>
           {progress.error?.message ??
             progress.data?.label ??
-            (progress.isPending ? "Loading progress…" : "No rule data available")}
+            (progress.isPending ? "Loading progress…" : "No progress recorded")}
         </p>
       )}
       {goal.measurement && <GoalResults goal={goal} />}
@@ -405,23 +405,21 @@ export function PlannerGoalPanel({ dailyTargets }: {dailyTargets: ReactNode}) {
       {tab === "Daily targets" ? dailyTargets : <>
         {goals.error && <p className="error" role="alert">{goals.error.message} <button onClick={() => goals.refetch()}>Retry</button></p>}
         {goals.isPending && <p role="status">Loading goals…</p>}
-        {visible?.length === 0 && <div className="goals-empty"><Flag size={26} />
+        {visible?.length === 0 && <div className="goals-empty">
           <h2>{tab === "Active" ? "No active goals yet" : "No achieved goals yet"}</h2>
-          <p>{tab === "Active" ? "Create a goal to track an outcome you care about." : "Goals you complete will appear here."}</p>
         </div>}
         {visible?.map(g => (
           <article key={g.id} className="goal-entry">
             <button className="goal-summary" aria-expanded={expanded === g.id}
               onClick={() => setExpanded(expanded === g.id ? "" : g.id)}>
-              <span className="goal-symbol">{g.achieved ? <Check size={17} /> : <Target size={17} />}</span>
               <span className="goal-summary-copy"><strong>{g.title}</strong>
-                <span>{g.progress?.label ?? (g.subtype ? "Enable the plugin to see progress" : g.dailyMetric ? "Daily target" : g.measurement ? "Measured target" : "Personal judgment")}</span>
+                <span>{g.progress?.label ?? (g.subtype ? "Enable the plugin to see progress" : g.dailyMetric ? "Daily target" : g.measurement ? "Measured target" : "Manual check-ins")}</span>
               </span><ChevronRight size={16} className="goal-chevron" />
             </button>
             {(g.targetDate || g.nextCheckIn || g.links.length > 0) && <div className="goal-meta">
-              {g.nextCheckIn && <span><Circle size={12} /> Check in {g.nextCheckIn}</span>}
-              {g.targetDate && <span><CalendarDays size={13} /> Due {g.targetDate}</span>}
-              {g.links.length > 0 && <span><ListChecks size={14}/>{g.links.filter(link => link.completed).length}/{g.links.length} tasks</span>}
+              {g.nextCheckIn && <span>Check in {g.nextCheckIn}</span>}
+              {g.targetDate && <span>Due {g.targetDate}</span>}
+              {g.links.length > 0 && <span>{g.links.filter(link => link.completed).length}/{g.links.length} tasks</span>}
             </div>}
             {expanded === g.id && <GoalInspector goal={g} edit={() => setEditing(g)} />}
           </article>

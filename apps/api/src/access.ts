@@ -71,7 +71,7 @@ export function appendCookies(target: Headers, bag?: HeadersBag) {
 export async function plannerSession(request: Request, env: AuthBindings, headers: Headers): Promise<PlannerSession | Response> {
   if (useLocalPlanner(request, env)) return { identity: "dev:local", expires: null };
   const kit = workosAuth(env);
-  if (!kit) return Response.json({ error: "WorkOS sign-in is not configured." }, { status: 503 });
+  if (!kit) return Response.json({ error: "Sign-in is currently unavailable." }, { status: 503 });
   const { auth, refreshedSessionData } = await kit.service.withAuth(request);
   const claims = auth.user && auth.claims;
   if (!auth.user || !claims || claims.sub !== auth.user.id || claims.client_id !== kit.config.clientId ||

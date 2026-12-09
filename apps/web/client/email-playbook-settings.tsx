@@ -160,7 +160,7 @@ function RuleEditorForm({
         />
       </label>
       <label>
-        Topic or semantic condition (optional, evaluated in Tier 1 Clef)
+        Topic to match (optional)
         <input
           value={semanticCondition}
           onChange={(e) => setSemanticCondition(e.target.value)}
@@ -299,20 +299,19 @@ export function EmailPlaybookSettings() {
     upsert.error ?? remove.error ?? mute.error ?? unmute.error ?? dismissSuggestion.error ?? query.error;
 
   return (
-    <section aria-labelledby="email-playbook" id="email-playbook" className="connection-card">
+    <section aria-labelledby="email-playbook" className="connection-card">
       <div className="email-playbook-head">
         <div>
           <h2 id="email-playbook">Email Playbook</h2>
           <p>
-            Structured rules and muted senders stored in Memory. Deterministic rules and muted senders
-            run before AI inference; semantic conditions run in the fast classifier.
+            Choose which emails reach Main, go into a digest, or stay quiet.
           </p>
         </div>
         <div className="connection-actions">
           <HandlingChatLink event="email.received">Tell Main how to handle email</HandlingChatLink>
           {!adding && (
             <button type="button" disabled={busy || !playbook} onClick={() => { setEditingId(null); setAdding(true); }}>
-              + Add rule
+              Add rule
             </button>
           )}
         </div>
@@ -357,9 +356,9 @@ export function EmailPlaybookSettings() {
 
       {playbook && (
         <div className="email-playbook-rules">
-          <h3>Active rules</h3>
+          <h3>Rules</h3>
           {rules.length === 0 ? (
-            <p>No structured email rules yet. Add a rule above or tell Main what to ignore, digest, or act on.</p>
+            <p>No email rules yet.</p>
           ) : (
             <ul aria-label="Email playbook rules">
               {rules.map((rule) => (
@@ -395,7 +394,7 @@ export function EmailPlaybookSettings() {
                           />
                           <strong>{rule.label}</strong>
                         </label>
-                        <span className="email-rule-badge">{actionLabels[rule.action]}</span>
+                        <span className="email-rule-action">{actionLabels[rule.action]}</span>
                         <small>
                           Priority {rule.priority ?? 50}
                           {(rule.hitCount ?? 0) > 0 ? ` · Matched ${rule.hitCount}×` : ""}
@@ -434,7 +433,7 @@ export function EmailPlaybookSettings() {
       {playbook && (
         <div className="email-muted-senders">
           <h3>Muted senders &amp; domains</h3>
-          <p>Emails from muted addresses or @domains drop immediately before any AI runs.</p>
+          <p>Copilot skips email from these addresses and domains.</p>
           {mutedSenders.length > 0 && (
             <ul className="email-playbook-chips" aria-label="Muted senders">
               {mutedSenders.map((sender) => (

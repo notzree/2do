@@ -24,7 +24,7 @@ export function WeekTaskHints({
   children,
   showErrors = true,
 }: {
-  hints: Pick<ReturnType<typeof usePlannerTaskHints>, "summaries" | "failed" | "status">;
+  hints: Pick<ReturnType<typeof usePlannerTaskHints>, "summaries" | "failed">;
   children: ReactNode;
   showErrors?: boolean;
 }) {
@@ -209,7 +209,7 @@ export function TaskHints({
             </button>
           ))}
           {summary?.classification === "pending" && (
-            <span className="hint-pending" role="status" title="Clef is classifying this task">
+            <span className="hint-pending" role="status" title="Checking task types">
               <span aria-hidden="true" />
               Classifying
             </span>

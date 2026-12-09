@@ -4,11 +4,9 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "re
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import {
   Activity,
-  Check,
   ChevronRight,
   CircleDot,
   Clock3,
-  FolderOpen,
   GitBranch,
   MoreHorizontal,
   Plus,
@@ -173,8 +171,7 @@ function ListView({ all, chats }: { all: boolean; chats: SideChat[] }) {
             ))}
       {result.isSuccess && !result.data.pages[0]?.items.length && (
         <div className="agents-empty">
-          <Check />
-          <h2>{all ? "No activity yet" : q ? "No matching requests" : "You’re all caught up"}</h2>
+          <h2>{all ? "No activity yet" : q ? "No matching requests" : "Nothing needs your attention"}</h2>
         </div>
       )}
       {result.hasNextPage && (
@@ -206,15 +203,11 @@ function ChatDirectory({ chats, archived }: { chats: SideChat[]; archived: boole
       </label>
       {rows.map((chat) => (
         <Jump key={chat.id} to={chatLocation(chat.id)} className="agent-list-row">
-          <span className="activity-symbol">
-            <GitBranch />
-          </span>
-          <span>
+          <span className="agent-list-copy">
             <strong>{chat.title}</strong>
-            <small>
-              {chat.branch ? "Branched from Main chat" : "Independent conversation"}
-              {chat.needsAttention ? " · " + chat.needsAttention + " pending" : ""}
-            </small>
+            {(chat.branch || !!chat.needsAttention) && <small>
+              {[chat.branch && "Branched from Main chat", chat.needsAttention && chat.needsAttention + " pending"].filter(Boolean).join(" · ")}
+            </small>}
           </span>
           <time>
             {dateTime(
@@ -226,11 +219,9 @@ function ChatDirectory({ chats, archived }: { chats: SideChat[]; archived: boole
       ))}
       {!rows.length && (
         <div className="agents-empty">
-          <FolderOpen />
           <h2>
             {q ? "No matching conversations" : archived ? "No archived chats" : "No side chats yet"}
           </h2>
-          {!archived && !q && <button onClick={newSideChat}>Start a side chat</button>}
         </div>
       )}
     </div>
@@ -387,7 +378,7 @@ function ResolveItem({ id, action }: { id: string; action?: AgentLocation["actio
     if (item.data)
       openAgents(chatLocation(item.data.conversation ?? "me", { item: id, action }), true);
   }, [id, action, item.data]);
-  return <p role="status">{item.error?.message ?? "Opening workspace decision…"}</p>;
+  return <p role="status">{item.error?.message ?? "Opening conversation…"}</p>;
 }
 export function AgentsWorkspaceView({
   route,
@@ -518,7 +509,7 @@ export function AgentsWorkspaceView({
     <main ref={root} className="agents-workspace" aria-label="Agents" tabIndex={-1}>
       <header className="notebook-top">
         <nav className="notebook-crumb agent-sections" aria-label="Agents navigation">
-          <span><Sparkles size={14} aria-hidden="true" />Agent</span>
+          <span>Agent</span>
           {nav.map(({ page, label }) => (
             <Jump key={page} to={{ page }}
               current={page === route.page ||
@@ -535,7 +526,7 @@ export function AgentsWorkspaceView({
             <h1>{title}</h1>
             {route.page === "chat" && chat && (
               <small>
-                <GitBranch size={13} /> Independent context · Created{" "}
+                Created{" "}
                 {new Date(chat.createdAt).toLocaleDateString(undefined, {
                   month: "short",
                   day: "numeric",

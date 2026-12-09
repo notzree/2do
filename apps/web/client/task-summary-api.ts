@@ -86,7 +86,7 @@ function hintStatus(summaries: TaskSummary[], unavailable: boolean, loading: boo
   const pending = summaries.filter(summary => summary.classification === "pending").length;
   if (pending) return `Classifying ${pending} ${pending === 1 ? "task" : "tasks"}`;
   if (summaries.some(summary => summary.classification === "failed")) return "Classification failed";
-  return loading ? "Checking hints" : "Ready";
+  return loading ? "Checking hints" : undefined;
 }
 
 function summaryBatches(ids: string[]) {

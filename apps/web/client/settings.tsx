@@ -7,7 +7,6 @@ import {
   Monitor,
   Moon,
   RotateCcw,
-  Settings2,
   Sun,
 } from "lucide-react";
 import {
@@ -54,28 +53,24 @@ function WorkspaceSettingsSection({section,navigate}:Pick<Props,"section"|"navig
 export function Settings({ prefs, change, section, navigate }: Props) {
   return (
     <main className="notebook-main settings-main" tabIndex={-1}>
-      <div className="notebook-top">
-        <span>
-          <Settings2 size={15} /> Workspace settings
-        </span>
-      </div>
       <div className="settings-paper">
-        <h1>Settings</h1>
-        <form action="/auth/logout" method="post" onSubmit={async (event) => {
-          event.preventDefault();
-          const form = event.currentTarget;
-          try { await rememberPushScope(""); } finally { form.submit(); }
-        }}>
-          <button type="submit">Sign out</button>
-        </form>
+        <div className="settings-heading">
+          <h1>Settings</h1>
+          <form action="/auth/logout" method="post" onSubmit={async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            try { await rememberPushScope(""); } finally { form.submit(); }
+          }}>
+            <button type="submit">Sign out</button>
+          </form>
+        </div>
         <nav className="settings-nav" aria-label="Settings sections">
-          {sections.map(({ id, title, Icon }) => (
+          {sections.map(({ id, title }) => (
             <button
               key={id}
               aria-current={section === id ? "page" : undefined}
               onClick={() => navigate(id)}
             >
-              <Icon size={16} />
               {title}
             </button>
           ))}
@@ -85,7 +80,6 @@ export function Settings({ prefs, change, section, navigate }: Props) {
             <section className="setting-row">
               <div>
                 <h2>Color mode</h2>
-                <p>Use a light or dark palette, or follow your device.</p>
               </div>
               <div className="segments" role="group" aria-label="Color mode">
                 {modes.map(({ id, label, Icon }) => (
@@ -102,7 +96,6 @@ export function Settings({ prefs, change, section, navigate }: Props) {
             </section>
             <section className="theme-library">
               <h2>Color theme</h2>
-              <p>Choose a palette for your notebook and workspace.</p>
               <div className="theme-grid" role="group" aria-label="Color theme">
                 {themes.map((theme) => (
                   <button
@@ -113,8 +106,7 @@ export function Settings({ prefs, change, section, navigate }: Props) {
                     onClick={() => change({ theme: theme.id })}
                   >
                     <span className="theme-cover" data-palette={theme.id} aria-hidden="true">
-                      <span className="cover-type">Aa</span>
-                      <span className="cover-pattern" />
+                      <i /><i /><i />
                     </span>
                     <span className="theme-caption">
                       <span>

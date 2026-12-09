@@ -146,19 +146,14 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.5rem;
-	padding: 0.55rem 0.7rem;
-	margin-bottom: 0.55rem;
-	border: 1px solid var(--line);
-	border-radius: 0.4rem;
-	background: var(--rail);
+	padding-block: .55rem;
+	margin-bottom: .55rem;
 	font-size: 0.82rem;
 }
 .email-preview-card {
 	margin: 0.65rem 0;
-	padding: 0.75rem;
-	border: 1px solid var(--line);
-	border-radius: 0.45rem;
-	background: var(--paper);
+	padding-block: .75rem;
+	border-block: 1px solid var(--line);
 }
 .email-preview-headers {
 	margin: 0 0 0.55rem;

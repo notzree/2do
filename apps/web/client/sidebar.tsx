@@ -134,7 +134,6 @@ export function Sidebar({
           <div className="contents">
             <h2>Selected day</h2>
             <button aria-current="date" onClick={() => { go("week", date, true); setOpen(false); }}>
-              <span className="index-dot" />
               {formatDate(date, { weekday: "short", month: "short", day: "numeric" })}
               <ChevronRight size={12} />
             </button>

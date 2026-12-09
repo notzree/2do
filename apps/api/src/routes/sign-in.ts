@@ -22,7 +22,7 @@ signIn.get("/auth/:action", async (c) => {
   const headers = new Headers({ "Referrer-Policy": "no-referrer" });
   if (useLocalPlanner(c.req.raw, c.env)) return redirect("/app", headers);
   const kit = workosAuth(c.env);
-  if (!kit) return c.text("WorkOS sign-in is not configured.", 503);
+  if (!kit) return c.text("Sign-in is currently unavailable.", 503);
   if (action === "callback") {
     const state = c.req.query("state"), code = c.req.query("code");
     if (code && state) {
@@ -56,7 +56,7 @@ signIn.post("/auth/logout", async (c) => {
   const headers = new Headers();
   if (useLocalPlanner(c.req.raw, c.env)) return redirect("/", headers);
   const kit = workosAuth(c.env);
-  if (!kit) return c.text("WorkOS sign-in is not configured.", 503);
+  if (!kit) return c.text("Sign-in is currently unavailable.", 503);
   const origin = new URL(kit.config.redirectUri).origin;
   if (c.req.header("Origin") !== origin) return c.text("Invalid request origin.", 403);
   const { auth } = await kit.service.withAuth(c.req.raw);

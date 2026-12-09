@@ -63,16 +63,6 @@
   margin-inline-start: 0.45rem;
   color: var(--ink);
 }
-.inspector-source h3 {
-  margin-block: 1rem 0.4rem;
-  font:
-    500 0.69rem/1.5 "IBM Plex Mono",
-    ui-monospace,
-    monospace;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
 .inspector-source pre {
   margin-block: 0.4rem;
   border-radius: 0.4rem;
@@ -88,13 +78,11 @@
 .inspector-source small {
   color: var(--muted);
 }
-.inspector-sections:not([hidden]) { display: grid; gap: .45rem; }
+.inspector-sections:not([hidden]) { display: grid; }
 .inspector-section {
   min-width: 0;
   margin: 0;
-  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-  border-radius: .55rem;
-  background: color-mix(in srgb, var(--paper) 55%, var(--rail));
+  border-block-start: 1px solid var(--line);
 }
 .inspector-section > summary {
   display: flex;
@@ -102,7 +90,7 @@
   width: 100%;
   gap: .55rem;
   min-height: 2.45rem;
-  padding: .4rem .65rem;
+  padding: .4rem 0;
   list-style: none;
   border-radius: inherit;
   font-size: .83rem;
@@ -119,7 +107,7 @@
 }
 .inspector-section[open] > summary .inspector-section-icon { color: var(--accent); }
 .inspector-section[open] > summary .inspector-chevron { transform: rotate(180deg); }
-.inspector-section-body { display: grid; min-width: 0; gap: .45rem; padding: .15rem .65rem .65rem; }
+.inspector-section-body { display: grid; min-width: 0; gap: .45rem; padding: .15rem 0 .8rem; }
 .inspector-section-body > h3 { margin: .35rem 0 0; font-size: .78rem; }
 .inspector-section-body > h3:first-child { margin-top: 0; }
 .inspector-goal-picker, .inspector-goal-actions, .inspector-goal-links li {
@@ -191,17 +179,10 @@
 .inspector-head button {
   color: var(--muted);
 }
-.inspector-id,
-.inspector-body .task-subtypes h3,
-.inspector-source h3 {
-  margin: 0 0 0.52rem;
-  font:
-    500 0.65rem/1.5 "IBM Plex Mono",
-    ui-monospace,
-    monospace;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--muted);
+.inspector-body .task-subtypes h3, .inspector-source h3 {
+  margin: 0 0 .45rem;
+  font-size: .85rem;
+  font-weight: 600;
 }
 .inspector-body h2 {
   font-size: 1.13rem;
@@ -300,8 +281,7 @@
 }
 .task-inspector .subtype-card {
   gap: 0.38rem;
-  padding: 0.62rem 0.68rem;
-  border-radius: 0.45rem;
+  padding: .6rem 0;
 }
 .task-inspector .subtype-card h4 {
   font-size: 0.85rem;

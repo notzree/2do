@@ -51,28 +51,30 @@ const study = {
   ],
 } satisfies TaskPluginInstallation;
 
-it("previews a disabled plugin's fields, classifier, actions, metrics and declared integrations", () => {
+it("previews what a disabled plugin can do without exposing its internal configuration", () => {
   const markup = render([study]);
   for (const value of [
     "Record focused study time.",
-    "Disabled",
+    "Task types and commands",
     "Study session",
     "/focus",
     "Minutes studied",
     "How long did you study?",
     "When completed",
-    "Highest score above 50% wins",
-    "Include focused study sessions.",
+    "Detected automatically in matching entries",
     "Record session",
     "Study time",
     "minutes",
-    "study.duration",
+    "Can share",
+    "Duration (Study)",
     "Meals that day",
-    "nutrition.logged-meal",
-    "the same local day",
+    "Logged meal (Nutrition)",
+    "the same day",
   ])
     expect(markup).toContain(value);
   expect(markup).not.toContain('checked=""');
+  for (const internal of ["Include focused study sessions.", "50%", "study.duration", "nutrition.logged-meal"])
+    expect(markup).not.toContain(internal);
 });
 
 it("previews colliding commands using the name the notebook would assign on enable", () => {
@@ -97,7 +99,7 @@ it("renders older catalogs without optional metadata and keeps empty capability 
   const markup = render([{ id: "notes", label: "Notes", enabled: true, subtypes: [] }]);
   expect(markup).toContain('aria-label="Enable Notes"');
   expect(markup).toContain('checked=""');
-  expect(markup).not.toContain("Plugin integrations");
+  expect(markup).not.toContain("Data used across plugins");
   expect(markup).not.toContain("Metrics");
   expect(render([])).toContain("No plugins are available.");
 });

@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { ArrowDown } from "lucide-react";
 import { NotebookBrand } from "../notebook-brand.tsx";
-import { BonsaiRipples } from "./bonsai-ripples.tsx";
 import pinePrint from "./assets/black-pine.webp";
 import "./landing.css";
 
@@ -29,50 +28,28 @@ function BonsaiCover() {
     align();
     const observer = new ResizeObserver(align);
     for (const element of [cover, wordmark, marker]) observer.observe(element);
-    if (CSS.supports("animation-timeline: scroll()")) return () => observer.disconnect();
-
-    // Sample the same keyframes in browsers without native scroll timelines.
-    const track = cover.parentElement!;
-    const anchor = track.querySelector<HTMLElement>(".bonsai-anchor")!;
-    function syncScroll() {
-      const progress = Math.min(1, Math.max(0, -track.getBoundingClientRect().top / (anchor.offsetTop || 1)));
-      cover.style.setProperty("--scroll-delay", -progress + "s");
-    }
-    syncScroll();
-    window.addEventListener("scroll", syncScroll, { passive: true });
-    window.addEventListener("resize", syncScroll);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("scroll", syncScroll);
-      window.removeEventListener("resize", syncScroll);
-    };
+    return () => observer.disconnect();
   }, []);
 
   return (
-    <section className="bonsai-track" aria-label="twodo">
-      <span id="bonsai" className="bonsai-anchor" aria-hidden="true" />
-      <div className="bonsai-stage" ref={stage}>
-        <div className="bonsai-reveal">
-          <figure className="bonsai-plate">
-            <img src={pinePrint} width="1248" height="832" alt="A windswept Japanese black pine, engraved in green on black." fetchPriority="high" />
-            <figcaption><i>Pinus thunbergii</i><span>Japanese black pine</span></figcaption>
-          </figure>
-          <BonsaiRipples />
-          <a className="cover-features" href="#features">Features <ArrowDown size={14} aria-hidden="true" /></a>
-        </div>
-        <header className="cover-header">
-          <h1>
-            <a ref={home} className="cover-home" href="/" aria-label="twodo home">
-              <NotebookBrand>twod<span className="wordmark-opening" ref={opening} />o</NotebookBrand>
-            </a>
-          </h1>
-          <nav aria-label="Account" className="cover-account">
-            <a href="/app">Sign in</a>
-            <span className="account-divider" aria-hidden="true" />
-            <a href="/auth/signup" className="cover-signup">Sign up</a>
-          </nav>
-        </header>
-        <a className="cover-enter" href="#bonsai">Scroll to enter <ArrowDown size={14} aria-hidden="true" /></a>
+    <section className="bonsai-stage" ref={stage} aria-label="twodo">
+      <div className="bonsai-reveal" aria-hidden="true">
+        <img src={pinePrint} width="1248" height="832" alt="" fetchPriority="high" />
+      </div>
+      <header className="cover-header">
+        <h1>
+          <a ref={home} className="cover-home" href="/" aria-label="twodo home">
+            <NotebookBrand>twod<span className="wordmark-opening" ref={opening} />o</NotebookBrand>
+          </a>
+        </h1>
+        <nav aria-label="Account" className="cover-account">
+          <a href="/app">Sign in</a>
+          <a href="/auth/signup" className="cover-signup">Sign up</a>
+        </nav>
+      </header>
+      <div className="cover-intro">
+        <p>A weekly notebook for your tasks, notes, and calendar.</p>
+        <a href="#features">Explore features <ArrowDown size={14} aria-hidden="true" /></a>
       </div>
     </section>
   );
@@ -88,11 +65,11 @@ export default function Landing() {
           <h2 id="feature-title">Features</h2>
           <dl className="feature-list">
             <div>
-              <dt>Vim-inspired keybinds</dt>
+              <dt>Vim shortcuts</dt>
               <dd>Move between tasks with <kbd>j</kbd> and <kbd>k</kbd>. Press <kbd>x</kbd> to check one off.</dd>
             </div>
             <div>
-              <dt>Modular plugins</dt>
+              <dt>Planner plugins</dt>
               <dd>Enable the tools you use for fitness, nutrition, budgeting, or focused work.</dd>
             </div>
             <div>

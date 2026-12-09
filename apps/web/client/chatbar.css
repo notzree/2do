@@ -121,19 +121,6 @@
 	margin: auto 0;
 	padding: 1.5rem 0 2rem;
 }
-.chat-empty h2 {
-	font:
-		400 2rem/1.15 "Baskervville",
-		Georgia,
-		serif;
-	text-wrap: balance;
-}
-.chat-empty p {
-	margin-top: 0.55rem;
-	color: var(--muted);
-	font-size: 0.87rem;
-	text-wrap: pretty;
-}
 .chat-starters {
 	display: flex;
 	flex-wrap: wrap;
@@ -154,9 +141,6 @@
 	background: var(--panel);
 	color: var(--ink);
 	font-size: 0.78rem;
-}
-.chat-starters svg {
-	color: var(--chat-amber);
 }
 .chat-log {
 	display: flex;
@@ -193,9 +177,6 @@
 }
 .chat-message[data-role="assistant"] .chat-author {
 	color: var(--chat-amber);
-}
-.chat-delta {
-	animation: chat-ink-in 175ms ease-out both;
 }
 .chat-cursor {
 	display: inline-block;
@@ -243,7 +224,6 @@
 	font-size: 0.72rem;
 }
 .chat-tool span:first-of-type::first-letter {
-	text-transform: uppercase;
 }
 .chat-tool span:last-child {
 	font-size: 0.66rem;
@@ -359,14 +339,6 @@
 .chat-error button {
 	padding: 0.1rem 0.4rem;
 }
-@keyframes chat-ink-in {
-	from {
-		opacity: 0.3;
-	}
-	to {
-		opacity: 1;
-	}
-}
 @keyframes chat-dot {
 	from {
 		opacity: 0.45;
@@ -417,7 +389,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
 	.chat-menu[data-state="open"],
-	.chat-delta,
 	.chat-dots i {
 		animation: none;
 	}

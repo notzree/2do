@@ -9,8 +9,15 @@ import { FitnessCatalogSettings } from "./fitness-catalog-settings.tsx";
 
 type Subtype = TaskPluginInstallation["subtypes"][number];
 
-const confidence = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 3 });
-const scopeLabel = { task: "this task", "local-day": "the same local day" };
+const scopeLabel = { task: "the same task", "local-day": "the same day" };
+
+function factLabel(id: string, catalog: TaskPluginInstallation[]) {
+  const [provider, ...parts] = id.split(".");
+  const label = (parts.join(" ") || provider).replace(/[-_]/g, " ");
+  const plugin = catalog.find(entry => entry.id === provider)?.label
+    ?? provider.charAt(0).toUpperCase() + provider.slice(1);
+  return label.charAt(0).toUpperCase() + label.slice(1) + " (" + plugin + ")";
+}
 
 function SubtypeCapabilities({ subtype, commands }: { subtype: Subtype; commands: string[] }) {
   const fields = subtype.editor?.flatMap((group) =>
@@ -73,15 +80,8 @@ function SubtypeCapabilities({ subtype, commands }: { subtype: Subtype; commands
         )}
         {subtype.classification && (
           <div>
-            <dt>Auto-classification</dt>
-            <dd>
-              <details className="plugin-classifier">
-                <summary>
-                  Highest score above {confidence.format(subtype.classification.threshold)} wins
-                </summary>
-                <p>{subtype.classification.instructions}</p>
-              </details>
-            </dd>
+            <dt>Recognition</dt>
+            <dd>Detected automatically in matching entries</dd>
           </div>
         )}
       </dl>
@@ -129,7 +129,7 @@ function PluginSetting({
       ? catalog
       : catalog.map((p) => (p.id === plugin.id ? { ...p, enabled: true } : p)),
   );
-  const { metrics, facts, features } = plugin;
+  const { metrics, features, facts } = plugin;
 
   return (
     <article className="plugin-setting" aria-labelledby={"plugin-name-" + plugin.id}>
@@ -139,7 +139,6 @@ function PluginSetting({
           {plugin.description && <p>{plugin.description}</p>}
         </div>
         <label className="toggle plugin-toggle">
-          <small>{plugin.enabled ? "Enabled" : "Disabled"}</small>
           <input
             type="checkbox"
             aria-label={"Enable " + plugin.label}
@@ -158,13 +157,16 @@ function PluginSetting({
       {plugin.settings?.map(setting => <PluginPreference key={setting.key + "/" + setting.value}
         busy={change.isPending} setting={setting} save={value => change.mutate({key: setting.key, value})} />)}
       {children}
-      {plugin.subtypes.map((subtype) => (
-        <SubtypeCapabilities
-          key={subtype.id}
-          subtype={subtype}
-          commands={commands.flatMap(c=>c.kind==="typed" && c.typeId===subtype.id ? [c.name] : [])}
-        />
-      ))}
+      {plugin.subtypes.length > 0 && <details className="plugin-types">
+        <summary>Task types and commands</summary>
+        {plugin.subtypes.map((subtype) => (
+          <SubtypeCapabilities
+            key={subtype.id}
+            subtype={subtype}
+            commands={commands.flatMap(c=>c.kind==="typed" && c.typeId===subtype.id ? [c.name] : [])}
+          />
+        ))}
+      </details>}
       {!!plugin.goalSubtypes?.length && <section className="plugin-metrics"><h3>Goal types</h3>
         <ul>{plugin.goalSubtypes.map(type=><li key={type.id}>{type.label}</li>)}</ul>
         {plugin.enabled && openGoals && <button onClick={() => openGoals()}>Manage goals</button>}
@@ -172,7 +174,6 @@ function PluginSetting({
       {!!metrics?.length && (
         <section className="plugin-metrics">
           <h3>Metrics</h3>
-          <p>Daily, weekly and monthly totals</p>
           <ul>
             {metrics.map((metric) => (
               <li key={metric.id}>
@@ -188,45 +189,21 @@ function PluginSetting({
         </section>
       )}
       {(!!facts?.length || !!features?.length) && (
-        <details className="plugin-integrations">
-          <summary>Plugin integrations</summary>
+        <details className="plugin-types">
+          <summary>Data used across plugins</summary>
           <dl className="plugin-capabilities">
-            {!!facts?.length && (
-              <div>
-                <dt>Declared facts</dt>
-                <dd>
-                  <ul>
-                    {facts.map((fact) => (
-                      <li key={fact.id}>
-                        <code>{fact.id}</code>
-                        <small>
-                          v{fact.version} ·{" "}
-                          {fact.scopes.map((scope) => scopeLabel[scope]).join(", ")}
-                        </small>
-                      </li>
-                    ))}
-                  </ul>
-                </dd>
+            {facts?.map(fact => (
+              <div key={fact.id}>
+                <dt>Can share</dt>
+                <dd>{factLabel(fact.id, catalog)} · {fact.scopes.map(scope => scopeLabel[scope]).join(", ")}</dd>
               </div>
-            )}
-            {!!features?.length && (
-              <div>
-                <dt>Connections</dt>
-                <dd>
-                  <ul>
-                    {features.map((feature) => (
-                      <li key={feature.id}>
-                        {feature.label}
-                        <small>
-                          Requires access to <code>{feature.requires.id}</code> v
-                          {feature.requires.version} for {scopeLabel[feature.scope]}
-                        </small>
-                      </li>
-                    ))}
-                  </ul>
-                </dd>
+            ))}
+            {features?.map(feature => (
+              <div key={feature.id}>
+                <dt>{feature.label}</dt>
+                <dd>{factLabel(feature.requires.id, catalog)} · {scopeLabel[feature.scope]}</dd>
               </div>
-            )}
+            ))}
           </dl>
         </details>
       )}
@@ -239,7 +216,7 @@ export function PluginSettings({ openGoals }: { openGoals?: (daily?: boolean) =>
   return (
     <>
       <p className="plugin-intro">
-        Enable plugins for this account. Disabling a plugin keeps its saved data.
+        Disabling a plugin keeps its saved data.
       </p>
       {error && (
         <div>

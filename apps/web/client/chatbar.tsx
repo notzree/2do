@@ -16,10 +16,7 @@ import {
 	ArrowUp,
 	Paperclip,
 	CornerDownLeft,
-	ListChecks,
-	MessageCircle,
 	Square,
-	Sun,
 	X,
 } from "lucide-react";
 import {
@@ -42,30 +39,19 @@ import "./chatbar.css";
 import "./quick-chat.css";
 
 function EmptyChat({
-	main,
 	suggest,
 	hasDraft,
 }: {
-	main: boolean;
 	suggest: (text: string) => void;
 	hasDraft: boolean;
 }) {
 	return (
 		<div className="chat-empty">
-      <div className="chat-empty-symbol" aria-hidden="true"><MessageCircle size={29} /></div>
-			<h2>{main ? "What’s on for today?" : "A fresh conversation"}</h2>
-			<p>
-				{main
-					? "Ask about your tasks or sketch out a plan."
-					: "Work through an idea in its own chat."}
-			</p>
 			<div className="chat-starters">
 				<button disabled={hasDraft} onClick={() => suggest("Help me plan my day.")}>
-					<Sun size={15} />
 					Plan my day
 				</button>
 				<button disabled={hasDraft} onClick={() => suggest("Which tasks are still open?")}>
-					<ListChecks size={15} />
 					Find open tasks
 				</button>
 			</div>
@@ -234,8 +220,7 @@ function ChatPanel({ id,route }: { id: string;route?:AgentLocation }) {
 				}
 			>
 				{empty && !route?.item && !timelineEvents.length && (
-          comment ? <p className="comment-intro">{composer.title ?? list.data?.find(chat => chat.id === id)?.title}<br/>Reply about this {comment.kind === "task" ? "task" : "proposal"}.</p> : <EmptyChat
-						main={id === "me"}
+          comment ? <p className="comment-intro">{composer.title ?? list.data?.find(chat => chat.id === id)?.title}</p> : <EmptyChat
 						hasDraft={Boolean(composer.draft.trim())}
 						suggest={suggest}
 					/>

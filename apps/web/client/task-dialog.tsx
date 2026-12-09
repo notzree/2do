@@ -302,15 +302,12 @@ export function TaskInspector({
         </button>
       </header>
       <div className="inspector-body">
-        <p className="inspector-id">
-          {task.kind} / #{task.id.slice(0, 6)}
-        </p>
         <h2>{task.title}</h2>
         <dl className="inspector-metadata">
-          <div>
+          {task.kind === "task" && <div>
             <dt>Status</dt>
-            <dd>{task.kind === "event" ? "Event" : task.completed ? "Done" : "Open"}</dd>
-          </div>
+            <dd>{task.completed ? "Done" : "Open"}</dd>
+          </div>}
           {task.schedule && (
             <div>
               <dt>Scheduled</dt>

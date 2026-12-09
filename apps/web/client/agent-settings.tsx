@@ -22,7 +22,7 @@ const effectLabels = {
   "local-edit": "Edit planner records",
   "local-create": "Create planner records",
   "local-delete": "Delete planner records",
-  workflow: "Run plugin workflows",
+  workflow: "Run plugin actions",
   settings: "Change settings",
   "external-draft": "Save Gmail drafts",
   external: "Change connected accounts & send email",
@@ -94,7 +94,7 @@ function ScopedApprovalRules({
   }
   return (
     <div className="rule-fields">
-      <h3>Scoped rules</h3>
+      <h3>Custom approval rules</h3>
       {rules.map(
         (rule, i) =>
           isScoped(rule) && (
@@ -199,7 +199,7 @@ function ScopedApprovalRules({
         </form>
       ) : (
         <button type="button" disabled={busy} onClick={() => setEditing(true)}>
-          New scoped rule
+          New approval rule
         </button>
       )}
     </div>
@@ -357,7 +357,6 @@ function DeliverySettings({ settings }: { settings: ReminderSettings }) {
     <section className="setting-row">
       <div>
         <h2>Reminder delivery</h2>
-        <p>Set local delivery times for reminders and briefs.</p>
       </div>
       <form onSubmit={submit}>
         <label>
@@ -763,9 +762,9 @@ function PushSettings({ publicKey }: { publicKey: string | null }) {
         <h2>Device notifications</h2>
         <p>
           {!supported
-            ? "This browser does not support Web Push."
+            ? "This browser doesn’t support notifications."
             : !publicKey
-              ? "Push delivery is not configured."
+              ? "Notifications are unavailable."
               : "Receive reminders when 2do is closed."}
         </p>
       </div>
@@ -778,7 +777,7 @@ function PushSettings({ publicKey }: { publicKey: string | null }) {
           {device ? "Disable on this device" : "Enable on this device"}
         </button>
         {device && <button type="button" disabled={test.isPending} onClick={()=>test.mutate()}>Send test notification</button>}
-        {test.isSuccess && <p role="status">Test accepted by the push provider. Check this device.</p>}
+        {test.isSuccess && <p role="status">Test notification sent. Check this device.</p>}
         {test.error && <p role="alert">{test.error.message}</p>}
         {toggle.error && <p role="alert">{toggle.error.message}</p>}
       </div>

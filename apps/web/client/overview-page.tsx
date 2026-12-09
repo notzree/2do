@@ -3,16 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
   ArrowUpRight,
-  BookOpen,
   CalendarDays,
-  CheckCheck,
   ChevronLeft,
   ChevronRight,
   Clock3,
-  Flag,
   Footprints,
   Heart,
-  RotateCw,
   Utensils,
   Wallet,
 } from "lucide-react";
@@ -103,10 +99,7 @@ function MetricTrend({
   return (
     <section className="overview-trend" aria-label={metric.label + " trend"}>
       <div className="overview-trend-head">
-        <div>
-          <p>{metric.group}</p>
-          <h2>{metric.label}</h2>
-        </div>
+        <h2>{metric.label}</h2>
         <div className="overview-total">
           {value(metric)} <small>{metric.unit}</small>
         </div>
@@ -253,25 +246,14 @@ function PlannerTotals({
 }) {
   return (
     <div className="overview-summary">
-      {cards.map((m, i) => {
-        const Icon = [CheckCheck, RotateCw, Flag][i] ?? CalendarDays;
-        return (
-          <button key={m.id} aria-pressed={m.id === chosen} onClick={() => select(m.id)}>
-            <span>
-              <Icon size={16} />
-              {m.label}
-            </span>
-            <strong>{value(m)}</strong>
-            <small>
-              {m.value == null
-                ? "History unavailable for this period"
-                : m.previous != null
-                  ? "Previous period · " + number.format(m.previous)
-                  : "This period"}
-            </small>
-          </button>
-        );
-      })}
+      {cards.map(m => (
+        <button key={m.id} aria-pressed={m.id === chosen} onClick={() => select(m.id)}>
+          <span>{m.label}</span>
+          <strong>{value(m)}</strong>
+          {m.value == null ? <small>History unavailable for this period</small> :
+            m.previous != null && <small>Previous period · {number.format(m.previous)}</small>}
+        </button>
+      ))}
     </div>
   );
 }
@@ -397,9 +379,7 @@ export function OverviewPage({
               <MetricTrend key={chosen.id + from} metric={chosen} days={days} inspect={inspect} />
             ) : (
               <section className="overview-empty">
-                <BookOpen size={27} />
                 <h2>No activity recorded this {unit}</h2>
-                <p>Choose another period or open your notebook to record an activity.</p>
                 <a href={"/app/week?date=" + from}>
                   Open notebook <ArrowUpRight size={15} />
                 </a>

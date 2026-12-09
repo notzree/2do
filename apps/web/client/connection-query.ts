@@ -12,3 +12,8 @@ export function useConnection(kind: ConnectorKind) {
     refetchInterval: (query) => (query.state.data?.account ? 30_000 : false),
   });
 }
+
+export function connectionIssue(status?: { configured: boolean; error?: string | null }) {
+  if (status && !status.configured) return "This connection is currently unavailable.";
+  return status?.error;
+}

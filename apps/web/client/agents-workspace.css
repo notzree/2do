@@ -111,7 +111,7 @@
 .agent-list-row:hover {
   background: var(--soft);
 }
-.agent-list-row > span:nth-child(2) {
+.agent-list-row > span:nth-child(2), .agent-list-copy {
   min-width: 0;
   flex: 1;
 }
@@ -132,8 +132,7 @@
   width: 1.9rem;
   height: 1.9rem;
   border-radius: 0.4rem;
-  background: var(--soft);
-  color: var(--accent);
+  color: var(--muted);
 }
 .activity-symbol.pending {
   color: var(--warn);

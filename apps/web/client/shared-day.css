@@ -40,7 +40,7 @@
   border-inline-start: 2px solid currentColor;
 }
 .collaboration-cursor__caret {
-  border-left: 2px solid #947299;
+  border-left: 2px solid var(--accent);
   position: relative;
   pointer-events: none;
 }
@@ -49,10 +49,10 @@
   bottom: 100%;
   left: 0;
   font-size: 0.7rem;
-  background: #65466a;
-  color: white;
+  background: var(--accent);
+  color: var(--on-accent);
   padding: 0.1rem 0.25rem;
 }
 .shared-selection {
-  background: #94729935;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
 }

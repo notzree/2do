@@ -13,7 +13,7 @@ import type {
 } from "@2do/api/task-plugins";
 import { Modal } from "./modal.tsx";
 import { WorkflowActions } from "./workflow-actions.tsx";
-import { Check, RefreshCw, Sparkles } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { TaskTypeIcon } from "./task-type-icon.tsx";
 import { readTaskDetails, saveTaskSubtype, useTaskPlugins } from "./task-plugin-api.ts";
 import { supportsKind } from "@2do/api/task-plugins";
@@ -307,15 +307,7 @@ export function SubtypeCard({
       )}
       {layout === "inspector" && subtype && (
         <small className="type-source">
-          {recorded ? "Recorded by Fitbit" : subtype.source === "automatic" ? (
-            <>
-              <Sparkles size={11} aria-hidden="true" /> Inferred by Clef
-            </>
-          ) : (
-            <>
-              <Check size={11} aria-hidden="true" /> User-confirmed
-            </>
-          )}
+          {recorded ? "Recorded by Fitbit" : subtype.source === "automatic" ? "Detected automatically" : "User-confirmed"}
         </small>
       )}
       {layout === "inspector" && editable && data && (
@@ -335,8 +327,8 @@ export function SubtypeCard({
           )}
         </dl>
       )}
-      {!recorded && !editable && (layout === "inspector" || (subtype && subtype.schemaVersion !== definition.schemaVersion)) && (
-        <small>Saved with field schema version {subtype?.schemaVersion}.</small>
+      {!recorded && !editable && subtype && subtype.schemaVersion !== definition.schemaVersion && (
+        <small>These details were saved with a different version of the plugin and are read-only.</small>
       )}
       {editable &&
         (layout !== "inspector" ? (
@@ -483,17 +475,17 @@ export function TaskSubtypes({
       {(!plugins || !details) && !pluginError && !error && <p role="status">Loading types…</p>}
       {details?.classification === "pending" && (
         <p className="type-note" role="status">
-          Clef is checking enabled types…
+          Checking task types…
         </p>
       )}
       {details?.extracting && <p className="type-note" role="status">Reading fields from the title…</p>}
       {details?.classification === "failed" && (
         <p className="type-note" role="status">
-          Clef couldn’t finish classifying this task.
+          Couldn’t check task types.
         </p>
       )}
       {details && definitions?.length === 0 && (
-        <p className="type-note">No plugins enabled for this planner.</p>
+        <p className="type-note">No task types available for this item.</p>
       )}
       {details && !task.due && definitions?.some(d=>d.captureTiming==="deadline" && details.subtypes.some(s=>s.typeId===d.id && s.data)) && <p className="type-note">Set the cutoff under Edit event → Due by.</p>}
       {details?.wearable && !details.workflows?.some(w => w.typeId === "fitness.activity" && w.status === "Recorded") && <p className="type-note"><strong>Recorded by Fitbit</strong> · {details.wearable.activity} · {Number(details.wearable.minutes.toFixed(1))} active min
@@ -503,10 +495,8 @@ export function TaskSubtypes({
         <div className="type-activity">
           <h3>Activity</h3>
           <p>
-            <Check size={12} aria-hidden="true" />
             <span>
-              Clef checked{" "}
-              {matchedLabels?.length ? "· " + matchedLabels.join(", ") : "· No matching types"}
+              {matchedLabels?.length ? "Matched " + matchedLabels.join(", ") : "No matching types"}
             </span>
           </p>
           <time dateTime={receipt.checkedAt}>
@@ -524,7 +514,7 @@ export function TaskSubtypes({
           <button type="button" disabled={classify.isPending} onClick={() => classify.mutate()}>
             <RefreshCw size={12} aria-hidden="true" />
             {classify.isPending
-              ? "Queueing…"
+              ? "Checking…"
               : details.classification === "failed"
                 ? "Retry classification"
                 : receipt || details.subtypes.some((s) => s.source === "automatic")

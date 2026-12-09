@@ -186,7 +186,7 @@ type NotebookProps = {
   commands: () => void;
   inspect: () => void;
   inspectorOpen: boolean;
-  renderFooter: (hintStatus: string) => ReactNode;
+  renderFooter: (hintStatus?: string) => ReactNode;
   openSettings: (section: Section, anchor?: string) => void;
   filter: SubtypeFilter;
   changeFilter: (filter: SubtypeFilter) => void;
@@ -295,7 +295,7 @@ function PlannerStatus({ prefs, dateKey, section, view, hintStatus, openNotebook
   dateKey: string;
   section: Section | null;
   view: View;
-  hintStatus: string;
+  hintStatus?: string;
   openNotebookChat: () => void;
   openSettings: (section: Section, anchor?: string) => void;
 }) {
@@ -310,21 +310,19 @@ function PlannerStatus({ prefs, dateKey, section, view, hintStatus, openNotebook
       window.removeEventListener("focusin", focusChanged);
     };
   }, []);
-  const mode = prefs.keysEnabled ? editorMode : "Editing";
-  let keys = "/ commands";
-  if (section) keys = "Settings";
-  else if (view === "calendar") keys = prefs.keysEnabled ? "h j k l move" : "Month calendar";
-  else if (mode === "Insert") keys = "/ commands · Esc normal";
-  else if (mode === "Normal") keys = "j/k move · o capture · e details";
+  const inNotebook = !section && view === "week";
+  let keys: string | undefined;
+  if (inNotebook) {
+    keys = !prefs.keysEnabled ? "/ commands" : editorMode === "Insert"
+      ? "/ commands · Esc normal" : "j/k move · o capture · e details";
+  } else if (!section && view === "calendar" && prefs.keysEnabled) keys = "h j k l move";
   return (
     <footer className="planner-status" aria-label="Workspace status">
-      <strong className="mode-indicator" data-mode={mode}>
-        {mode}
-      </strong>
+      {inNotebook && prefs.keysEnabled && <strong className="mode-indicator" data-mode={editorMode}>{editorMode}</strong>}
       <time dateTime={dateKey}>{dateKey}</time>
       <LocalClock />
-      <span className="status-keys">{keys}</span>
-      <span className="status-state" role="status"><i />{hintStatus}</span>
+      {keys && <span className="status-keys">{keys}</span>}
+      <span className="status-state" role="status">{hintStatus}</span>
       <button type="button" data-chat-launch onClick={openNotebookChat}><Sparkles size={12}/> Quick chat
         {prefs.keysEnabled && <kbd>g {prefs.bindings.copilot}</kbd>}
       </button>
@@ -596,7 +594,7 @@ function PlannerView({
     }
   }
 
-  function renderFooter(hintStatus: string) {
+  function renderFooter(hintStatus?: string) {
     return <PlannerStatus prefs={prefs} dateKey={dateKey} section={section} view={view} hintStatus={hintStatus}
       openNotebookChat={openNotebookChat} openSettings={openSettings} />;
   }
@@ -606,11 +604,11 @@ function PlannerView({
     if (section) return (
         <>
           <Settings section={section} navigate={openSettings} prefs={prefs} change={change} />
-          {renderFooter("Ready")}
+          {renderFooter()}
         </>
     );
-    if (view === "goals") return <><Suspense fallback={<p role="status">Opening goals…</p>}><GoalsPage openPlugins={() => openSettings("plugins")} /></Suspense>{renderFooter("Ready")}</>;
-    if(view==="overview")return <><OverviewPage date={date} weekStart={prefs.weekStart} inspect={openTask}/>{renderFooter("Ready")}</>;
+    if (view === "goals") return <><Suspense fallback={<p role="status">Opening goals…</p>}><GoalsPage openPlugins={() => openSettings("plugins")} /></Suspense>{renderFooter()}</>;
+    if(view==="overview")return <><OverviewPage date={date} weekStart={prefs.weekStart} inspect={openTask}/>{renderFooter()}</>;
 
     return (
         <Notebook

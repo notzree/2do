@@ -56,6 +56,12 @@ const actionLabels: Record<string, string> = {
   showWorkspace: "Requested a workspace action",
 };
 
+export function ActionName({ toolName }: { toolName: string }) {
+  const name = toolName.split("__").at(-1) ?? toolName;
+  return name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ")
+    .replace(/^./, first => first.toUpperCase());
+}
+
 function displayValue(value: unknown): string {
   if (typeof value === "string") {
     try { return JSON.stringify(JSON.parse(value), null, 2); }
@@ -96,10 +102,12 @@ export function QuickChatActions({ calls }: { calls: ToolCall[] }) {
       {open && <ol>{calls.map(call => (
         <li key={call.toolCallId}>
           <div className="quick-call-heading">
-            <code>{call.toolName}</code>
+            <span><ActionName toolName={call.toolName} /></span>
             <small>{call.state === "output-error" ? "Failed" : call.state === "input-available" ? "Running" : "Completed"}</small>
           </div>
-          {call.input != null && <pre aria-label="Tool arguments">{displayValue(call.input)}</pre>}
+          {call.input != null && <details className="quick-result"><summary>Inputs</summary>
+            <pre>{displayValue(call.input)}</pre>
+          </details>}
           <ToolResult part={call} />
         </li>
       ))}</ol>}

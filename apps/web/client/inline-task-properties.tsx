@@ -41,7 +41,7 @@ function TypePicker({
             <span
               key={type.id}
               className="property-chip"
-              title={recording?.origin === "created" && type.id === "fitness.activity" ? "Recorded by Fitbit" : record.source === "automatic" ? "Inferred by Clef" : "User-confirmed"}
+              title={recording?.origin === "created" && type.id === "fitness.activity" ? "Recorded by Fitbit" : record.source === "automatic" ? "Detected automatically" : "User-confirmed"}
             >
               {type.label}
               <button

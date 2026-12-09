@@ -1,4 +1,4 @@
-import { QuickChatActions, RetrievedSources } from "./chat-actions.tsx";
+import { ActionName, QuickChatActions, RetrievedSources } from "./chat-actions.tsx";
 import type { WorkspaceEvent } from "@2do/api/agents-workspace";
 import { agentsHref, chatLocation, openAgents, type AgentLocation } from "./agents-navigation.ts";
 import { cleanMessage } from "./chat-admission.ts";
@@ -62,22 +62,6 @@ function PendingMessage({ outgoing, messages }: { outgoing: OutgoingMessage; mes
 }
 
 // Only the appended delta fades in. Already readable text stays at full opacity.
-function LiveText({ text }: { text: string }) {
-  const [chunk, setChunk] = useState({ text, prefix: "" });
-  if (chunk.text !== text) {
-    setChunk({ text, prefix: text.startsWith(chunk.text) ? chunk.text : "" });
-  }
-  return (
-    <>
-      {chunk.prefix}
-      <span key={chunk.prefix.length} className="chat-delta">
-        {text.slice(chunk.prefix.length)}
-      </span>
-      <i className="chat-cursor" aria-hidden="true" />
-    </>
-  );
-}
-
 function ToolActivity({
   part,
   deviceItem,
@@ -121,18 +105,13 @@ function ToolActivity({
 }
 
 function ToolStatus({ part }: { part: Extract<FlueConversationPart, { type: "dynamic-tool" }> }) {
-  const label = part.toolName
-    .replace(/^mcp__.+?__/, "")
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replace(/[_-]+/g, " ")
-    .toLowerCase();
   const failed = part.state === "output-error";
   const pending = part.state === "input-available";
   const Icon = failed ? CircleAlert : pending ? Wrench : Check;
   return (
-    <span className="chat-tool" data-state={part.state} title={part.toolName}>
+    <span className="chat-tool" data-state={part.state}>
       <Icon size={12} />
-      <span>{label}</span>
+      <span><ActionName toolName={part.toolName} /></span>
       <span>
         {failed
           ? "Failed"
@@ -199,7 +178,7 @@ function Message({
         return (
           <p key={i}>
             {message.role === "assistant" && !settled && part.state === "streaming" ? (
-              <LiveText text={part.text} />
+              <>{part.text}<i className="chat-cursor" aria-hidden="true" /></>
             ) : message.role === "user" ? (
               cleanMessage(part.text)
             ) : (
@@ -265,7 +244,7 @@ function EventEntry({ event, compact }: { event: WorkspaceEvent; compact: boolea
           {
             (
               {
-                queued: "Queued for delivery",
+                queued: "Waiting for delivery",
                 admitted: "Delivered",
                 completed: "Acknowledged",
                 failed: "Acknowledgement failed",

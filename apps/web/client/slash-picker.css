@@ -7,9 +7,7 @@
 }
 .slash-picker-heading {
 	padding: 0.45rem 0.55rem;
-	font: 500 0.64rem/1.4 var(--mono, ui-monospace, monospace);
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
+	font: 600 .8rem/1.4 system-ui, sans-serif;
 	color: var(--muted);
 }
 .slash-suggestions.slash-picker button {
