@@ -63,6 +63,152 @@
             "type": "string",
             "format": "date"
           },
+          "availableAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tuning": {
+            "type": "object",
+            "properties": {
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "muted": {
+                "type": "boolean"
+              },
+              "focus": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "label"
+                ],
+                "additionalProperties": false
+              },
+              "areas": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1024
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "question": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "left": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1024
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "right": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1024
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "left",
+                  "right"
+                ],
+                "additionalProperties": false
+              },
+              "learned": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1024
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "weight": {
+                      "type": "number"
+                    },
+                    "answers": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label",
+                    "weight",
+                    "answers"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "revision",
+              "muted",
+              "focus",
+              "areas",
+              "question",
+              "learned"
+            ],
+            "additionalProperties": false
+          },
           "ready": {
             "type": "array",
             "items": {
@@ -208,6 +354,169 @@
           "nextChange"
         ],
         "additionalProperties": false
+      },
+      "PriorityFeedback": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "timeZone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "day": {
+                "type": "string",
+                "format": "date"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "compare"
+                ]
+              },
+              "left": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "right": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "answer": {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "right",
+                  "equal",
+                  "skip"
+                ]
+              }
+            },
+            "required": [
+              "timeZone",
+              "day",
+              "revision",
+              "action",
+              "left",
+              "right",
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "timeZone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "day": {
+                "type": "string",
+                "format": "date"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "focus"
+                ]
+              },
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 1024
+              }
+            },
+            "required": [
+              "timeZone",
+              "day",
+              "revision",
+              "action",
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "timeZone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "day": {
+                "type": "string",
+                "format": "date"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "mute"
+                ]
+              },
+              "muted": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "timeZone",
+              "day",
+              "revision",
+              "action",
+              "muted"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "timeZone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "day": {
+                "type": "string",
+                "format": "date"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "reset"
+                ]
+              }
+            },
+            "required": [
+              "timeZone",
+              "day",
+              "revision",
+              "action"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "PlanWindow": {
         "type": "object",
@@ -10162,7 +10471,7 @@
       "get": {
         "operationId": "readPriorities",
         "x-mcp": true,
-        "summary": "Today's top actionable tasks with reasons, blockers, next timed event and pending email reviews. Times in the supplied IANA zone.",
+        "summary": "Read personalized next actions, reasons, blockers, next commitment and pending email reviews. If busy, availableAt is the next opening. Omit tuning for normal planning.",
         "parameters": [
           {
             "schema": {
@@ -10172,6 +10481,17 @@
             },
             "required": true,
             "name": "timeZone",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "required": false,
+            "name": "tuning",
             "in": "query"
           }
         ],
@@ -10208,6 +10528,104 @@
           },
           "412": {
             "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/planning/priorities/feedback": {
+      "post": {
+        "operationId": "recordPriorityFeedback",
+        "summary": "Compare two areas, adjust today's focus, pause questions or reset learned preferences.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriorityFeedback"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Priorities"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "WorkOS sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision, graph or ID conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type",
             "content": {
               "application/json": {
                 "schema": {

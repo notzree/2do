@@ -250,10 +250,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Today's top actionable tasks with reasons, blockers, next timed event and pending email reviews. Times in the supplied IANA zone. */
+        /** Read personalized next actions, reasons, blockers, next commitment and pending email reviews. If busy, availableAt is the next opening. Omit tuning for normal planning. */
         get: operations["readPriorities"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planning/priorities/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compare two areas, adjust today's focus, pause questions or reset learned preferences. */
+        post: operations["recordPriorityFeedback"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2086,6 +2103,36 @@ export interface components {
         Priorities: {
             /** Format: date */
             day: string;
+            /** Format: date-time */
+            availableAt?: string;
+            tuning?: {
+                revision: number;
+                muted: boolean;
+                focus: {
+                    id: string;
+                    label: string;
+                } | null;
+                areas: {
+                    id: string;
+                    label: string;
+                }[];
+                question: {
+                    left: {
+                        id: string;
+                        label: string;
+                    };
+                    right: {
+                        id: string;
+                        label: string;
+                    };
+                } | null;
+                learned: {
+                    id: string;
+                    label: string;
+                    weight: number;
+                    answers: number;
+                }[];
+            };
             ready: {
                 /** Format: uuid */
                 id: string;
@@ -2117,6 +2164,41 @@ export interface components {
                 createdAt: string;
             }[];
             nextChange: number;
+        };
+        PriorityFeedback: {
+            timeZone: string;
+            /** Format: date */
+            day: string;
+            revision: number;
+            /** @enum {string} */
+            action: "compare";
+            left: string;
+            right: string;
+            /** @enum {string} */
+            answer: "left" | "right" | "equal" | "skip";
+        } | {
+            timeZone: string;
+            /** Format: date */
+            day: string;
+            revision: number;
+            /** @enum {string} */
+            action: "focus";
+            id: string | null;
+        } | {
+            timeZone: string;
+            /** Format: date */
+            day: string;
+            revision: number;
+            /** @enum {string} */
+            action: "mute";
+            muted: boolean;
+        } | {
+            timeZone: string;
+            /** Format: date */
+            day: string;
+            revision: number;
+            /** @enum {string} */
+            action: "reset";
         };
         PlanWindow: {
             revision: number;
@@ -5296,6 +5378,7 @@ export interface operations {
         parameters: {
             query: {
                 timeZone: string;
+                tuning?: "1";
             };
             header?: never;
             path?: never;
@@ -5332,6 +5415,93 @@ export interface operations {
             };
             /** @description The supplied X-Planner-Scope belongs to another planner */
             412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    recordPriorityFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriorityFeedback"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Priorities"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };

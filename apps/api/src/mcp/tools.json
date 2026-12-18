@@ -48,7 +48,7 @@
   },
   {
     "name": "readPriorities",
-    "description": "Today's top actionable tasks with reasons, blockers, next timed event and pending email reviews. Times in the supplied IANA zone.",
+    "description": "Read personalized next actions, reasons, blockers, next commitment and pending email reviews. If busy, availableAt is the next opening. Omit tuning for normal planning.",
     "annotations": {
       "readOnlyHint": true,
       "openWorldHint": true
@@ -60,6 +60,12 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 100
+        },
+        "tuning": {
+          "type": "string",
+          "enum": [
+            "1"
+          ]
         }
       },
       "required": [
@@ -69,7 +75,8 @@
     "method": "get",
     "pathTemplate": "/api/planning/priorities",
     "queryParameters": [
-      "timeZone"
+      "timeZone",
+      "tuning"
     ]
   },
   {

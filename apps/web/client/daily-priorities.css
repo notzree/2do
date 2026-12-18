@@ -74,3 +74,12 @@ button.priority-detail:enabled:hover { background: transparent; }
   .priority-item, .area-breakdown > div:last-child { animation: priority-in 140ms ease-out; }
   @keyframes priority-in { from { opacity: 0; transform: translateY(3px); } }
 }
+.priority-head { gap: .35rem .7rem; }
+.priority-head h2 { min-width: 0; text-wrap: balance; }
+.priority-head h2 > svg { flex: none; }
+.priority-head time { font-variant-numeric: tabular-nums; }
+.priority-tools { display: flex; align-items: center; gap: .1rem; margin-inline-start: auto; }
+.priority-tools button[data-slot="button"]:first-child:not(:only-child) { color: var(--muted); }
+.priority-aside button.priority-link > small { flex-wrap: wrap; }
+.priority-aside time { font-variant-numeric: tabular-nums; }
+.daily-priorities > section { min-width: 0; }

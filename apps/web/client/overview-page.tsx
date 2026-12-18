@@ -335,7 +335,8 @@ export function OverviewPage({
     useOverviewPeriod(anchor, unit, offset, weekStart, picked);
   const range = rangeFormatter.formatRange(start, offsetDay(end, -1));
   return (
-    <main className="overview-page" tabIndex={-1}>
+    <main className="notebook-main" tabIndex={-1}>
+      <div className="overview-page">
       <header className="overview-heading">
         <h1>Overview</h1>
         <span>{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</span>
@@ -415,6 +416,7 @@ export function OverviewPage({
           <MetricLibrary plugins={plugins} picked={chosen?.id} from={from} choose={setPicked} />
         </div>
       )}
+      </div>
     </main>
   );
 }

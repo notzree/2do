@@ -1,12 +1,12 @@
 import { Temporal } from "@js-temporal/polyfill";
 import type { Plan, Task } from "../interfaces/plan.ts";
 import type { PlanRequest, ScheduleProposal } from "../interfaces/planning.ts";
-type Span = { start: number; end: number; owner?: string };
+export type Span = { start: number; end: number; owner?: string };
 const minute = 60_000;
 function midnight(day: string, zone: string) {
   return Temporal.PlainDate.from(day).toZonedDateTime(zone).epochMilliseconds;
 }
-function eventSpan(task: Task, zone: string): Span | undefined {
+export function eventSpan(task: Task, zone: string): Span | undefined {
   if (task.status === "cancelled") return;
   const s = task.schedule;
   if (s?.type === "fixed") return { start: Date.parse(s.start), end: Date.parse(s.end) };
@@ -25,7 +25,7 @@ export function cutoff(due: Task["due"], zone: string) {
     ? Temporal.PlainDate.from(due.date).add({ days: 1 }).toZonedDateTime(zone).epochMilliseconds
     : Infinity;
 }
-function freeWindows(hours: Span[], busy: Span[], earliest: number, latest: number) {
+export function freeWindows(hours: Span[], busy: Span[], earliest: number, latest: number) {
   const free: Span[] = [];
   for (const day of hours) {
     let start = Math.max(day.start, earliest);

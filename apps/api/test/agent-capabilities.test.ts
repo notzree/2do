@@ -82,6 +82,7 @@ const surfaces: Record<string, string[]> = {
   "Connected accounts": [...connectorAgentToolNames],
 };
 const nonToolPaths: Record<string, string> = {
+  recordPriorityFeedback: "direct comparisons and focus controls in Overview, reserved for the user",
   readPages: "batched browser reads of day documents",
   listTaskTags: "suggest existing tag names in task and habit editors",
   readPlanWindow: "bounded browser projection for the scrolling notebook",

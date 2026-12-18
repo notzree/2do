@@ -1,4 +1,4 @@
-import { readPriorities } from "./priorities.ts";
+import { readPriorities, recordPriorityFeedback } from "./priorities.ts";
 import {planningOperations} from "./planning.ts";
 import { habitOperations } from "./habits.ts";
 import { sharedSessionOperations } from "./shared-session-operations.ts";
@@ -43,6 +43,7 @@ export const publicOperations = {
 export const plannerOperations = {
   ...habitOperations,
   readPriorities,
+  recordPriorityFeedback,
   ...planningOperations,
   ...workspaceOperations,
   ...memoryOperations,

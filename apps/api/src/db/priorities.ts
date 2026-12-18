@@ -1,14 +1,18 @@
 import { task, type Task } from "../interfaces/plan.ts";
-import type { Priorities } from "../interfaces/priorities.ts";
+import type { Priorities, PriorityArea } from "../interfaces/priorities.ts";
+import type { PriorityProfile } from "../core/priority-preferences.ts";
+import type { HabitMinutes } from "../core/priority-history.ts";
+import { recentHabitMinutes } from "./priority-history.ts";
 
-// Return just live work and commitments. A date window alone would omit
-// unscheduled prerequisites and overdue tasks carried forward from older weeks.
+// Read open work and two local days of commitments. An ordinary date window
+// would omit unscheduled prerequisites and older overdue work.
 export type PriorityInput = {
   item: Task;
   supports: string | null;
+  goals?: PriorityArea[];
   prerequisites: Task[];
-  unlocks: number;
   openChildren: number;
+  history?: HabitMinutes;
 };
 
 export class PriorityStore {
@@ -16,52 +20,119 @@ export class PriorityStore {
   migrate() {
     this.sql.exec(`CREATE INDEX IF NOT EXISTS planner_open ON task(id)
       WHERE json_extract(document,'$.status')='planned'`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS priority_satisfies ON goal_task_link(goalId,taskId)
+      WHERE role='satisfies'`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS priority_measured ON planner_goal(id)
+      WHERE json_extract(document,'$.measurement') IS NOT NULL`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS priority_profile(
+      singleton INTEGER PRIMARY KEY CHECK(singleton=1), document TEXT NOT NULL)`);
   }
-  candidates(day: string, end: string, now: number): PriorityInput[] {
-    return this.sql
+
+  profile(): PriorityProfile | undefined {
+    const row = this.sql
+      .exec<{ document: string }>("SELECT document FROM priority_profile WHERE singleton=1")
+      .toArray()[0];
+    return row && JSON.parse(row.document);
+  }
+
+  saveProfile(next: PriorityProfile) {
+    // A single conditional write. Even a replay from another tab cannot count twice.
+    const result = this.sql.exec(
+      `INSERT INTO priority_profile VALUES(1, ?)
+      ON CONFLICT(singleton) DO UPDATE SET document=excluded.document
+        WHERE json_extract(priority_profile.document,'$.revision')=?`,
+      JSON.stringify(next),
+      next.revision - 1,
+    );
+    return result.rowsWritten === 1;
+  }
+
+  candidates(day: string, tomorrow: string, end: string, now: number): PriorityInput[] {
+    const rows = this.sql
       .exec<{
         document: string;
-        supports: string | null;
+        goals: string;
         prereqs: string;
-        unlocks: number;
         openChildren: number;
       }>(
-        `SELECT t.document,
-      (SELECT json_extract(g.document,'$.title') FROM goal_task_link l JOIN planner_goal g ON g.id=l.goalId
+        `WITH met AS MATERIALIZED (
+        SELECT g.id FROM planner_goal g INDEXED BY priority_measured
+          WHERE json_extract(g.document,'$.measurement') IS NOT NULL AND
+            (SELECT count(*) FROM goal_result r WHERE r.goalId=g.id AND r.day<=? AND
+              CASE json_extract(g.document,'$.measurement.comparison')
+                WHEN 'atLeast' THEN r.value>=json_extract(g.document,'$.measurement.target')
+                ELSE r.value<=json_extract(g.document,'$.measurement.target') END
+            ) >= json_extract(g.document,'$.measurement.samples')
+      )
+      SELECT json_remove(t.document,'$.description','$.rawInput') AS document,
+      (SELECT json_group_array(json_object('id','goal:' || g.id,'label',json_extract(g.document,'$.title')))
+        FROM goal_task_link l JOIN planner_goal g ON g.id=l.goalId
         WHERE l.taskId=t.id AND NOT coalesce(json_extract(g.document,'$.manualAchievement'),0)
         AND NOT EXISTS (SELECT 1 FROM goal_task_link done JOIN task s ON s.id=done.taskId
           WHERE done.goalId=g.id AND done.role='satisfies' AND json_extract(s.document,'$.completed')=1)
-        ORDER BY g.id LIMIT 1) AS supports,
-      (SELECT json_group_array(json(p.document)) FROM dependency d JOIN task p ON p.id=d.prerequisite
+        AND g.id NOT IN (SELECT id FROM met)
+      ) AS goals,
+      (SELECT json_group_array(json_remove(p.document,'$.description','$.rawInput')) FROM dependency d JOIN task p ON p.id=d.prerequisite
         WHERE d.dependent=t.id AND json_extract(p.document,'$.completed')=0) AS prereqs,
-      (SELECT count(*) FROM dependency d JOIN task next ON next.id=d.dependent
-        WHERE d.prerequisite=t.id AND json_extract(next.document,'$.status')='planned') AS unlocks,
       (SELECT count(*) FROM task child WHERE child.parentId=t.id AND json_extract(child.document,'$.status')='planned') AS openChildren
       FROM task t INDEXED BY planner_open
       WHERE json_extract(t.document,'$.status')='planned'
-        AND (json_extract(t.document,'$.kind')='task' OR julianday(json_extract(t.document,'$.schedule.end')) > julianday(?))
+        AND (json_extract(t.document,'$.kind')='task'
+          OR julianday(json_extract(t.document,'$.schedule.end')) > julianday(?)
+          OR coalesce(json_extract(t.document,'$.schedule.endDateExclusive') > ?,
+            json_extract(t.document,'$.schedule.date') >= ?))
         AND coalesce(json_extract(t.document,'$.schedule.date'),json_extract(t.document,'$.currentDay'),?) <= ?
         AND coalesce(julianday(json_extract(t.document,'$.schedule.start')),0) < julianday(?)
         AND (json_extract(t.document,'$.kind')='event' OR
           (json_extract(t.document,'$.seriesId') IS NULL AND json_extract(t.document,'$.recurrence') IS NULL) OR
-          coalesce(json_extract(t.document,'$.schedule.date'),json_extract(t.document,'$.currentDay'),?) >= ?)
+          coalesce(json_extract(t.document,'$.schedule.date'),json_extract(t.document,'$.currentDay'),?) >= ?
+          OR julianday(json_extract(t.document,'$.schedule.end')) > julianday(?)
+          OR (json_array_length(t.document,'$.workSessions')>0 AND EXISTS(
+            SELECT 1 FROM json_each(t.document,'$.workSessions') b
+            WHERE julianday(json_extract(b.value,'$.end')) > julianday(?))))
       ORDER BY t.id`,
+        day,
         new Date(now).toISOString(),
         day,
         day,
+        day,
+        tomorrow,
         end,
         day,
         day,
+        new Date(now).toISOString(),
+        new Date(now).toISOString(),
       )
-      .toArray()
-      .map(({ document, supports, prereqs, unlocks, openChildren }) => ({
-        item: task.parse(JSON.parse(document)),
-        supports,
-        prerequisites: task.array().parse(JSON.parse(prereqs)),
-        unlocks,
-        openChildren,
-      }));
+      .toArray();
+    const inputs: PriorityInput[] = rows.map((row) => {
+      const goals = (JSON.parse(row.goals) as PriorityArea[]).sort((a, b) =>
+        a.id.localeCompare(b.id),
+      );
+      return {
+        item: task.parse(JSON.parse(row.document)),
+        goals,
+        supports: goals[0]?.label ?? null,
+        prerequisites: task.array().parse(JSON.parse(row.prereqs)),
+        openChildren: row.openChildren,
+      };
+    });
+    const series = (item: Task) => item.seriesId ?? (item.recurrence ? item.id : null);
+    const ids = inputs.flatMap(({ item }) => {
+      const id = series(item);
+      return id && item.kind === "task" && item.schedule && !item.recurrence?.afterCompletion
+        ? [id]
+        : [];
+    });
+    if (ids.length) {
+      const history = recentHabitMinutes(this.sql, ids, day);
+      for (const input of inputs) {
+        const id = series(input.item);
+        if (id) input.history = history.get(id);
+      }
+    }
+    return inputs;
   }
+
   // No bodies, addresses, draft contents or external actions on this surface.
   mail(now: number): Priorities["mail"] {
     return this.sql
