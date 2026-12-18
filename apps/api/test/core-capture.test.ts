@@ -321,3 +321,42 @@ it("skips cyclic prerequisite links during async capture and synchronous placeme
     expect(applied.recurrence).toBeUndefined();
   });
 });
+
+it("routes ordinary captures without plugins, indexes inferred tags and honors a manual clear during inference", async () => {
+  const stub = env.USER_PLANNER.getByName(crypto.randomUUID());
+  async function call(path:string, method = "GET", body?:object) {
+    const response = await stub.fetch("https://planner.test/api/"+path, {
+      method, headers: { "Content-Type": "application/json" },body:JSON.stringify(body),
+    });
+    expect(response.ok).toBe(true);
+    return response.json();
+  }
+  await call("tasks","POST",{title:"Attend lecture",tags:["School"]});
+  await runInDurableObject(stub,(_,ctx)=>{
+    ctx.storage.kv.put("test:routed",true);
+    ctx.storage.kv.put("test:winning-subtype","tag:0");
+    ctx.storage.kv.put("test:provider","hold");
+  });
+  await evictDurableObject(stub);
+  let active, cleared;
+  try {
+    active=taskSchema.parse(await call("tasks","POST",{title:"Study calculus"}));
+    cleared=taskSchema.parse(await call("tasks","POST",{title:"Practice French"}));
+    await call("tasks/"+cleared.id,"PATCH",{revision:cleared.revision,tags:[]});
+  } finally {
+    await runInDurableObject(stub,(_,ctx)=>ctx.storage.kv.put("test:provider","pass"));
+  }
+  await runInDurableObject(stub,async (planner,ctx)=>{
+    ctx.storage.sql.exec("UPDATE task_classification SET due=0 WHERE attempts=0");
+    await planner.alarm!();
+  });
+  await expect.poll(()=>call("tasks/"+active.id),{timeout:4000}).toMatchObject({tags:["School"],inferredTags:true});
+  await expect.poll(()=>call("tasks/"+cleared.id+"/details"),{timeout:4000}).toMatchObject({classification:"idle",task:{tags:[]}});
+  const found = await call("tasks/search","POST",{tag:"school"}) as {tasks:{id:string}[]};
+  expect(found.tasks).toHaveLength(2);
+  expect(found.tasks.map(t=>t.id)).not.toContain(cleared.id);
+  const current=taskSchema.parse(await call("tasks/"+active.id));
+  const edited=await call("tasks/"+active.id,"PATCH",{revision:current.revision,tags:["College"]});
+  expect(edited).not.toHaveProperty("inferredTags");
+  expect(edited).toMatchObject({tags:["College"]});
+});

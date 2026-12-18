@@ -98,6 +98,7 @@ export class PlannerGoals {
     const progress = this.ruleProgress(id, document, reportingDay(document.timeZone), results);
     return {
       ...document,
+      ...(row.job?.due != null && {classificationResumeAt: this.plugins.db.captureResumeAt()}),
       ...(row.job && {classification: row.job.due === null ? "failed" as const : "pending" as const}),
       id,
       revision,

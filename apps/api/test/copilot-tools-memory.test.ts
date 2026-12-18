@@ -103,6 +103,14 @@ it("serves bounded day context through private MCP using the actual local day an
     const names = (await client.listTools()).tools.map((tool) => tool.name);
     expect(names).toEqual(expect.arrayContaining(copilotPlannerTools));
     expect(names).toContain("listTasks");
+    const priorities = await client.callTool({ name: "readPriorities", arguments: { timeZone: "America/Toronto" } });
+    expect(priorities.isError).toBeFalsy();
+    const next = priorities.content?.[0];
+    if (next?.type !== "text") throw new Error("Expected a priority snapshot");
+    expect(JSON.parse(next.text)).toMatchObject({
+      ready: expect.arrayContaining([expect.objectContaining({id:blocker.id})]),
+      blocked: expect.arrayContaining([expect.objectContaining({id:blocked.id,blocker:"Confirm dates"})]),
+    });
     const result = await client.callTool({ name: "readDayPlanningContext", arguments: { date: "2026-03-08", timeZone: "America/Toronto" } });
     expect(result.isError).toBeFalsy();
     const content = result.content?.[0];

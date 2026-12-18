@@ -6,7 +6,8 @@ import { connectorAgentToolNames } from "../src/connectors/inbox-actions.ts";
 import tools from "../src/mcp/tools.json";
 
 const surfaces: Record<string, string[]> = {
-  "Planning and statistics":["readCalendarRange","assignTaskDay","proposeSchedule","applySchedule","readScheduleChange","editSeries","readOverview"],
+  Habits: ["readHabits"],
+  "Planning and statistics":["readCalendarRange","assignTaskDay","proposeSchedule","applySchedule","readScheduleChange","editSeries","readOverview","readPriorities"],
   "Tasks, graph and inspector": [
     "searchTasks",
     "listTasks",
@@ -81,6 +82,12 @@ const surfaces: Record<string, string[]> = {
   "Connected accounts": [...connectorAgentToolNames],
 };
 const nonToolPaths: Record<string, string> = {
+  readPages: "batched browser reads of day documents",
+  listTaskTags: "suggest existing tag names in task and habit editors",
+  readPlanWindow: "bounded browser projection for the scrolling notebook",
+  readItemReminders: "one task’s delivery settings and alerts in the browser reminder picker",
+  previewHabit: "natural-language review in the habit composer",
+  saveHabit: "reviewed habit composer submission; agents use createTask with recurrence",
   notebookComments: "batched notebook comment markers",
   openSharedDay: "focused day editor",
   inviteSharedDay: "owner's invitation control",

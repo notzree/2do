@@ -72,7 +72,7 @@ it("connects monthly goal counts and a selected day's actual target to the calen
 	client.setQueryData(historyQuery(range.from, range.to).queryKey, [history]);
 	const html = renderToStaticMarkup(
 		<QueryClientProvider client={client}>
-			<MonthCalendar
+			<MonthCalendar busy={false}
 				date={date}
 				weekStart={1}
 				tasks={[]}

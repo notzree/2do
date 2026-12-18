@@ -11,7 +11,7 @@ const task = taskSchema.parse({
   revision: 1,
   parentId: null,
   title: "Prepare session",
-  completed: false,
+  status: "planned", completed: false,
   kind: "task",
   schedule: null,
   durationMinutes: null,

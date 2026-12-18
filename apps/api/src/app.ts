@@ -1,3 +1,4 @@
+import { legacyNotebook, legacyResponse } from "./routes/legacy-planner.ts";
 import { sharedDayGateway } from "./routes/shared-day-gateway.ts";
 import { bodyLimit } from "hono/body-limit";
 import type { FlueConversationMessage } from "@flue/sdk";
@@ -92,7 +93,10 @@ async function dispatch(request: Request, env: PlannerBindings, identity: string
   return env.USER_PLANNER.getByName(identity).fetch(clean);
 }
 for (const operation of Object.values(plannerOperations)) {
-  app.on(operation.method, operation.getRoutingPath(), (c) => dispatch(c.req.raw, c.env, c.get("session").identity));
+  app.on(operation.method, operation.getRoutingPath(), async (c) => {
+    const response = await dispatch(c.req.raw, c.env, c.get("session").identity);
+    return legacyNotebook(c.req.raw) ? legacyResponse(operation.operationId, response) : response;
+  });
 }
 
 const copilot = createAgentRouter(Copilot);

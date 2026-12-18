@@ -7,6 +7,7 @@ function midnight(day: string, zone: string) {
   return Temporal.PlainDate.from(day).toZonedDateTime(zone).epochMilliseconds;
 }
 function eventSpan(task: Task, zone: string): Span | undefined {
+  if (task.status === "cancelled") return;
   const s = task.schedule;
   if (s?.type === "fixed") return { start: Date.parse(s.start), end: Date.parse(s.end) };
   if (s?.type === "day" && task.kind === "event")
@@ -73,7 +74,7 @@ export function proposeSchedule(
         .filter(
           (t) =>
             t.kind === "task" &&
-            !t.completed &&
+            t.status === "planned" &&
             ((t.currentDay && t.currentDay >= date && t.currentDay <= last) ||
               (t.due &&
                 cutoff(t.due, timeZone) <= hours[hours.length - 1].end + 24 * 60 * minute) ||
@@ -87,7 +88,7 @@ export function proposeSchedule(
   // Include prerequisites outside the chosen day, propagating downstream latest finishes backwards.
   const latest = new Map<string, number>();
   for (const t of [...plan.tasks].reverse()) {
-    if (!selected.has(t.id) || t.completed) continue;
+    if (!selected.has(t.id) || t.status !== "planned") continue;
     const deadline = Math.min(
       latest.get(t.id) ?? Infinity,
       cutoff(t.due, timeZone),
@@ -109,13 +110,14 @@ export function proposeSchedule(
     finished = new Map<string, number>();
   const remaining = new Map<string, Task>();
   for (const t of plan.tasks) {
+    if (t.status === "cancelled") continue;
     const span = eventSpan(t, timeZone);
-    if (span && t.meeting?.busy !== false && (!t.completed || t.kind === "event"))
+    if (span && t.meeting?.busy !== false && (t.status === "planned" || t.kind === "event"))
       busy.push({ ...span, owner: t.id });
     for (const b of t.workSessions ?? []) {
       const s = { start: Date.parse(b.start), end: Date.parse(b.end) };
       if (
-        !t.completed &&
+        t.status === "planned" &&
         (b.pinned || !selected.has(t.id) || s.start < now || s.end <= start || s.start >= end)
       )
         busy.push({ ...s, owner: t.id });

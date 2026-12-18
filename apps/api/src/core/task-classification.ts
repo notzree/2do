@@ -1,3 +1,5 @@
+import { WorkersAiError } from "../workers-ai.ts";
+import { decideCapture } from "./capture-decisions.ts";
 import { CoreInput, type TaskCaptureContext } from "../interfaces/core-type.ts";
 import { scoreInput, parsePlannerInput } from "./core-capture.ts";
 import type { TitleExtractor } from "../extractors/clairic.ts";
@@ -38,11 +40,12 @@ export class CoreClassification {
 			extract: TitleExtractor;
 			apply: Planner["applyCapture"];
 			goals: GoalClassification;
+      tagLabels?: () => string[];
 		},
 	) {}
 
 	deferCapture(kind: Task["kind"]) {
-		return !!this.capture && this.plugins.enabledTypes(kind).length > 0;
+		return !!this.capture && (!!this.capture.extract.planningIntents || this.plugins.enabledTypes(kind).length > 0);
 	}
 
 
@@ -89,9 +92,15 @@ export class CoreClassification {
 
 	private async prepare(job: ClassificationJob): Promise<(() => void) | undefined> {
 		if (!job.goalId) {
-			const result = await this.evaluate(job);
-			if (result) return () => this.settle(result.request, result.scores);
-			return;
+      try {
+        const result = await this.evaluate(job);
+        if (result) return () => this.settle(result.request, result.scores);
+        return;
+      } catch (error) {
+        if (error instanceof WorkersAiError && error.dailyQuotaExceeded)
+          return () => this.plugins.db.deferForQuota(job);
+        throw error;
+      }
 		}
 		if (!this.capture || job.capture?.action !== "goal") return;
 		try {
@@ -100,8 +109,12 @@ export class CoreClassification {
 			const project = await withProviderDeadline(job.leaseUntil, signal =>
 				goals.evaluate(goalId, rawInput ?? "", capture, signal));
 			return () => { if (this.plugins.db.finish(job)) project(); };
-		} catch { return; }
-	}
+    } catch (error) {
+      if (error instanceof WorkersAiError && error.dailyQuotaExceeded)
+        return () => this.plugins.db.deferForQuota(job);
+      return;
+    }
+  }
 
 	private selection(task: Task, candidates: ClassificationRequest["candidates"], scores: Scores) {
 		const existing = new Map(this.plugins.db.subtypes(task.id, task.title).map(s => [s.typeId, s]));
@@ -132,14 +145,19 @@ export class CoreClassification {
 			request = {job, title: task ? task.title : undefined, candidates};
 			if (task) {
 				const input = new CoreInput(task.kind, job.rawInput ?? task.rawInput ?? task.title);
-				scores = await withProviderDeadline(job.leaseUntil, signal => scoreInput(this.classifier, task.id, input, candidates, signal));
 				const context = job.capture;
+        const decisions = context && this.capture?.extract.planningIntents
+          ? await withProviderDeadline(job.leaseUntil, signal => decideCapture(
+              this.classifier, task.id, input, candidates,
+              task.tags === undefined ? this.capture?.tagLabels?.() ?? [] : [], signal))
+          : undefined;
+        scores = decisions?.scores ?? await withProviderDeadline(job.leaseUntil, signal => scoreInput(this.classifier, task.id, input, candidates, signal));
 				if (context && context.action !== "goal" && this.capture && candidates.every(({typeId}) => validScore(scores[typeId]))) {
 					const selection = this.selection(task, candidates, scores);
 					const {existing, selected} = selection;
 					request.selectionKey = this.extractionKey(task.id, selection);
 					request.parsed = await withProviderDeadline(job.leaseUntil, signal => parsePlannerInput(input, {
-							...context, splitOutline: context.action === "create" && !context.explicitTypeId,
+							...context, decisions, splitOutline: context.action === "create" && !context.explicitTypeId,
 							durationMinutes: context.action === "create" ? context.input.durationMinutes : context.patch.durationMinutes,
 						},
 						selected.map(({definition}) => {
@@ -154,7 +172,8 @@ export class CoreClassification {
 				}
 			}
 			return { request, scores };
-		} catch {
+    } catch (error) {
+      if (error instanceof WorkersAiError && error.dailyQuotaExceeded) throw error;
 			// Reconcile the current plugin epochs even on a provider failure. A removed
 			// candidate no longer requires a score, including on the last attempt.
 			if (request && !job.capture) return { request, scores: {} };

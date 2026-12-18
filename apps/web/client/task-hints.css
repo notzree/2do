@@ -26,32 +26,7 @@
 .ProseMirror:focus .embedded.taskRef[data-node-selected] .embed-grip {
   opacity: 0.75;
 }
-.embedded.taskRef > input[type="checkbox"],
-.task-row > input[type="checkbox"] {
-  appearance: none;
-  display: grid;
-  place-content: center;
-  border: 1px solid color-mix(in srgb, var(--muted) 72%, transparent);
-  border-radius: .19rem;
-  background: transparent;
-  width: .85rem;
-  height: .85rem;
-  margin: 0.33rem 0 0;
-  flex: none;
-}
-.embedded.taskRef > input[type="checkbox"]:checked, .task-row > input[type="checkbox"]:checked {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-.embedded.taskRef > input[type="checkbox"]:checked::after, .task-row > input[type="checkbox"]:checked::after {
-  content: ""; width: .47rem; height: .24rem;
-  border: solid var(--paper); border-width: 0 0 1.6px 1.6px;
-  transform: translateY(-.04rem) rotate(-45deg);
-}
-@media (forced-colors: active) {
-  .embedded.taskRef > input[type="checkbox"], .task-row > input[type="checkbox"] { appearance: auto; }
-  .embedded.taskRef > input[type="checkbox"]::after, .task-row > input[type="checkbox"]::after { display: none; }
-}
+.embedded.taskRef > .task-checkbox, .task-row > .task-checkbox { margin-top: .33rem; }
 :is(.embedded.taskRef, .task-row):focus-within,
 .ProseMirror:focus .embedded.taskRef[data-node-selected] {
   background: color-mix(in srgb, var(--accent) 7%, var(--paper));
@@ -93,6 +68,7 @@
   align-items: center;
 }
 .hint-heading {
+  align-items: flex-start;
   gap: 0.55rem;
   justify-content: space-between;
   min-height: 1.5rem;
@@ -114,7 +90,8 @@
   justify-content: flex-end;
   gap: 0.3rem;
   flex-wrap: wrap;
-  max-width: 48%;
+  margin-inline-start: auto;
+  max-width: 56%;
 }
 .hint-tags button, .hint-tags .hint-chip {
   display: inline-flex;
@@ -159,7 +136,6 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.hint-tags .hint-inspect,
 .hint-context button {
   min-height: 1.4rem;
   padding: 0.06rem 0.22rem;
@@ -168,15 +144,20 @@
   color: var(--muted);
   font: inherit;
 }
-.hint-tags .hint-inspect {
-  opacity: 0;
+button.hint-inspect {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
 }
-:is(.embedded.taskRef, .task-row):is(:hover, :focus-within) .hint-inspect,
-.ProseMirror:focus .embedded.taskRef[data-node-selected] .hint-inspect,
-.task-hints[data-expanded] .hint-inspect,
-.hint-tags .hint-inspect:focus-visible {
-  opacity: 1;
-}
+button.hint-inspect:hover { color: var(--ink); }
+.subtask-line .hint-inspect { margin-inline-start: auto; }
 .hint-context {
   flex-wrap: wrap;
   gap: 0.18rem 0.5rem;
@@ -231,19 +212,21 @@
   color: var(--muted);
   font-size: 0.8rem;
 }
-@media (hover: none) {
-  .hint-tags .hint-inspect {
-    opacity: 1;
-  }
-}
+
 @media (max-width: 35rem) {
   .hint-heading {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.18rem 0.4rem;
   }
   .hint-tags {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: start;
+    margin-inline-start: 0;
     max-width: 100%;
   }
+  .hint-heading > .hint-inspect { grid-row: 1; grid-column: 2; }
   .hint-tags .hint-chip,
   .hint-actions button,
   .hint-context button {

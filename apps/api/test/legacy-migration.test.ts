@@ -75,8 +75,8 @@ it("opens the deployed raw SQLite layout, preserves its planner and notebook, an
 	const expected = {
 		revision: 19,
 		tasks: [
-			{ ...meal, kind: "task", parentId: null, revision: 19 },
-			{ ...child, revision: 19 },
+			{ ...meal, kind: "task", status: "completed", parentId: null, revision: 19 },
+			{ ...child, status: "planned", revision: 19 },
 		],
 		edges: [{ from: meal.id, to: child.id }],
 	};
@@ -270,4 +270,29 @@ it("retains pending and failed task jobs when the classification queue gains goa
 		storage.sql.exec("DELETE FROM task WHERE id=?",rows[0].taskId);
 		expect(storage.sql.exec("SELECT taskId FROM task_classification").toArray()).toEqual([{taskId:rows[1].taskId}]);
 	});
+});
+
+it("upgrades pre-status tasks once, preserves completion and accepts tags",async()=>{
+  const stub=env.USER_PLANNER.getByName(crypto.randomUUID());
+  const open=crypto.randomUUID(), done=crypto.randomUUID();
+  await runInDurableObject(stub,async(_,ctx)=>{
+    await migrateUpTo(ctx.storage, "0023_task_status");
+    const store=drizzle(ctx.storage);
+    for (const id of [open,done]) ctx.storage.sql.exec("INSERT INTO task(id,document) VALUES(?,?)",id,
+      JSON.stringify({id,title:"Pre-upgrade",kind:"task",parentId:null,revision:0,completed:id===done,schedule:null,durationMinutes:null}));
+    await migratePlanner(store);
+    await migratePlanner(store);
+  });
+  await evictDurableObject(stub);
+  const api=async(id:string,body?:object)=>{
+    const result=await stub.fetch("https://test/api/tasks/"+id,{
+      method:body?"PATCH":"GET",headers:{"content-type":"application/json"},body:JSON.stringify(body),
+    });
+    expect(result.ok).toBe(true);
+    return result.json();
+  };
+  expect(await api(open)).toMatchObject({status:"planned",completed:false});
+  expect(await api(done)).toMatchObject({status:"completed",completed:true});
+  expect(await api(open,{revision:0,tags:["Travel"]})).toMatchObject({tags:["Travel"]});
+  expect(await api(open)).toMatchObject({tags:["Travel"]});
 });

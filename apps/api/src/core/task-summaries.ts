@@ -60,9 +60,10 @@ export class TaskSummaries {
     const wearables = definitions.has("fitness.activity")
       ? this.plugins.db.wearables(ids)
       : undefined;
+    const resumeAt = rows.some(row => row.classification === "pending") ? this.plugins.db.captureResumeAt() : undefined;
     let oldest: {due: number; attempts: number | null} | undefined;
     const summaries: TaskSummary[] = rows.map(({ task, classification, due, attempts, subtypes, skipped }) => {
-      if (due != null && (!oldest || due < oldest.due)) oldest = { due, attempts };
+      if (!resumeAt && due != null && (!oldest || due < oldest.due)) oldest = { due, attempts };
       const active = subtypes.map(({ subtype }) => subtype);
       const wearable = wearables?.get(task.id);
       const statuses = new Map(
@@ -80,6 +81,7 @@ export class TaskSummaries {
         revision: task.revision,
         ...(extracting.has(task.id) && { extracting: true }),
         classification,
+        ...(resumeAt && classification === "pending" && { classificationResumeAt: resumeAt }),
         types: subtypes.map(({ subtype }) => ({
           typeId: subtype.typeId,
           source: subtype.source,

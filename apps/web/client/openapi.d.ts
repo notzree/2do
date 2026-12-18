@@ -192,6 +192,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/planning/habits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review scheduled task habits, 28 days of recorded occurrences and next planned dates. Cancelled means skipped. Unlogged is unknown. */
+        get: operations["readHabits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planning/habits/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Extract a reviewable habit schedule from the user's words without writing any tasks. */
+        post: operations["previewHabit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planning/habits/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Create a reviewed habit as a scheduled task. Replays with identical fields return its current revision. */
+        put: operations["saveHabit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planning/priorities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Today's top actionable tasks with reasons, blockers, next timed event and pending email reviews. Times in the supplied IANA zone. */
+        get: operations["readPriorities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planning/window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prepare and read the visible notebook days, related tasks and backlog count */
+        post: operations["readPlanWindow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/planning/calendar-range": {
         parameters: {
             query?: never;
@@ -233,7 +318,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read planner and enabled plugin statistics, previous-period comparisons, coverage and contributing records */
+        /** Read period statistics, tag groups, measured duration comparisons, coverage and source records */
         get: operations["readOverview"];
         put?: never;
         post?: never;
@@ -752,6 +837,23 @@ export interface paths {
         };
         /** Preview an item's effective reminder time including the configured time zone, quiet hours and pause state */
         get: operations["previewItemReminder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{id}/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one task or event’s reminder rules and delivery settings */
+        get: operations["readItemReminders"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1292,6 +1394,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read up to seven notebook pages in the requested order */
+        get: operations["readPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{id}/capture": {
         parameters: {
             query?: never;
@@ -1361,6 +1480,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/planning/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Most-used manually assigned area labels in this planner */
+        get: operations["listTaskTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{id}/subtask-order": {
         parameters: {
             query?: never;
@@ -1421,7 +1557,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Find matching tasks by title, completion, calendar day or timed interval. Page through results using nextCursor. */
+        /** Find tasks by title, tag, status, calendar day or timed interval. Page through results using nextCursor. */
         post: operations["searchTasks"];
         delete?: never;
         options?: never;
@@ -1478,7 +1614,7 @@ export interface paths {
         delete: operations["deleteTask"];
         options?: never;
         head?: never;
-        /** Update only the requested fields at the task’s reviewed revision. Read the latest task on conflict. */
+        /** Update only the requested fields at the task’s reviewed revision. Completing a task completes all nested subtasks, including cancelled tasks. Reopening affects only this task. Set status to cancelled to retain work that was planned but did not happen. Read the latest task on conflict. */
         patch: operations["updateTask"];
         trace?: never;
     };
@@ -1947,6 +2083,194 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        Priorities: {
+            /** Format: date */
+            day: string;
+            ready: {
+                /** Format: uuid */
+                id: string;
+                revision: number;
+                title: string;
+                minutes: number | null;
+                reason: string;
+                /** @description Area labels without #. Send [] to clear and keep this item untagged. */
+                tags: string[];
+                goal: string | null;
+            }[];
+            blocked: {
+                /** Format: uuid */
+                id: string;
+                title: string;
+                blocker: string;
+            }[];
+            commitment: {
+                /** Format: uuid */
+                id: string;
+                title: string;
+                start: string;
+                end: string;
+            } | null;
+            mail: {
+                id: string;
+                title: string;
+                kind: string;
+                createdAt: string;
+            }[];
+            nextChange: number;
+        };
+        PlanWindow: {
+            revision: number;
+            tasks: {
+                /** @enum {boolean} */
+                inferredTags?: true;
+                /** @description Original user input before deriving the display title or fields. */
+                rawInput?: string;
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                seriesId?: string;
+                /** Format: date */
+                occurrenceDay?: string;
+                /** Format: date-time */
+                completedAt?: string | null;
+                /**
+                 * Format: date
+                 * @description Local creation date, when known.
+                 */
+                createdDate?: string;
+                /**
+                 * Format: date
+                 * @description Current planner day; null for an unassigned task.
+                 */
+                currentDay?: string | null;
+                /** @description Previous planner days, one per carryover. */
+                carriedFrom?: string[];
+                siblingOrder?: number;
+                revision: number;
+                recurrence?: {
+                    /** @enum {string} */
+                    frequency: "daily" | "weekly" | "monthly" | "yearly";
+                    interval: number;
+                    timeZone: string;
+                    /** @description ISO weekdays for weekly repeats, Monday=1 through Sunday=7. */
+                    weekdays?: number[];
+                    afterCompletion?: boolean;
+                    /** Format: date */
+                    until?: string;
+                } | null;
+                /** @description A start, deadline, or absolute alert. Null mutes the item default. */
+                reminder?: {
+                    /** @enum {string} */
+                    anchor: "start" | "due";
+                    minutes: number;
+                } | {
+                    /** @enum {string} */
+                    anchor: "at";
+                    /** Format: date-time */
+                    at: string;
+                } | null;
+                meeting?: {
+                    location?: string;
+                    /** Format: uri */
+                    joinUrl?: string;
+                    /** Format: uri */
+                    sourceUrl?: string;
+                    busy?: boolean;
+                } | null;
+                /** @description This is a study session, as selected or inferred at capture. */
+                study?: boolean;
+                workSessions?: {
+                    /** @enum {string} */
+                    type: "fixed";
+                    /** Format: date-time */
+                    start: string;
+                    /** Format: date-time */
+                    end: string;
+                    pinned: boolean;
+                }[];
+                /** @description Area labels without #. Send [] to clear and keep this item untagged. */
+                tags?: string[];
+                due?: {
+                    /** @enum {string} */
+                    type: "day";
+                    /** Format: date */
+                    date: string;
+                } | {
+                    /** @enum {string} */
+                    type: "time";
+                    /** Format: date-time */
+                    at: string;
+                    timeZone: string;
+                } | null;
+                /**
+                 * Format: uuid
+                 * @description Link a task to a deadline event. Its due date follows the event.
+                 */
+                deadlineEventId?: string | null;
+                /** Format: uuid */
+                parentId: string | null;
+                title: string;
+                /** @description Free-form multiline details for this task or event. Send null to clear. */
+                description?: string | null;
+                /** @enum {string} */
+                kind: "task" | "event";
+                /** @enum {string} */
+                status: "planned" | "cancelled" | "completed";
+                /** @description True only for completed tasks. Use status to distinguish planned and cancelled tasks. */
+                completed: boolean;
+                /** @description An all-day date or a half-open interval with end later than start. */
+                schedule: {
+                    /** @enum {string} */
+                    type: "day";
+                    /** Format: date */
+                    date: string;
+                    /** Format: date */
+                    endDateExclusive?: string;
+                } | {
+                    /** @enum {string} */
+                    type: "fixed";
+                    /** Format: date-time */
+                    start: string;
+                    /** Format: date-time */
+                    end: string;
+                } | {
+                    /** @enum {string} */
+                    type: "window";
+                    /** Format: date-time */
+                    start: string;
+                    /** Format: date-time */
+                    end: string;
+                } | null;
+                durationMinutes: number | null;
+            }[];
+            edges: {
+                /** Format: uuid */
+                from: string;
+                /** Format: uuid */
+                to: string;
+            }[];
+            reminderIndicators: {
+                /** Format: uuid */
+                taskId: string;
+                reminder: {
+                    /** @enum {string} */
+                    anchor: "start" | "due";
+                    minutes: number;
+                } | {
+                    /** @enum {string} */
+                    anchor: "at";
+                    /** Format: date-time */
+                    at: string;
+                };
+                nextAt: number | null;
+                deliveryNote?: string;
+            }[];
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            backlogCount: number;
+        };
         AgentInboxCounts: {
             unread: number;
             needsAction: number;
@@ -2252,6 +2576,7 @@ export interface components {
             extracting?: boolean;
             /** @enum {string} */
             classification: "idle" | "pending" | "failed";
+            classificationResumeAt?: number;
             types: {
                 typeId: string;
                 /** @enum {string} */
@@ -2349,6 +2674,46 @@ export interface components {
         } | {
             openingMessage: string;
         };
+        DayPages: {
+            /** Format: date */
+            date: string;
+            page: {
+                /** @enum {number} */
+                version: 1;
+                revision: number;
+                doc: {
+                    /** @enum {string} */
+                    type: "doc";
+                    content: ({
+                        /** @enum {string} */
+                        type: "paragraph" | "heading";
+                        content?: {
+                            /** @enum {string} */
+                            type: "text";
+                            text: string;
+                            marks?: {
+                                /** @enum {string} */
+                                type: "strong" | "em" | "underline";
+                            }[];
+                        }[];
+                    } | {
+                        /** @enum {string} */
+                        type: "taskRef" | "graphRef" | "goalRef";
+                        attrs: {
+                            /** Format: uuid */
+                            id: string;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        type: "image";
+                        attrs: {
+                            id: string;
+                            alt: string;
+                        };
+                    })[];
+                };
+            };
+        }[];
         TaskCapture: {
             /** @description Original user input before deriving the display title or fields. */
             rawInput: string;
@@ -2490,6 +2855,8 @@ export interface components {
         };
         TaskSearchResult: {
             tasks: {
+                /** @enum {boolean} */
+                inferredTags?: true;
                 /** @description Original user input before deriving the display title or fields. */
                 rawInput?: string;
                 /** Format: uuid */
@@ -2555,6 +2922,8 @@ export interface components {
                     end: string;
                     pinned: boolean;
                 }[];
+                /** @description Area labels without #. Send [] to clear and keep this item untagged. */
+                tags?: string[];
                 due?: {
                     /** @enum {string} */
                     type: "day";
@@ -2579,6 +2948,9 @@ export interface components {
                 description?: string | null;
                 /** @enum {string} */
                 kind: "task" | "event";
+                /** @enum {string} */
+                status: "planned" | "cancelled" | "completed";
+                /** @description True only for completed tasks. Use status to distinguish planned and cancelled tasks. */
                 completed: boolean;
                 /** @description An all-day date or a half-open interval with end later than start. */
                 schedule: {
@@ -2609,9 +2981,14 @@ export interface components {
             nextCursor: string | null;
         };
         TaskSearch: {
+            /** @description Exact tag, case-insensitive. */
+            tag?: string;
             title?: string;
             /** @description Only unassigned tasks when true. */
             backlog?: boolean;
+            /** @enum {string} */
+            status?: "planned" | "cancelled" | "completed";
+            /** @description Legacy open or done filter. False selects planned tasks. */
             completed?: boolean;
             /**
              * Format: date
@@ -2636,6 +3013,8 @@ export interface components {
         Plan: {
             revision: number;
             tasks: {
+                /** @enum {boolean} */
+                inferredTags?: true;
                 /** @description Original user input before deriving the display title or fields. */
                 rawInput?: string;
                 /** Format: uuid */
@@ -2701,6 +3080,8 @@ export interface components {
                     end: string;
                     pinned: boolean;
                 }[];
+                /** @description Area labels without #. Send [] to clear and keep this item untagged. */
+                tags?: string[];
                 due?: {
                     /** @enum {string} */
                     type: "day";
@@ -2725,6 +3106,9 @@ export interface components {
                 description?: string | null;
                 /** @enum {string} */
                 kind: "task" | "event";
+                /** @enum {string} */
+                status: "planned" | "cancelled" | "completed";
+                /** @description True only for completed tasks. Use status to distinguish planned and cancelled tasks. */
                 completed: boolean;
                 /** @description An all-day date or a half-open interval with end later than start. */
                 schedule: {
@@ -2759,6 +3143,8 @@ export interface components {
             }[];
         };
         Task: {
+            /** @enum {boolean} */
+            inferredTags?: true;
             /** @description Original user input before deriving the display title or fields. */
             rawInput?: string;
             /** Format: uuid */
@@ -2824,6 +3210,8 @@ export interface components {
                 end: string;
                 pinned: boolean;
             }[];
+            /** @description Area labels without #. Send [] to clear and keep this item untagged. */
+            tags?: string[];
             due?: {
                 /** @enum {string} */
                 type: "day";
@@ -2848,6 +3236,9 @@ export interface components {
             description?: string | null;
             /** @enum {string} */
             kind: "task" | "event";
+            /** @enum {string} */
+            status: "planned" | "cancelled" | "completed";
+            /** @description True only for completed tasks. Use status to distinguish planned and cancelled tasks. */
             completed: boolean;
             /** @description An all-day date or a half-open interval with end later than start. */
             schedule: {
@@ -2918,6 +3309,8 @@ export interface components {
                 end: string;
                 pinned: boolean;
             }[];
+            /** @description Area labels without #. Send [] to clear and keep this item untagged. */
+            tags?: string[];
             due?: {
                 /** @enum {string} */
                 type: "day";
@@ -2948,7 +3341,9 @@ export interface components {
              * @enum {string}
              */
             kind?: "task" | "event";
-            /** @default false */
+            /** @enum {string} */
+            status?: "planned" | "cancelled" | "completed";
+            /** @description True only for completed tasks. Use status to distinguish planned and cancelled tasks. */
             completed?: boolean;
             schedule?: {
                 /** @enum {string} */
@@ -3040,6 +3435,8 @@ export interface components {
                 end: string;
                 pinned: boolean;
             }[];
+            /** @description Area labels without #. Send [] to clear and keep this item untagged. */
+            tags?: string[];
             due?: {
                 /** @enum {string} */
                 type: "day";
@@ -3064,6 +3461,9 @@ export interface components {
             description?: string | null;
             /** @enum {string} */
             kind?: "task" | "event";
+            /** @enum {string} */
+            status?: "planned" | "cancelled" | "completed";
+            /** @description True only for completed tasks. Use status to distinguish planned and cancelled tasks. */
             completed?: boolean;
             /** @description An all-day date or a half-open interval with end later than start. */
             schedule?: {
@@ -3123,6 +3523,8 @@ export interface components {
                 role: "created" | "amended";
             }[];
             task: {
+                /** @enum {boolean} */
+                inferredTags?: true;
                 /** @description Original user input before deriving the display title or fields. */
                 rawInput?: string;
                 /** Format: uuid */
@@ -3188,6 +3590,8 @@ export interface components {
                     end: string;
                     pinned: boolean;
                 }[];
+                /** @description Area labels without #. Send [] to clear and keep this item untagged. */
+                tags?: string[];
                 due?: {
                     /** @enum {string} */
                     type: "day";
@@ -3212,6 +3616,9 @@ export interface components {
                 description?: string | null;
                 /** @enum {string} */
                 kind: "task" | "event";
+                /** @enum {string} */
+                status: "planned" | "cancelled" | "completed";
+                /** @description True only for completed tasks. Use status to distinguish planned and cancelled tasks. */
                 completed: boolean;
                 /** @description An all-day date or a half-open interval with end later than start. */
                 schedule: {
@@ -3309,6 +3716,7 @@ export interface components {
             extracting?: boolean;
             /** @enum {string} */
             classification: "idle" | "pending" | "failed";
+            classificationResumeAt?: number;
             lastClassification?: {
                 /** Format: date-time */
                 checkedAt: string;
@@ -4521,6 +4929,514 @@ export interface operations {
             };
         };
     };
+    readHabits: {
+        parameters: {
+            query: {
+                /** @description Last day of the 28-day history, inclusive. */
+                date: string;
+                /** @description Summary returns counts and the selected day's task. Request daily for all 28 days. */
+                detail?: "summary" | "daily";
+                /** @description Limit history to a single habit. */
+                seriesId?: string;
+                /** @description Cursor from the preceding page. */
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        from: string;
+                        /** Format: date */
+                        through: string;
+                        revision: number;
+                        habits: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            recurrence: {
+                                /** @enum {string} */
+                                frequency: "daily" | "weekly" | "monthly" | "yearly";
+                                interval: number;
+                                timeZone: string;
+                                /** @description ISO weekdays for weekly repeats, Monday=1 through Sunday=7. */
+                                weekdays?: number[];
+                                afterCompletion?: boolean;
+                                /** Format: date */
+                                until?: string;
+                            };
+                            /** Format: date */
+                            firstDay: string;
+                            /** Format: date */
+                            stoppedOn: string | null;
+                            /** Format: time */
+                            clock?: string;
+                            durationMinutes: number | null;
+                            /** @description Area labels without #. Send [] to clear and keep this item untagged. */
+                            tags?: string[];
+                            occurrences: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date */
+                                day: string;
+                                revision: number;
+                                /** @enum {string} */
+                                status: "planned" | "cancelled" | "completed";
+                                /** Format: date */
+                                scheduledDay: string | null;
+                            }[];
+                            /** Format: date */
+                            nextDay: string | null;
+                            completed: number;
+                            skipped: number;
+                            unlogged: number;
+                        }[];
+                        /** Format: uuid */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewHabit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string;
+                    /** Format: date */
+                    date: string;
+                    timeZone: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        draft: {
+                            title: string;
+                            rawInput?: string;
+                            /** Format: date */
+                            start: string;
+                            recurrence: {
+                                /** @enum {string} */
+                                frequency: "daily" | "weekly" | "monthly" | "yearly";
+                                interval: number;
+                                timeZone: string;
+                                /** @description ISO weekdays for weekly repeats, Monday=1 through Sunday=7. */
+                                weekdays?: number[];
+                                afterCompletion?: boolean;
+                                /** Format: date */
+                                until?: string;
+                            };
+                            /** Format: time */
+                            clock?: string;
+                            durationMinutes?: number;
+                            reminder?: {
+                                minutes: number;
+                            } | {
+                                /** Format: time */
+                                clock: string;
+                            } | null;
+                            study?: boolean;
+                            /** Format: uuid */
+                            supportsGoalId?: string;
+                            /** @description Area labels without #. Send [] to clear and keep this item untagged. */
+                            tags?: string[];
+                        };
+                        /** @enum {string} */
+                        source: "detected" | "choose" | "unsupported" | "offline";
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveHabit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    rawInput?: string;
+                    /** Format: date */
+                    start: string;
+                    recurrence: {
+                        /** @enum {string} */
+                        frequency: "daily" | "weekly" | "monthly" | "yearly";
+                        interval: number;
+                        timeZone: string;
+                        /** @description ISO weekdays for weekly repeats, Monday=1 through Sunday=7. */
+                        weekdays?: number[];
+                        afterCompletion?: boolean;
+                        /** Format: date */
+                        until?: string;
+                    };
+                    /** Format: time */
+                    clock?: string;
+                    durationMinutes?: number;
+                    reminder?: {
+                        minutes: number;
+                    } | {
+                        /** Format: time */
+                        clock: string;
+                    } | null;
+                    study?: boolean;
+                    /** Format: uuid */
+                    supportsGoalId?: string;
+                    /** @description Area labels without #. Send [] to clear and keep this item untagged. */
+                    tags?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readPriorities: {
+        parameters: {
+            query: {
+                timeZone: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Priorities"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readPlanWindow: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                timeZone: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanWindow"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision, graph or ID conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Body too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     readCalendarRange: {
         parameters: {
             query: {
@@ -4726,6 +5642,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        activity: {
+                            areas: {
+                                label: string;
+                                completed: number;
+                                cancelled: number;
+                                skipped: number;
+                                planned: number;
+                                events: number;
+                                logged: number;
+                                minutes: number | null;
+                                comparison: {
+                                    peer: string;
+                                    samples: number;
+                                    otherSamples: number;
+                                    average: number;
+                                    otherAverage: number;
+                                    percent: number;
+                                } | null;
+                            }[];
+                            records: {
+                                /** Format: uuid */
+                                id: string;
+                                title: string;
+                                /** Format: date */
+                                day: string;
+                                /** @description Area labels without #. Send [] to clear and keep this item untagged. */
+                                tags: string[];
+                                /** @enum {string} */
+                                kind: "task" | "event";
+                                /** @enum {string} */
+                                status: "planned" | "cancelled" | "completed";
+                                minutes: number | null;
+                                metric: string | null;
+                            }[];
+                        };
                         /** Format: date */
                         from: string;
                         /** Format: date */
@@ -8599,6 +9550,123 @@ export interface operations {
             };
         };
     };
+    readItemReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        settings: {
+                            timeZone: string;
+                            paused: boolean;
+                            dayTime: string;
+                            eventLead?: number | null;
+                            deadlineLead?: number | null;
+                            taskLead?: number | null;
+                            quietStart: string | null;
+                            quietEnd: string | null;
+                        };
+                        rules: {
+                            title: string;
+                            /** Format: uuid */
+                            taskId?: string;
+                            trigger: {
+                                /** @enum {string} */
+                                kind: "gmail";
+                                condition: string;
+                                /** @enum {string} */
+                                matchBy?: "meaning" | "subject";
+                                instruction: string;
+                                /** @enum {string} */
+                                action: "notify" | "notify-fixed" | "propose-task";
+                            } | {
+                                /** @enum {string} */
+                                kind: "at";
+                                /** Format: date-time */
+                                at: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "before";
+                                /** @enum {string} */
+                                anchor: "start" | "due";
+                                minutes: number;
+                            } | {
+                                /** @enum {string} */
+                                kind: "due-tasks";
+                                minutes: number;
+                            } | {
+                                /** @enum {string} */
+                                kind: "routine";
+                                time: string;
+                                instruction: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "daily";
+                                time: string;
+                                /** @enum {string} */
+                                summary: "agenda" | "blocked";
+                                synthesize?: boolean;
+                            };
+                            enabled: boolean;
+                            /** Format: uuid */
+                            id: string;
+                            nextAt: number | null;
+                            managed?: boolean;
+                            deliveryNote?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listReminders: {
         parameters: {
             query?: never;
@@ -10969,6 +12037,7 @@ export interface operations {
                         dailyMetric: string | null;
                         /** @enum {string} */
                         classification?: "pending" | "failed";
+                        classificationResumeAt?: number;
                         /** Format: uuid */
                         id: string;
                         /** Format: uuid */
@@ -10984,6 +12053,8 @@ export interface operations {
                             /** Format: uuid */
                             taskId: string;
                             title: string;
+                            /** @enum {string} */
+                            status: "planned" | "cancelled" | "completed";
                             completed: boolean;
                             /** @enum {string} */
                             role: "contributes" | "satisfies";
@@ -11117,6 +12188,7 @@ export interface operations {
                         dailyMetric: string | null;
                         /** @enum {string} */
                         classification?: "pending" | "failed";
+                        classificationResumeAt?: number;
                         /** Format: uuid */
                         id: string;
                         /** Format: uuid */
@@ -11132,6 +12204,8 @@ export interface operations {
                             /** Format: uuid */
                             taskId: string;
                             title: string;
+                            /** @enum {string} */
+                            status: "planned" | "cancelled" | "completed";
                             completed: boolean;
                             /** @enum {string} */
                             role: "contributes" | "satisfies";
@@ -11418,6 +12492,7 @@ export interface operations {
                         dailyMetric: string | null;
                         /** @enum {string} */
                         classification?: "pending" | "failed";
+                        classificationResumeAt?: number;
                         /** Format: uuid */
                         id: string;
                         /** Format: uuid */
@@ -11433,6 +12508,8 @@ export interface operations {
                             /** Format: uuid */
                             taskId: string;
                             title: string;
+                            /** @enum {string} */
+                            status: "planned" | "cancelled" | "completed";
                             completed: boolean;
                             /** @enum {string} */
                             role: "contributes" | "satisfies";
@@ -12491,6 +13568,65 @@ export interface operations {
             };
         };
     };
+    readPages: {
+        parameters: {
+            query: {
+                /** @description Distinct, comma-separated ISO dates */
+                dates: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayPages"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     readTaskCapture: {
         parameters: {
             query?: never;
@@ -12829,6 +13965,53 @@ export interface operations {
             };
             /** @description Resource not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The supplied X-Planner-Scope belongs to another planner */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTaskTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description WorkOS sign-in required */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

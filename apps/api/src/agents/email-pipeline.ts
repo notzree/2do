@@ -1,3 +1,4 @@
+import { informationalMail } from "../core/model-router.ts";
 import { Temporal } from "@js-temporal/polyfill";
 import { z } from "zod";
 import type { CoreClassifier } from "../interfaces/core-classifier.ts";
@@ -17,7 +18,7 @@ import type {
   CalendarDuplicateMatch,
   CandidateTaskRecord,
 } from "../db/email-intake.ts";
-import type { PlannerAiBinding } from "../workers-ai.ts";
+import { WorkersAiError, type PlannerAiBinding } from "../workers-ai.ts";
 import {
   matchesSenderPattern,
   type EmailPlaybookRule,
@@ -119,11 +120,13 @@ function cleanEmailSubject(subject: string): string {
 }
 
 function groundedEvidenceQuote(email: IncomingEmail): string {
-  const snippet = email.snippet.trim();
-  if (snippet) return snippet.slice(0, 500);
-  const text = email.text?.trim();
-  if (text) return text.slice(0, 500);
-  return email.subject.trim().slice(0, 500);
+  // Keep a contiguous quote. Promotional preheaders often leave hundreds
+  // of invisible padding characters after the useful text.
+  for (const source of [email.snippet, email.text, email.subject]) {
+    const quote = source?.trim().slice(0, 500).replace(/[\s\u034f\u200b-\u200f\u2060\ufeff]+$/u, "");
+    if (quote) return quote;
+  }
+  return "";
 }
 
 function emailClassificationState(email: IncomingEmail): string {
@@ -297,7 +300,8 @@ async function extractPluginFields(
     }
     const parsed = plugin.definition.schema.safeParse(merged);
     return parsed.success ? parsed.data : base;
-  } catch {
+  } catch (error) {
+    if (error instanceof WorkersAiError && error.dailyQuotaExceeded) throw error;
     const parsed = plugin.definition.schema.safeParse(base);
     return parsed.success ? parsed.data : plugin.definition.initialData;
   }
@@ -387,25 +391,21 @@ export async function runEmailPipeline(
         semanticRules,
         semanticPlaybookCandidates,
       );
-    } catch {
+    } catch (error) {
+      // The mail queue knows the reset time. Another model on the same
+      // exhausted account cannot make progress until then.
+      if (error instanceof WorkersAiError && error.dailyQuotaExceeded) throw error;
       // Fall through gracefully to Tier 3 if Clef is transiently unavailable.
       scores = {};
     }
     if (!delivery.active()) return;
 
     const score = (key: string) => scores[key] ?? 0;
-    const matchedSemanticRules = semanticRules.filter((r) => score("rule." + r.id) > 0.5);
 
-    const anyPositiveIntent =
-      score("email.actionable_task") > 0.5 ||
-      score("email.new_event_or_meeting") > 0.5 ||
-      score("email.mutates_existing") > 0.5 ||
-      score("email.deadline_or_cutoff") > 0.5 ||
-      score("email.urgent_fyi") > 0.5 ||
-      score("email.digest_fyi") > 0.5 ||
-      score("email.cancellation") > 0.5 ||
-      score("email.scheduling_request") > 0.5 ||
-      score("email.needs_reply") > 0.5;
+
+    // Never expand an excerpt flagged as an attempt to instruct the agent.
+    if (score("email.prompt_injection") > 0.7)
+      return { ...noAttention, tier: "tier1_clef", matches: [] };
     const anyBorderline =
       score("email.actionable_task") >= 0.35 ||
       score("email.new_event_or_meeting") >= 0.35 ||
@@ -434,7 +434,8 @@ export async function runEmailPipeline(
             semanticRules,
             semanticPlaybookCandidates,
           );
-        } catch {
+        } catch (error) {
+          if (error instanceof WorkersAiError && error.dailyQuotaExceeded) throw error;
           /* continue with previous scores */
         }
       }
@@ -442,6 +443,8 @@ export async function runEmailPipeline(
     }
 
     const s = (key: string) => scores[key] ?? 0;
+    if (s("email.prompt_injection") > 0.7)
+      return { ...noAttention, tier: "tier1_clef", matches: [] };
     const matchedSemanticPlaybook = semanticPlaybookCandidates.filter(
       (r) => s("playbook." + r.id) > 0.5,
     );
@@ -475,6 +478,7 @@ export async function runEmailPipeline(
       }
     }
 
+    const prior = Array.isArray(baseContext.prior) ? baseContext.prior : [];
     const effectivePolicy = formatPlaybookInstructions(matchedPlaybookRules, instructions);
     const hasEffectivePolicy = Boolean(effectivePolicy);
 
@@ -495,9 +499,15 @@ export async function runEmailPipeline(
       return { ...noAttention, tier: "tier1_clef", matches: finalSemanticMatches };
     }
 
-    // Tier 1 Short-circuit: prompt injection or pure noise (0 Clairic calls, 0 LLM calls!).
-    if (s("email.prompt_injection") > 0.7) {
-      return { ...noAttention, tier: "tier1_clef", matches: [] };
+    // A simple FYI can use the subject and grounded excerpt without asking
+    // a language model to reinterpret the thread or propose any edits.
+    if (!hasEffectivePolicy && !literalHandled && !prior.length && !pluginMatch &&
+        !message.isCalendarInvite && !message.icalUid && informationalMail(scores)) {
+      return {
+        ...noAttention, tier: "tier1_clef", matches: [],
+        mode: s("email.urgent_fyi") >= 0.9 ? "now" : "digest",
+        summary: cleanEmailSubject(message.subject), evidence: groundedEvidenceQuote(message),
+      };
     }
     if (!hasEffectivePolicy && !literalHandled) {
       const positive =
@@ -512,7 +522,8 @@ export async function runEmailPipeline(
         s("email.needs_reply") > 0.5 ||
         !!pluginMatch;
 
-      if (Object.keys(scores).length > 0 && !positive && (s("email.promotional_or_noise") > 0.5 || !anyPositiveIntent)) {
+      if (Object.keys(scores).length > 0 && !positive && !message.isCalendarInvite &&
+          (s("email.promotional_or_noise") > 0.5 || !anyBorderline)) {
         return { ...noAttention, tier: "tier1_clef", matches: [] };
       }
     }
@@ -535,7 +546,7 @@ export async function runEmailPipeline(
     const isUrgent = s("email.urgent_fyi") > 0.5;
     const isSchedulingRequest = s("email.scheduling_request") > 0.5;
     const needsReply = s("email.needs_reply") > 0.5;
-    const prior = Array.isArray(baseContext.prior) ? baseContext.prior : [];
+
 
     let extractedTiming: Awaited<ReturnType<typeof extractTaskTime>> = {};
     let extractedSubtypeData: PluginData | undefined;
@@ -610,7 +621,7 @@ export async function runEmailPipeline(
       prior.length === 0 &&
       !compoundIntent &&
       !duplicateCalendar &&
-      matchedSemanticRules.length === 0;
+      finalSemanticMatches.length === 0;
 
     if (canResolveInTier2) {
       const evidence = groundedEvidenceQuote(message);
@@ -648,6 +659,11 @@ export async function runEmailPipeline(
           prior: null,
           withdraw: false,
         };
+      } else if (pluginMatch?.plugin.typeId === "budgeting.expense" && !isTask &&
+        !isMeeting && !isDeadline && typeof extractedSubtypeData?.amount !== "number") {
+        // A merchant or currency alone is common on order/shipping updates.
+        // Don't turn that signal into an empty expense task.
+        return { ...noAttention, mode, summary: derivedTitle, evidence, matches: [], tier: "tier2_clairic" };
       } else if (
         pluginMatch &&
         extractedSubtypeData &&
@@ -657,7 +673,9 @@ export async function runEmailPipeline(
           op: "create",
           kind: "task",
           title: derivedTitle,
-          ...(extractedTiming.schedule && { schedule: extractedTiming.schedule }),
+          ...(extractedTiming.schedule ? { schedule: extractedTiming.schedule } :
+            pluginMatch.plugin.typeId === "budgeting.expense" && !isTask && !extractedTiming.due
+              ? { schedule: { type: "day" as const, date: referenceDate } } : {}),
           due: extractedTiming.due ?? null,
           subtype: { typeId: pluginMatch.plugin.typeId, data: extractedSubtypeData },
           prior: null,

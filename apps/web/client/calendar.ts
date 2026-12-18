@@ -53,10 +53,21 @@ export function monthDays(date: Date, weekStart: WeekStart = 0) {
 	);
 }
 
-export const views = ["week", "calendar", "backlog", "overview", "goals"] as const;
+export const views = ["week", "calendar", "backlog", "overview", "goals", "habits"] as const;
 export type View = (typeof views)[number];
-export const formatDate = (date: Date, options: Intl.DateTimeFormatOptions) =>
-	date.toLocaleDateString(undefined, options);
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+export function formatDate(date: Date, options: Intl.DateTimeFormatOptions) {
+	// A single notebook window repeats the same handful of labels for up to
+	// 21 editors. Reuse formatters instead of constructing one per label.
+	if (!Number.isFinite(date.getTime())) return date.toLocaleDateString(undefined, options);
+	const key = JSON.stringify(options);
+	let formatter = dateFormats.get(key);
+	if (!formatter) {
+		formatter = new Intl.DateTimeFormat(undefined, options);
+		dateFormats.set(key, formatter);
+	}
+	return formatter.format(date);
+}
 export const fullDate = (date: Date) =>
 	formatDate(date, { weekday: "long", month: "long", day: "numeric" });
 export function offsetDay(date: Date, offset: number) {
@@ -117,7 +128,7 @@ export function dueLabel(task:Task) {
 	const due=task.due;
 	if (!due) return "";
 	const timed=due.type==="time";
-	const overdue=task.kind === "task" && !task.completed && (timed ? Date.parse(due.at)<Date.now() : due.date<dayKey(new Date()));
+	const overdue=task.kind === "task" && task.status === "planned" && (timed ? Date.parse(due.at)<Date.now() : due.date<dayKey(new Date()));
 	return (task.kind === "event" ? "Deadline " : overdue?"Overdue · ":"Due ")+(timed?new Date(due.at).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):due.date);
 }
 

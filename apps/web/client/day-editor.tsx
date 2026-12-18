@@ -3,13 +3,14 @@ import { carryOver } from "./carryover.tsx";
 import type { Task } from "@2do/api/plan";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import { slashKeyDown, slashPlugin, type SlashActions } from "./slash-editor.ts";
+import { slashInput, slashKeyDown, slashPlugin, type SlashActions } from "./slash-editor.ts";
+import { planQuery } from "./use-plan.ts";
 import { api, getVerifiedScope, pageQuery } from "./query.ts";
 import { SlashSuggestions } from "./slash-suggestions.tsx";
 import { newSideChat, selectChat, sendChat, useChats } from "./chats.ts";
 import {
-	editSelectedTaskTitle, isTaskInspectorShortcut, NotebookNavigation,
-	notebookCommands, titleCaretForKey, toggleSelectedTaskHints,
+	editSelectedTaskTitle, toggleTaskCancellation, isTaskInspectorShortcut, NotebookNavigation,
+	notebookCommands, titleCaretForKey, toggleSelectedTaskHints, selectedTaskAction,
 } from "./commands.ts";
 import { useTaskPlugins } from "./task-plugin-api.ts";
 import { useQuery } from "@tanstack/react-query";
@@ -22,7 +23,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { NotebookReferences } from "./notebook-reference.tsx";
+import { NotebookReferences } from "./notebook-reference-context.ts";
 import { Extension } from "@tiptap/core";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { NodeSelection, Plugin } from "@tiptap/pm/state";
@@ -248,6 +249,8 @@ function WritingSurface({
 	const file = useRef<HTMLInputElement>(null);
 	const [mode, setMode] = useState<Mode>("Insert");
 	const [active, setActive] = useState(false);
+	const [linking, setLinking] = useState(false);
+	const catalog = useQuery({ ...planQuery, enabled: active && linking });
 	const [message, setMessage] = useState("");
 	const [uploading, setUploading] = useState(0);
 	const [marks, setMarks] = useState<string[]>([]);
@@ -271,13 +274,15 @@ function WritingSurface({
 	);
 
 	function syncView(view: EditorView) {
+		const input = slashInput(view.state);
+		setLinking(input?.kind === "body" && (input.name === "graph" || input.name === "link task"));
 		const { selection } = view.state;
 		const applied = view.state.storedMarks ?? selection.$from.marks();
 		setMarks(applied.map((mark) => mark.type.name));
 	}
 	const slashActions: SlashActions = {
 		commands: commandCatalog,
-		tasks: actions.plan.tasks,
+		tasks: linking && catalog.data ? catalog.data.tasks : actions.plan.tasks,
 		navigate: (period) => navigation?.go(period),
 		image: () => file.current?.click(),
 		async carryover() {
@@ -459,20 +464,27 @@ function WritingSurface({
 					}
 					const pos = lineStart(view);
 					const node = view.state.doc.nodeAt(pos);
+					if (key === "r" || (key === "F10" && event.shiftKey)) {
+						if (node?.type.name !== "taskRef") return false;
+						if (!event.repeat) selectedTaskAction(view, key === "r" ? "reminder" : "menu");
+						return true;
+					}
 					if (key === "e") {
 						if (node?.type.name !== "taskRef") return false;
 						if (!event.repeat) toggleSelectedTaskHints(view);
 						return true;
 					}
 					if (
-						(key === "Enter" || key === "x") &&
+						(key === "Enter" || key === "x" || key === "X") &&
 						node &&
 						["taskRef", "graphRef"].includes(node.type.name)
 					) {
 						const task = opts.actions.plan.tasks.find((item) => item.id === node.attrs.id);
 						if (task) {
-							if (key === "x" && (task.kind === "event" || isCarryoverShadow(task, buffer.date))) return true;
-							if (key === "x") {
+							if (key !== "Enter" && (task.kind === "event" || isCarryoverShadow(task, buffer.date))) return true;
+							if (key === "X") {
+								if (!event.repeat && !opts.actions.busy) toggleTaskCancellation(task, opts.actions.mutate.updateTask);
+							} else if (key === "x") {
 								if (opts.actions.busy) return true;
 								void opts.actions.mutate.updateTask(task.id, {
 									revision: task.revision,

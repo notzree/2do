@@ -1,0 +1,57 @@
+/* Keep a live editor and its scroll anchor in place when drilling into a task. */
+.task-view-origin { display: contents; }
+.task-view-origin[inert] { visibility: hidden; }
+:root:has(.task-inspector) { overflow: hidden; }
+.task-inspector {
+  position: fixed;
+  inset: 0 0 0 var(--notebook-rail-width);
+  z-index: 3;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  color: var(--ink);
+  scrollbar-gutter: stable;
+  container-type: inline-size;
+  scroll-padding-top: 4rem;
+}
+.task-inspector:focus { outline: none; }
+.task-page-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  min-height: 3rem;
+  padding: max(.5rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) .5rem max(1rem, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.task-page-bar > button:first-child { margin-inline-end: auto; }
+.task-page-bar kbd {
+  padding: .06rem .25rem;
+  border: 1px solid var(--line);
+  border-radius: .3rem;
+  color: var(--muted);
+  font: .69rem/1.25 var(--notebook-mono);
+}
+.task-page-bar [role="alert"] { font-size: .75rem; color: var(--danger); }
+.inspector-body {
+  width: min(100%, 63rem);
+  margin-inline: auto;
+  padding: clamp(1.5rem, 5cqi, 3.5rem) clamp(1.15rem, 5cqi, 3rem) max(3rem, env(safe-area-inset-bottom));
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 24rem) {
+  .task-page-bar kbd, .task-page-bar [role="status"] { display: none; }
+  .task-page-bar { padding-inline: .55rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .task-inspector .inspector-body { animation: task-page-enter 140ms ease-out; }
+}
+@keyframes task-page-enter {
+  from { opacity: 0; transform: translateY(4px); }
+}
+:root:has(.task-inspector) .mobile-bar { visibility: hidden; }

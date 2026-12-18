@@ -1,4 +1,7 @@
 import { routineEventKind } from "../interfaces/reminders.ts";
+import {
+  afterQuietHours, previewReminder, relativeAnchor, reminderGrace as grace, type ReminderClock,
+} from "../interfaces/reminder-clock.ts";
 import type { RoutineEvent } from "../interfaces/agent-events.ts";
 import { RoutineRuns } from "./routine-runs.ts";
 import { Temporal } from "@js-temporal/polyfill";
@@ -10,12 +13,13 @@ import type {
   ReminderSubscription,
 } from "../interfaces/reminders.ts";
 import { migrateReminders } from "../db/reminders.ts";
+import { itemReminderRows } from "../db/reminder-indicators.ts";
+import type { ReminderIndicator } from "../interfaces/planning.ts";
 import { dispatchReminderBrief } from "../agents/dispatch-reminder-brief.ts";
 import { PlannerError } from "./planner.ts";
 import { pushPublicKey, sendReminderPush, type ReminderPushEnv } from "./reminder-push.ts";
 
 const minute = 60_000;
-const grace = 60 * minute;
 const batch = 32;
 const settingsKey = "reminders:settings";
 const defaults: ReminderSettings = {
@@ -82,41 +86,45 @@ export function nextDaily(time: string, zone: string, now: number) {
   return today > now ? today : civilTime(day.add({ days: 1 }), time, zone);
 }
 
+const plannerClock: ReminderClock = {
+  local(at, zone) {
+    const local = zoned(at, zone);
+    return { day: local.toPlainDate().toString(), time: local.toPlainTime().toString().slice(0, 5) };
+  },
+  instant(day, time, zone, days = 0, disambiguation = "compatible") {
+    return Temporal.PlainDate.from(day).add({ days }).toPlainDateTime(time)
+      .toZonedDateTime(zone, { disambiguation }).epochMilliseconds;
+  },
+};
+
 export function afterQuiet(at: number, settings: ReminderSettings): number {
-  const { quietStart: start, quietEnd: end, timeZone: zone } = settings;
-  if (!start || !end) return at;
-  const local = zoned(at, zone);
-  const clock = local.toPlainTime().toString().slice(0, 5);
-  const quiet = start < end ? clock >= start && clock < end : clock >= start || clock < end;
-  if (!quiet) return at;
-  const day = local.toPlainDate().add({ days: start > end && clock >= start ? 1 : 0 });
-  // The second copy of a folded clock hour must choose the future quiet-hour boundary.
-  const first = civilTime(day, end, zone);
-  return first > at
-    ? first
-    : day.toPlainDateTime(end).toZonedDateTime(zone, { disambiguation: "later" }).epochMilliseconds;
+  return afterQuietHours(at, settings, plannerClock);
 }
 
 function taskAnchor(rule: ReminderInput, task: Task | undefined, settings: ReminderSettings) {
-  if (task?.completed || (rule.taskId && !task)) return null;
+  if ((task && task.status !== "planned") || (rule.taskId && !task)) return null;
   const trigger = rule.trigger;
   if (trigger.kind === "at") return Date.parse(trigger.at);
   if (trigger.kind === "daily" || routineEventKind(trigger) || !task) return null;
-  if (trigger.kind === "before" && trigger.anchor === "start") {
-    if (task.workSessions?.length) return Math.min(...task.workSessions.map(session=>Date.parse(session.start)));
-    if (task.schedule?.type === "day")
-      return civilTime(task.schedule.date, settings.dayTime, settings.timeZone);
-    return task.schedule ? Date.parse(task.schedule.start) : null;
-  }
   if (trigger.kind === "due-tasks" && (task.deadlineEventId || task.reminder !== undefined || settings.deadlineLead != null)) return null;
-  if (!task.due) return null;
-  return task.due.type === "time"
-    ? Date.parse(task.due.at)
-    : civilTime(task.due.date, settings.dayTime, settings.timeZone);
+  return relativeAnchor(task, trigger.kind === "before" ? trigger.anchor : "due", settings, plannerClock);
 }
 
-function lead(rule: ReminderInput) {
+function lead(rule: Pick<ReminderInput, "trigger">) {
   return "minutes" in rule.trigger ? rule.trigger.minutes * minute : 0;
+}
+
+function deliveryState(
+  rule: Pick<ReminderInput, "trigger" | "enabled">,
+  settings: ReminderSettings,
+  nextAt: number | null,
+  anchor?: number | null,
+) {
+  const deliver = nextAt === null ? null : afterQuiet(nextAt, settings);
+  const expired = anchor != null && deliver !== null && deliver > anchor + (lead(rule) ? 0 : grace);
+  const deliveryNote = !rule.enabled || settings.paused ? "Paused" :
+    expired ? "Quiet hours cover this occurrence" : undefined;
+  return { ...(deliveryNote && { deliveryNote }), nextAt: deliveryNote ? null : deliver };
 }
 
 export class PlannerReminders {
@@ -156,16 +164,10 @@ export class PlannerReminders {
     return this.sql.exec<RuleRow>("SELECT * FROM reminder_rule WHERE id=?", id).toArray()[0];
   }
 
-  preview(taskId:string,anchor:"start"|"due",minutes:number,now=Date.now()){
-    const task=this.db.task(taskId);if(!task)throw new PlannerError(404,"Task not found.");
-    const settings=this.settings();
-    const rule:ReminderInput={taskId,title:task.title,enabled:true,trigger:{kind:"before",anchor,minutes}};
-    const at=taskAnchor(rule,task,settings);
-    if(task.completed || settings.paused || at===null)return {at:null,timeZone:settings.timeZone,note:task.completed?"This task is complete.":settings.paused?"Reminders are paused.":"Waiting for a "+(anchor==="due"?"deadline.":"start time.")};
-    const requested=at-minutes*minute;
-    const when=afterQuiet(Math.max(now,requested),settings);
-    if(when>at+(minutes?0:grace))return {at:null,timeZone:settings.timeZone,note:requested<now?"This reminder time has passed.":"Quiet hours cover this occurrence."};
-    return {at:when,timeZone:settings.timeZone,note:when>Math.max(now,requested)?"After quiet hours.":null};
+  preview(taskId: string, anchor: "start" | "due", minutes: number, now = Date.now()) {
+    const task = this.db.task(taskId);
+    if (!task) throw new PlannerError(404, "Task not found.");
+    return previewReminder(task, { anchor, minutes }, this.settings(), plannerClock, now);
   }
 
   rule(id: string) {
@@ -180,11 +182,44 @@ export class PlannerReminders {
       .one();
     const settings = this.settings();
     const rule=JSON.parse(row.document) as ReminderInput;
-    const deliver=nextAt===null?null:afterQuiet(nextAt,settings);
     const slot=nextAt===null?undefined:this.sql.exec<{anchor:number}>("SELECT anchor FROM reminder_slot WHERE ruleId=? AND due=? ORDER BY anchor LIMIT 1",id,nextAt).toArray()[0];
-    const quietExpiry=slot && deliver!==null && deliver>slot.anchor+(lead(rule)?0:grace);
-    const deliveryNote=!rule.enabled || settings.paused?"Paused":quietExpiry?"Quiet hours cover this occurrence":undefined;
-    return {...rule,id,...(this.sql.exec("SELECT 1 FROM reminder_managed WHERE ruleId=?",id).toArray().length>0 && {managed:true}),...(deliveryNote && {deliveryNote}),nextAt:deliveryNote?null:deliver};
+    const managed = this.sql.exec("SELECT 1 FROM reminder_managed WHERE ruleId=?", id).toArray().length > 0;
+    return { ...rule, id, ...(managed && { managed: true }), ...deliveryState(rule, settings, nextAt, slot?.anchor) };
+  }
+
+  private *linkedRules(ids: string[], settings: ReminderSettings) {
+    for (const row of itemReminderRows(this.sql, ids)) {
+      const rule = JSON.parse(row.document) as ReminderInput;
+      const nextAt = row.due === null ? row.snooze : Math.min(row.due, row.snooze ?? Infinity);
+      const state = deliveryState(rule, settings, nextAt, nextAt === row.due ? row.anchor : null);
+      yield {
+        ...rule, id: row.id, taskId: row.taskId, ...state,
+        ...(row.managed && { managed: true }),
+      };
+    }
+  }
+
+  forTask(taskId: string) {
+    if (!this.db.task(taskId)) throw new PlannerError(404, "Task not found.");
+    const settings = this.settings();
+    return { settings, rules: [...this.linkedRules([taskId], settings)] };
+  }
+
+  indicators(tasks: readonly Task[]): ReminderIndicator[] {
+    const ids = tasks.filter(task => task.status === "planned").map(task => task.id);
+    if (!ids.length) return [];
+    const result = new Map<string, ReminderIndicator>();
+    for (const rule of this.linkedRules(ids, this.settings())) {
+      const { taskId, trigger, nextAt, deliveryNote } = rule;
+      if (!rule.enabled || (!rule.managed && nextAt === null && !deliveryNote)) continue;
+      if (trigger.kind !== "at" && trigger.kind !== "before") continue;
+      const prior = result.get(taskId);
+      if (prior && (prior.nextAt ?? Infinity) <= (nextAt ?? Infinity)) continue;
+      const reminder = trigger.kind === "at" ? { anchor: "at" as const, at: trigger.at } :
+        { anchor: trigger.anchor, minutes: trigger.minutes };
+      result.set(taskId, { taskId, reminder, nextAt, ...(deliveryNote && { deliveryNote }) });
+    }
+    return [...result.values()];
   }
 
   // Approval previews should describe the reviewed intent and the delivery being
@@ -242,21 +277,11 @@ export class PlannerReminders {
             : slot
               ? slot.due
               : snooze ?? null;
-        const deliver = nextAt === null ? null : afterQuiet(nextAt, settings);
-        const quietExpiry =
-          slot && nextAt === slot.due && deliver !== null && deliver > slot.anchor + (lead(rule) ? 0 : grace);
-        const deliveryNote =
-          !rule.enabled || settings.paused
-            ? "Paused"
-            : quietExpiry
-              ? "Quiet hours cover this occurrence"
-              : undefined;
         return {
           ...rule,
           id: row.id,
           ...(managedSet.has(row.id) && { managed: true }),
-          ...(deliveryNote && { deliveryNote }),
-          nextAt: deliveryNote ? null : deliver,
+          ...deliveryState(rule, settings, nextAt, slot && slot.due === nextAt ? slot.anchor : null),
         };
       }),
     };
@@ -356,7 +381,7 @@ export class PlannerReminders {
 
   taskChanged(task: Task, now = Date.now()) {
     const settings = this.settings();
-    const inherited = task.completed
+    const inherited = task.status !== "planned"
       ? null
       : task.due && !task.deadlineEventId && settings.deadlineLead != null
         ? { anchor: "due" as const, minutes: settings.deadlineLead }
@@ -498,7 +523,7 @@ export class PlannerReminders {
     return this.sql
       .exec<BriefTask>(
         `SELECT t.id, json_extract(t.document,'$.title') title, coalesce(json_extract(t.document,'$.due.at'),json_extract(t.document,'$.due.date')) due, json_extract(t.document,'$.schedule.start') start, ${blocked} blocked FROM task t
-			WHERE json_extract(t.document,'$.completed')=0 AND ${upcoming} ${kind === "blocked" ? "AND " + blocked : ""}
+			WHERE json_extract(t.document,'$.status')='planned' AND ${upcoming} ${kind === "blocked" ? "AND " + blocked : ""}
 			ORDER BY coalesce(unixepoch(json_extract(t.document,'$.due.at')),unixepoch(json_extract(t.document,'$.due.date'),'+1 day'),unixepoch(json_extract(t.document,'$.schedule.start')),9223372036854775807), t.id LIMIT 6`,
         ...args,
       )
@@ -753,7 +778,7 @@ export class PlannerReminders {
       return;
     }
     this.sql.exec("UPDATE reminder_notice SET snooze=NULL WHERE id=?", notice.id);
-    if (now > notice.snooze! + grace || (notice.taskId && this.db.task(notice.taskId)?.completed))
+    if (now > notice.snooze! + grace || (notice.taskId && this.db.task(notice.taskId)?.status !== "planned"))
       return;
     this.emit(
       notice.ruleId,

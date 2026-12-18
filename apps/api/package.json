@@ -11,6 +11,7 @@
 		"typecheck": "wrangler types --env-file .dev.vars.example && tsc -p tsconfig.json",
 		"db:generate": "drizzle-kit generate",
 		"eval:plugins": "node --experimental-transform-types evals/planner-plugins.mjs",
+		"eval:routing": "node --experimental-transform-types evals/planner-routing.mjs",
 		"eval:core-capture": "node --experimental-transform-types evals/core-capture.mjs",
 		"eval:meal": "node evals/meal.mjs",
 		"eval:copilot": "vp build && node evals/copilot.mjs"

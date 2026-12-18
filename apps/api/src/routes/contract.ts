@@ -1,4 +1,6 @@
+import { readPriorities } from "./priorities.ts";
 import {planningOperations} from "./planning.ts";
+import { habitOperations } from "./habits.ts";
 import { sharedSessionOperations } from "./shared-session-operations.ts";
 import { sharedDayOperations } from "./shared-days.ts";
 import { workspaceOperations } from './agents-workspace.ts';
@@ -39,6 +41,8 @@ export const publicOperations = {
 };
 
 export const plannerOperations = {
+  ...habitOperations,
+  readPriorities,
   ...planningOperations,
   ...workspaceOperations,
   ...memoryOperations,

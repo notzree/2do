@@ -1,3 +1,4 @@
+import { TaskCheckbox, TaskStatusPicker } from "./task-status-picker.tsx";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vite-plus/test";
 import { task as taskSchema } from "@2do/api/plan";
@@ -9,7 +10,7 @@ it("offers details on a task even before any optional prompts are eligible", () 
     revision: 1,
     parentId: null,
     title: "Dinner",
-    completed: false,
+    status: "planned", completed: false,
     kind: "task",
     schedule: null,
     durationMinutes: null,
@@ -22,7 +23,7 @@ it("offers details on a task even before any optional prompts are eligible", () 
 
 it("keeps each workflow status in the pill for its own type", () => {
   const task = taskSchema.parse({
-    id: crypto.randomUUID(), revision: 1, parentId: null, title: "Conference", completed: false,
+    id: crypto.randomUUID(), revision: 1, parentId: null, title: "Conference", status: "planned", completed: false,
     kind: "task", schedule: null, durationMinutes: null,
   });
   const summaries = new Map([[task.id, {
@@ -42,4 +43,29 @@ it("keeps each workflow status in the pill for its own type", () => {
   expect(markup).toContain('class="hint-chip-status">Logged</span>');
   expect(markup).toContain('class="hint-chip-status">Planned</span>');
   expect(markup).toContain('aria-label="Expand details for Conference. Details"');
+});
+
+it("keeps a dedicated inspector action and cancellation label on rows, with status controls for tasks only", () => {
+  const task = taskSchema.parse({
+    id: crypto.randomUUID(), revision: 1, parentId: null, title: "Library visit",
+    kind: "task", status: "cancelled", completed: false, schedule: null, durationMinutes: null,
+  });
+  const row = (item: typeof task) => renderToStaticMarkup(
+    <TaskHints task={item} update={async () => true} busy={false} title={item.title} inspect={() => {}} />,
+  );
+  const collapsed = row(task);
+  expect(collapsed).toContain('aria-label="Inspect Library visit"');
+  expect(collapsed).toContain('Cancelled');
+  expect(collapsed).not.toContain('<select');
+  const controls = (item: typeof task) => renderToStaticMarkup(<>
+    <TaskCheckbox task={item} update={async () => true} busy={false} />
+    <TaskStatusPicker task={item} update={async () => true} busy={false} />
+  </>);
+  const html = controls(task);
+  expect(html).toContain('aria-label="Mark Library visit complete"');
+  expect(html).toContain('aria-label="Status for Library visit"');
+  expect(html).toContain('<option value="cancelled" selected="">Cancelled</option>');
+  expect(html).toContain('<option value="planned">Planned</option>');
+  expect(html).toContain('<option value="completed">Completed</option>');
+  expect(controls({ ...task, kind: "event", status: "planned" })).toBe("");
 });

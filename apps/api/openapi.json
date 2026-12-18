@@ -56,6 +56,728 @@
         ],
         "additionalProperties": {}
       },
+      "Priorities": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "ready": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "revision": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "minutes": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "maxItems": 12,
+                  "description": "Area labels without #. Send [] to clear and keep this item untagged."
+                },
+                "goal": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "revision",
+                "title",
+                "minutes",
+                "reason",
+                "tags",
+                "goal"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 5
+          },
+          "blocked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "blocker": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "blocker"
+              ]
+            },
+            "maxItems": 3
+          },
+          "commitment": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "title": {
+                "type": "string"
+              },
+              "start": {
+                "type": "string"
+              },
+              "end": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "start",
+              "end"
+            ]
+          },
+          "mail": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "kind",
+                "createdAt"
+              ]
+            },
+            "maxItems": 3
+          },
+          "nextChange": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "day",
+          "ready",
+          "blocked",
+          "commitment",
+          "mail",
+          "nextChange"
+        ],
+        "additionalProperties": false
+      },
+      "PlanWindow": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "inferredTags": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                },
+                "rawInput": {
+                  "type": "string",
+                  "maxLength": 4000,
+                  "pattern": "\\S",
+                  "description": "Original user input before deriving the display title or fields."
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "seriesId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "occurrenceDay": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "completedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "createdDate": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Local creation date, when known."
+                },
+                "currentDay": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date",
+                  "description": "Current planner day; null for an unassigned task."
+                },
+                "carriedFrom": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "description": "Previous planner days, one per carryover."
+                },
+                "siblingOrder": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "recurrence": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "frequency": {
+                      "type": "string",
+                      "enum": [
+                        "daily",
+                        "weekly",
+                        "monthly",
+                        "yearly"
+                      ]
+                    },
+                    "interval": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 366
+                    },
+                    "timeZone": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "weekdays": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 7
+                      },
+                      "minItems": 1,
+                      "maxItems": 7,
+                      "description": "ISO weekdays for weekly repeats, Monday=1 through Sunday=7."
+                    },
+                    "afterCompletion": {
+                      "type": "boolean"
+                    },
+                    "until": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "required": [
+                    "frequency",
+                    "interval",
+                    "timeZone"
+                  ],
+                  "additionalProperties": false
+                },
+                "reminder": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "anchor": {
+                          "type": "string",
+                          "enum": [
+                            "start",
+                            "due"
+                          ]
+                        },
+                        "minutes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 43200
+                        }
+                      },
+                      "required": [
+                        "anchor",
+                        "minutes"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "anchor": {
+                          "type": "string",
+                          "enum": [
+                            "at"
+                          ]
+                        },
+                        "at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "anchor",
+                        "at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A start, deadline, or absolute alert. Null mutes the item default."
+                },
+                "meeting": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "location": {
+                      "type": "string",
+                      "maxLength": 400
+                    },
+                    "joinUrl": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "format": "uri"
+                    },
+                    "sourceUrl": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "format": "uri"
+                    },
+                    "busy": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "study": {
+                  "type": "boolean",
+                  "description": "This is a study session, as selected or inferred at capture."
+                },
+                "workSessions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "fixed"
+                        ]
+                      },
+                      "start": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "end": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "pinned": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "start",
+                      "end",
+                      "pinned"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 200
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "maxItems": 12,
+                  "description": "Area labels without #. Send [] to clear and keep this item untagged."
+                },
+                "due": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "day"
+                          ]
+                        },
+                        "date": {
+                          "type": "string",
+                          "format": "date"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "date"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "time"
+                          ]
+                        },
+                        "at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "timeZone": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "at",
+                        "timeZone"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "deadlineEventId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "Link a task to a deadline event. Its due date follows the event."
+                },
+                "parentId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 4000,
+                  "description": "Free-form multiline details for this task or event. Send null to clear."
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "task",
+                    "event"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "planned",
+                    "cancelled",
+                    "completed"
+                  ]
+                },
+                "completed": {
+                  "type": "boolean",
+                  "description": "True only for completed tasks. Use status to distinguish planned and cancelled tasks."
+                },
+                "schedule": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "day"
+                          ]
+                        },
+                        "date": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "endDateExclusive": {
+                          "type": "string",
+                          "format": "date"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "date"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "fixed"
+                          ]
+                        },
+                        "start": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "window"
+                          ]
+                        },
+                        "start": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "An all-day date or a half-open interval with end later than start."
+                },
+                "durationMinutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "exclusiveMinimum": 0,
+                  "maximum": 525600
+                }
+              },
+              "required": [
+                "id",
+                "revision",
+                "parentId",
+                "title",
+                "kind",
+                "status",
+                "completed",
+                "schedule",
+                "durationMinutes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "to": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ],
+              "additionalProperties": false,
+              "description": "from must finish before to starts"
+            }
+          },
+          "reminderIndicators": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "taskId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "reminder": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "anchor": {
+                          "type": "string",
+                          "enum": [
+                            "start",
+                            "due"
+                          ]
+                        },
+                        "minutes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 43200
+                        }
+                      },
+                      "required": [
+                        "anchor",
+                        "minutes"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "anchor": {
+                          "type": "string",
+                          "enum": [
+                            "at"
+                          ]
+                        },
+                        "at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "anchor",
+                        "at"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "nextAt": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "deliveryNote": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "taskId",
+                "reminder",
+                "nextAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "backlogCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "revision",
+          "tasks",
+          "edges",
+          "reminderIndicators",
+          "from",
+          "to",
+          "backlogCount"
+        ],
+        "additionalProperties": false
+      },
       "AgentInboxCounts": {
         "type": "object",
         "properties": {
@@ -1319,6 +2041,9 @@
                 "failed"
               ]
             },
+            "classificationResumeAt": {
+              "type": "integer"
+            },
             "types": {
               "type": "array",
               "items": {
@@ -1774,6 +2499,196 @@
             "additionalProperties": false
           }
         ]
+      },
+      "DayPages": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "page": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "number",
+                  "enum": [
+                    1
+                  ]
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "doc": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "doc"
+                      ]
+                    },
+                    "content": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "paragraph",
+                                  "heading"
+                                ]
+                              },
+                              "content": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "text"
+                                      ]
+                                    },
+                                    "text": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "marks": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "type": {
+                                            "type": "string",
+                                            "enum": [
+                                              "strong",
+                                              "em",
+                                              "underline"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "type"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "maxItems": 3
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "text"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "taskRef",
+                                  "graphRef",
+                                  "goalRef"
+                                ]
+                              },
+                              "attrs": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  }
+                                },
+                                "required": [
+                                  "id"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "attrs"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "image"
+                                ]
+                              },
+                              "attrs": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "pattern": "^[a-f0-9]{64}$"
+                                  },
+                                  "alt": {
+                                    "type": "string",
+                                    "maxLength": 240
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "alt"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "attrs"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "minItems": 1,
+                      "maxItems": 5000
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "content"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "version",
+                "revision",
+                "doc"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "date",
+            "page"
+          ],
+          "additionalProperties": false
+        },
+        "minItems": 1,
+        "maxItems": 7
       },
       "TaskCapture": {
         "type": [
@@ -2324,6 +3239,12 @@
             "items": {
               "type": "object",
               "properties": {
+                "inferredTags": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                },
                 "rawInput": {
                   "type": "string",
                   "maxLength": 4000,
@@ -2542,6 +3463,16 @@
                   },
                   "maxItems": 200
                 },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "maxItems": 12,
+                  "description": "Area labels without #. Send [] to clear and keep this item untagged."
+                },
                 "due": {
                   "oneOf": [
                     {
@@ -2629,8 +3560,17 @@
                     "event"
                   ]
                 },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "planned",
+                    "cancelled",
+                    "completed"
+                  ]
+                },
                 "completed": {
-                  "type": "boolean"
+                  "type": "boolean",
+                  "description": "True only for completed tasks. Use status to distinguish planned and cancelled tasks."
                 },
                 "schedule": {
                   "oneOf": [
@@ -2729,6 +3669,7 @@
                 "parentId",
                 "title",
                 "kind",
+                "status",
                 "completed",
                 "schedule",
                 "durationMinutes"
@@ -2753,6 +3694,12 @@
       "TaskSearch": {
         "type": "object",
         "properties": {
+          "tag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "Exact tag, case-insensitive."
+          },
           "title": {
             "type": "string",
             "minLength": 1,
@@ -2762,8 +3709,17 @@
             "type": "boolean",
             "description": "Only unassigned tasks when true."
           },
+          "status": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "cancelled",
+              "completed"
+            ]
+          },
           "completed": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Legacy open or done filter. False selects planned tasks."
           },
           "date": {
             "type": "string",
@@ -2815,6 +3771,12 @@
             "items": {
               "type": "object",
               "properties": {
+                "inferredTags": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                },
                 "rawInput": {
                   "type": "string",
                   "maxLength": 4000,
@@ -3033,6 +3995,16 @@
                   },
                   "maxItems": 200
                 },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "maxItems": 12,
+                  "description": "Area labels without #. Send [] to clear and keep this item untagged."
+                },
                 "due": {
                   "oneOf": [
                     {
@@ -3120,8 +4092,17 @@
                     "event"
                   ]
                 },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "planned",
+                    "cancelled",
+                    "completed"
+                  ]
+                },
                 "completed": {
-                  "type": "boolean"
+                  "type": "boolean",
+                  "description": "True only for completed tasks. Use status to distinguish planned and cancelled tasks."
                 },
                 "schedule": {
                   "oneOf": [
@@ -3220,6 +4201,7 @@
                 "parentId",
                 "title",
                 "kind",
+                "status",
                 "completed",
                 "schedule",
                 "durationMinutes"
@@ -3260,6 +4242,12 @@
       "Task": {
         "type": "object",
         "properties": {
+          "inferredTags": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
           "rawInput": {
             "type": "string",
             "maxLength": 4000,
@@ -3478,6 +4466,16 @@
             },
             "maxItems": 200
           },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "maxItems": 12,
+            "description": "Area labels without #. Send [] to clear and keep this item untagged."
+          },
           "due": {
             "oneOf": [
               {
@@ -3565,8 +4563,17 @@
               "event"
             ]
           },
+          "status": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "cancelled",
+              "completed"
+            ]
+          },
           "completed": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "True only for completed tasks. Use status to distinguish planned and cancelled tasks."
           },
           "schedule": {
             "oneOf": [
@@ -3665,6 +4672,7 @@
           "parentId",
           "title",
           "kind",
+          "status",
           "completed",
           "schedule",
           "durationMinutes"
@@ -3844,6 +4852,16 @@
             },
             "maxItems": 200
           },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "maxItems": 12,
+            "description": "Area labels without #. Send [] to clear and keep this item untagged."
+          },
           "due": {
             "oneOf": [
               {
@@ -3933,9 +4951,17 @@
             ],
             "default": "task"
           },
+          "status": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "cancelled",
+              "completed"
+            ]
+          },
           "completed": {
             "type": "boolean",
-            "default": false
+            "description": "True only for completed tasks. Use status to distinguish planned and cancelled tasks."
           },
           "schedule": {
             "oneOf": [
@@ -4292,6 +5318,16 @@
             },
             "maxItems": 200
           },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "maxItems": 12,
+            "description": "Area labels without #. Send [] to clear and keep this item untagged."
+          },
           "due": {
             "oneOf": [
               {
@@ -4379,8 +5415,17 @@
               "event"
             ]
           },
+          "status": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "cancelled",
+              "completed"
+            ]
+          },
           "completed": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "True only for completed tasks. Use status to distinguish planned and cancelled tasks."
           },
           "schedule": {
             "oneOf": [
@@ -4611,6 +5656,12 @@
           "task": {
             "type": "object",
             "properties": {
+              "inferredTags": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
               "rawInput": {
                 "type": "string",
                 "maxLength": 4000,
@@ -4829,6 +5880,16 @@
                 },
                 "maxItems": 200
               },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "maxItems": 12,
+                "description": "Area labels without #. Send [] to clear and keep this item untagged."
+              },
               "due": {
                 "oneOf": [
                   {
@@ -4916,8 +5977,17 @@
                   "event"
                 ]
               },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "planned",
+                  "cancelled",
+                  "completed"
+                ]
+              },
               "completed": {
-                "type": "boolean"
+                "type": "boolean",
+                "description": "True only for completed tasks. Use status to distinguish planned and cancelled tasks."
               },
               "schedule": {
                 "oneOf": [
@@ -5016,6 +6086,7 @@
               "parentId",
               "title",
               "kind",
+              "status",
               "completed",
               "schedule",
               "durationMinutes"
@@ -5343,6 +6414,9 @@
               "pending",
               "failed"
             ]
+          },
+          "classificationResumeAt": {
+            "type": "integer"
           },
           "lastClassification": {
             "type": "object",
@@ -8258,6 +9332,1021 @@
         }
       }
     },
+    "/api/planning/habits": {
+      "get": {
+        "operationId": "readHabits",
+        "x-mcp": true,
+        "summary": "Review scheduled task habits, 28 days of recorded occurrences and next planned dates. Cancelled means skipped. Unlogged is unknown.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Last day of the 28-day history, inclusive."
+            },
+            "required": true,
+            "description": "Last day of the 28-day history, inclusive.",
+            "name": "date",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "daily"
+              ],
+              "description": "Summary returns counts and the selected day's task. Request daily for all 28 days."
+            },
+            "required": false,
+            "description": "Summary returns counts and the selected day's task. Request daily for all 28 days.",
+            "name": "detail",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Limit history to a single habit."
+            },
+            "required": false,
+            "description": "Limit history to a single habit.",
+            "name": "seriesId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Cursor from the preceding page."
+            },
+            "required": false,
+            "description": "Cursor from the preceding page.",
+            "name": "after",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "through": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "habits": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 240
+                          },
+                          "recurrence": {
+                            "type": "object",
+                            "properties": {
+                              "frequency": {
+                                "type": "string",
+                                "enum": [
+                                  "daily",
+                                  "weekly",
+                                  "monthly",
+                                  "yearly"
+                                ]
+                              },
+                              "interval": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 366
+                              },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "weekdays": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 7
+                                },
+                                "minItems": 1,
+                                "maxItems": 7,
+                                "description": "ISO weekdays for weekly repeats, Monday=1 through Sunday=7."
+                              },
+                              "afterCompletion": {
+                                "type": "boolean"
+                              },
+                              "until": {
+                                "type": "string",
+                                "format": "date"
+                              }
+                            },
+                            "required": [
+                              "frequency",
+                              "interval",
+                              "timeZone"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "firstDay": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "stoppedOn": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date"
+                          },
+                          "clock": {
+                            "type": "string",
+                            "format": "time"
+                          },
+                          "durationMinutes": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "tags": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            },
+                            "maxItems": 12,
+                            "description": "Area labels without #. Send [] to clear and keep this item untagged."
+                          },
+                          "occurrences": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "day": {
+                                  "type": "string",
+                                  "format": "date"
+                                },
+                                "revision": {
+                                  "type": "integer"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "planned",
+                                    "cancelled",
+                                    "completed"
+                                  ]
+                                },
+                                "scheduledDay": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "format": "date"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "day",
+                                "revision",
+                                "status",
+                                "scheduledDay"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "nextDay": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date"
+                          },
+                          "completed": {
+                            "type": "integer"
+                          },
+                          "skipped": {
+                            "type": "integer"
+                          },
+                          "unlogged": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "recurrence",
+                          "firstDay",
+                          "stoppedOn",
+                          "durationMinutes",
+                          "occurrences",
+                          "nextDay",
+                          "completed",
+                          "skipped",
+                          "unlogged"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "through",
+                    "revision",
+                    "habits",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "WorkOS sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/planning/habits/preview": {
+      "post": {
+        "operationId": "previewHabit",
+        "summary": "Extract a reviewable habit schedule from the user's words without writing any tasks.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  },
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "text",
+                  "date",
+                  "timeZone"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "draft": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 240
+                        },
+                        "rawInput": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 240
+                        },
+                        "start": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "recurrence": {
+                          "type": "object",
+                          "properties": {
+                            "frequency": {
+                              "type": "string",
+                              "enum": [
+                                "daily",
+                                "weekly",
+                                "monthly",
+                                "yearly"
+                              ]
+                            },
+                            "interval": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 366
+                            },
+                            "timeZone": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "weekdays": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 7
+                              },
+                              "minItems": 1,
+                              "maxItems": 7,
+                              "description": "ISO weekdays for weekly repeats, Monday=1 through Sunday=7."
+                            },
+                            "afterCompletion": {
+                              "type": "boolean"
+                            },
+                            "until": {
+                              "type": "string",
+                              "format": "date"
+                            }
+                          },
+                          "required": [
+                            "frequency",
+                            "interval",
+                            "timeZone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "clock": {
+                          "type": "string",
+                          "format": "time"
+                        },
+                        "durationMinutes": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1440
+                        },
+                        "reminder": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "minutes": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 43200
+                                }
+                              },
+                              "required": [
+                                "minutes"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "clock": {
+                                  "type": "string",
+                                  "format": "time"
+                                }
+                              },
+                              "required": [
+                                "clock"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "study": {
+                          "type": "boolean"
+                        },
+                        "supportsGoalId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "tags": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          },
+                          "maxItems": 12,
+                          "description": "Area labels without #. Send [] to clear and keep this item untagged."
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "start",
+                        "recurrence"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "detected",
+                        "choose",
+                        "unsupported",
+                        "offline"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "draft",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "WorkOS sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/planning/habits/{id}": {
+      "put": {
+        "operationId": "saveHabit",
+        "summary": "Create a reviewed habit as a scheduled task. Replays with identical fields return its current revision.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  },
+                  "rawInput": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  },
+                  "start": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "recurrence": {
+                    "type": "object",
+                    "properties": {
+                      "frequency": {
+                        "type": "string",
+                        "enum": [
+                          "daily",
+                          "weekly",
+                          "monthly",
+                          "yearly"
+                        ]
+                      },
+                      "interval": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 366
+                      },
+                      "timeZone": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "weekdays": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 7
+                        },
+                        "minItems": 1,
+                        "maxItems": 7,
+                        "description": "ISO weekdays for weekly repeats, Monday=1 through Sunday=7."
+                      },
+                      "afterCompletion": {
+                        "type": "boolean"
+                      },
+                      "until": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    },
+                    "required": [
+                      "frequency",
+                      "interval",
+                      "timeZone"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "clock": {
+                    "type": "string",
+                    "format": "time"
+                  },
+                  "durationMinutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1440
+                  },
+                  "reminder": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "minutes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 43200
+                          }
+                        },
+                        "required": [
+                          "minutes"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "clock": {
+                            "type": "string",
+                            "format": "time"
+                          }
+                        },
+                        "required": [
+                          "clock"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "study": {
+                    "type": "boolean"
+                  },
+                  "supportsGoalId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "maxItems": 12,
+                    "description": "Area labels without #. Send [] to clear and keep this item untagged."
+                  }
+                },
+                "required": [
+                  "title",
+                  "start",
+                  "recurrence"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "revision"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "WorkOS sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision, graph or ID conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/planning/priorities": {
+      "get": {
+        "operationId": "readPriorities",
+        "x-mcp": true,
+        "summary": "Today's top actionable tasks with reasons, blockers, next timed event and pending email reviews. Times in the supplied IANA zone.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": true,
+            "name": "timeZone",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Priorities"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "WorkOS sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/planning/window": {
+      "post": {
+        "operationId": "readPlanWindow",
+        "summary": "Prepare and read the visible notebook days, related tasks and backlog count",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": true,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": true,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": true,
+            "name": "timeZone",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanWindow"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "WorkOS sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision, graph or ID conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/planning/calendar-range": {
       "post": {
         "operationId": "readCalendarRange",
@@ -8532,7 +10621,7 @@
       "get": {
         "operationId": "readOverview",
         "x-mcp": true,
-        "summary": "Read planner and enabled plugin statistics, previous-period comparisons, coverage and contributing records",
+        "summary": "Read period statistics, tag groups, measured duration comparisons, coverage and source records",
         "parameters": [
           {
             "schema": {
@@ -8561,6 +10650,161 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "activity": {
+                      "type": "object",
+                      "properties": {
+                        "areas": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string"
+                              },
+                              "completed": {
+                                "type": "integer"
+                              },
+                              "cancelled": {
+                                "type": "integer"
+                              },
+                              "skipped": {
+                                "type": "integer"
+                              },
+                              "planned": {
+                                "type": "integer"
+                              },
+                              "events": {
+                                "type": "integer"
+                              },
+                              "logged": {
+                                "type": "integer"
+                              },
+                              "minutes": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "comparison": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "peer": {
+                                    "type": "string"
+                                  },
+                                  "samples": {
+                                    "type": "integer"
+                                  },
+                                  "otherSamples": {
+                                    "type": "integer"
+                                  },
+                                  "average": {
+                                    "type": "integer"
+                                  },
+                                  "otherAverage": {
+                                    "type": "integer"
+                                  },
+                                  "percent": {
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "peer",
+                                  "samples",
+                                  "otherSamples",
+                                  "average",
+                                  "otherAverage",
+                                  "percent"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "completed",
+                              "cancelled",
+                              "skipped",
+                              "planned",
+                              "events",
+                              "logged",
+                              "minutes",
+                              "comparison"
+                            ]
+                          }
+                        },
+                        "records": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "day": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "tags": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 40
+                                },
+                                "maxItems": 12,
+                                "description": "Area labels without #. Send [] to clear and keep this item untagged."
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "task",
+                                  "event"
+                                ]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "planned",
+                                  "cancelled",
+                                  "completed"
+                                ]
+                              },
+                              "minutes": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "metric": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "day",
+                              "tags",
+                              "kind",
+                              "status",
+                              "minutes",
+                              "metric"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "areas",
+                        "records"
+                      ]
+                    },
                     "from": {
                       "type": "string",
                       "format": "date"
@@ -8658,6 +10902,7 @@
                     }
                   },
                   "required": [
+                    "activity",
                     "from",
                     "to",
                     "cards"
@@ -15944,6 +18189,362 @@
         }
       }
     },
+    "/api/tasks/{id}/reminders": {
+      "get": {
+        "operationId": "readItemReminders",
+        "summary": "Read one task or event’s reminder rules and delivery settings",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "settings": {
+                      "type": "object",
+                      "properties": {
+                        "timeZone": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "paused": {
+                          "type": "boolean"
+                        },
+                        "dayTime": {
+                          "type": "string",
+                          "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "eventLead": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 43200
+                        },
+                        "deadlineLead": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 43200
+                        },
+                        "taskLead": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 43200
+                        },
+                        "quietStart": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "quietEnd": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                        }
+                      },
+                      "required": [
+                        "timeZone",
+                        "paused",
+                        "dayTime",
+                        "quietStart",
+                        "quietEnd"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "rules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 240
+                          },
+                          "taskId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "trigger": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "gmail"
+                                    ]
+                                  },
+                                  "condition": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 500
+                                  },
+                                  "matchBy": {
+                                    "type": "string",
+                                    "enum": [
+                                      "meaning",
+                                      "subject"
+                                    ]
+                                  },
+                                  "instruction": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 2000
+                                  },
+                                  "action": {
+                                    "type": "string",
+                                    "enum": [
+                                      "notify",
+                                      "notify-fixed",
+                                      "propose-task"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "condition",
+                                  "instruction",
+                                  "action"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "at"
+                                    ]
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "before"
+                                    ]
+                                  },
+                                  "anchor": {
+                                    "type": "string",
+                                    "enum": [
+                                      "start",
+                                      "due"
+                                    ]
+                                  },
+                                  "minutes": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 43200
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "anchor",
+                                  "minutes"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "due-tasks"
+                                    ]
+                                  },
+                                  "minutes": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 43200
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "minutes"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "routine"
+                                    ]
+                                  },
+                                  "time": {
+                                    "type": "string",
+                                    "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                                  },
+                                  "instruction": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 2000
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "time",
+                                  "instruction"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "daily"
+                                    ]
+                                  },
+                                  "time": {
+                                    "type": "string",
+                                    "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                                  },
+                                  "summary": {
+                                    "type": "string",
+                                    "enum": [
+                                      "agenda",
+                                      "blocked"
+                                    ]
+                                  },
+                                  "synthesize": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "time",
+                                  "summary"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "nextAt": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "managed": {
+                            "type": "boolean"
+                          },
+                          "deliveryNote": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "trigger",
+                          "enabled",
+                          "id",
+                          "nextAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "settings",
+                    "rules"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "WorkOS sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/reminders": {
       "get": {
         "operationId": "listReminders",
@@ -20535,6 +23136,9 @@
                           "failed"
                         ]
                       },
+                      "classificationResumeAt": {
+                        "type": "integer"
+                      },
                       "id": {
                         "type": "string",
                         "format": "uuid"
@@ -20586,6 +23190,14 @@
                               "minLength": 1,
                               "maxLength": 240
                             },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "planned",
+                                "cancelled",
+                                "completed"
+                              ]
+                            },
                             "completed": {
                               "type": "boolean"
                             },
@@ -20600,6 +23212,7 @@
                           "required": [
                             "taskId",
                             "title",
+                            "status",
                             "completed",
                             "role"
                           ],
@@ -20959,6 +23572,9 @@
                         "failed"
                       ]
                     },
+                    "classificationResumeAt": {
+                      "type": "integer"
+                    },
                     "id": {
                       "type": "string",
                       "format": "uuid"
@@ -21010,6 +23626,14 @@
                             "minLength": 1,
                             "maxLength": 240
                           },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "planned",
+                              "cancelled",
+                              "completed"
+                            ]
+                          },
                           "completed": {
                             "type": "boolean"
                           },
@@ -21024,6 +23648,7 @@
                         "required": [
                           "taskId",
                           "title",
+                          "status",
                           "completed",
                           "role"
                         ],
@@ -21768,6 +24393,9 @@
                         "failed"
                       ]
                     },
+                    "classificationResumeAt": {
+                      "type": "integer"
+                    },
                     "id": {
                       "type": "string",
                       "format": "uuid"
@@ -21819,6 +24447,14 @@
                             "minLength": 1,
                             "maxLength": 240
                           },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "planned",
+                              "cancelled",
+                              "completed"
+                            ]
+                          },
                           "completed": {
                             "type": "boolean"
                           },
@@ -21833,6 +24469,7 @@
                         "required": [
                           "taskId",
                           "title",
+                          "status",
                           "completed",
                           "role"
                         ],
@@ -23474,6 +26111,77 @@
         }
       }
     },
+    "/api/days": {
+      "get": {
+        "operationId": "readPages",
+        "summary": "Read up to seven notebook pages in the requested order",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 76,
+              "description": "Distinct, comma-separated ISO dates"
+            },
+            "required": true,
+            "description": "Distinct, comma-separated ISO dates",
+            "name": "dates",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayPages"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "WorkOS sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tasks/{id}/capture": {
       "get": {
         "operationId": "readTaskCapture",
@@ -23937,6 +26645,59 @@
         }
       }
     },
+    "/api/planning/tags": {
+      "get": {
+        "operationId": "listTaskTags",
+        "summary": "Most-used manually assigned area labels in this planner",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "WorkOS sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The supplied X-Planner-Scope belongs to another planner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tasks/{id}/subtask-order": {
       "put": {
         "operationId": "reorderSubtasks",
@@ -24345,7 +27106,7 @@
     "/api/tasks/search": {
       "post": {
         "operationId": "searchTasks",
-        "summary": "Find matching tasks by title, completion, calendar day or timed interval. Page through results using nextCursor.",
+        "summary": "Find tasks by title, tag, status, calendar day or timed interval. Page through results using nextCursor.",
         "x-mcp": true,
         "x-mcp-annotations": {
           "readOnlyHint": true,
@@ -24730,7 +27491,7 @@
       },
       "patch": {
         "operationId": "updateTask",
-        "summary": "Update only the requested fields at the task’s reviewed revision. Read the latest task on conflict.",
+        "summary": "Update only the requested fields at the task’s reviewed revision. Completing a task completes all nested subtasks, including cancelled tasks. Reopening affects only this task. Set status to cancelled to retain work that was planned but did not happen. Read the latest task on conflict.",
         "x-mcp": true,
         "parameters": [
           {

@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { ApprovalPolicy } from "@2do/api/agent-inbox";
 import { api, queryClient, useVerifiedScope } from "./query.ts";
 import { usePlan } from "./use-plan.ts";
+import { refreshReminderQueries } from "./reminder-display.ts";
 import { AgentConnections } from "./agent-connections.tsx";
 import { AgentMemorySettings } from "./agent-memory-settings.tsx";
 import { EmailPlaybookSettings } from "./email-playbook-settings.tsx";
@@ -338,7 +339,7 @@ function DeliverySettings({ settings }: { settings: ReminderSettings }) {
     mutationFn: async (body: ReminderSettings) => {
       await api.PUT("/api/reminders/settings", { body });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: remindersKey }),
+    onSuccess: () => refreshReminderQueries(queryClient),
   });
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -408,7 +409,7 @@ function RuleEditor({ rule, close,automations=false }: { rule?: ReminderRule; au
       await api.PUT("/api/reminders/{id}", { params: { path: { id } }, body });
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: remindersKey });
+      await refreshReminderQueries(queryClient);
       close();
     },
   });
@@ -622,7 +623,7 @@ function ReminderList({ rules,automations }: { rules: ReminderRule[];automations
     mutationFn: async (id: string) => {
       await api.DELETE("/api/reminders/{id}", { params: { path: { id } } });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: remindersKey }),
+    onSuccess: () => refreshReminderQueries(queryClient),
   });
   return (
     <section className="setting-row">

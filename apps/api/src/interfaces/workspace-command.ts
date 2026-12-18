@@ -4,6 +4,7 @@ export const navigationCommands = [
   "backlog",
   "overview",
   "goals",
+  "habits",
   "week",
   "calendar",
   "nextDay",

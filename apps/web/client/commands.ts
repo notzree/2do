@@ -1,10 +1,18 @@
+import type { Task } from "@2do/api/plan";
+import type { Mutate } from "./use-plan.ts";
 import { createContext } from "react";
 import { NodeSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { lineStart } from "./editor-keys.ts";
+import { requestTaskMenu } from "./task-actions.ts";
 import { subtypeKinds, type TaskPluginInstallation, type TaskTypeIconName } from "@2do/api/task-plugins";
 import type { Command } from "./preferences.ts";
 import { nextPeriods, previousPeriods } from "./calendar.ts";
+
+export function toggleTaskCancellation(task: Task, update: Mutate["updateTask"]) {
+	if (task.kind === "task")
+		void update(task.id, { revision: task.revision, status: task.status === "cancelled" ? "planned" : "cancelled" });
+}
 
 const periods = { ...nextPeriods, ...previousPeriods };
 export type Period = keyof typeof periods;
@@ -76,6 +84,25 @@ export function editSelectedTaskTitle(view: EditorView, caret: TitleCaret) {
 	if (title) requestTitleEdit(title, caret);
 	// A newly captured task may still be saving. Never let typing replace its reference.
 	return true;
+}
+
+export function selectedTaskAction(view: EditorView, action: "reminder" | "menu") {
+  const pos = lineStart(view);
+  const node = view.state.doc.nodeAt(pos);
+  if (node?.type.name !== "taskRef") return false;
+  const wrapper = view.nodeDOM(pos);
+  if (!(wrapper instanceof Element)) return false;
+  const row = wrapper.matches("[data-task-actions]") ? wrapper : wrapper.querySelector("[data-task-actions]");
+  // A carryover shadow or a pending capture has no menu. Never operate on
+  // the first nested child just because a parent control is missing.
+  if (!row || row.getAttribute("data-task-actions") !== node.attrs.id) return false;
+  if (action === "menu") requestTaskMenu(row);
+  else {
+    const button = row.querySelector<HTMLButtonElement>("button[data-reminder-trigger]");
+    if (!button || button.dataset.reminderTrigger !== node.attrs.id) return false;
+    button.click();
+  }
+  return true;
 }
 
 export function toggleTaskHints(row: Element | null) {

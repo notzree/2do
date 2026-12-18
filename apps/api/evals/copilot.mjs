@@ -12,7 +12,7 @@ const { values: options } = parseArgs({
 });
 if (
   options.case &&
-  !["ideas", "ambiguous", "conflict", "brief", "routine", "device", "placement", "scheduling", "mail", "goal", "planning", "schedule-overview", "meeting-reminder", "event-memory", "memory", "cache"].includes(options.case)
+  !["priorities", "ideas", "ambiguous", "conflict", "brief", "routine", "device", "placement", "scheduling", "mail", "goal", "planning", "schedule-overview", "meeting-reminder", "event-memory", "memory", "cache"].includes(options.case)
 )
   throw new Error("Unknown Copilot eval case.");
 if (options.catalog && !["core", "full"].includes(options.catalog)) throw new Error("Choose --catalog core or full.");
@@ -180,6 +180,15 @@ try {
     assert.equal(saved.measurement.comparison, "atMost");
     assert.ok(saved.measurement.unit);
     console.log("Passed elicitation, reviewed measured target and confirmed creation");
+  }
+  if (run("priorities")) {
+    await api("tasks", "POST", { title: "Prepare atlas handout", due: { type: "day", date: "2020-01-01" } });
+    const chat = await conversation("Check priorities");
+    const result = await turn(chat, "What should I work on next? Use my priorities and tell me why. Do not edit my planner.");
+    assertReadsOnly(result);
+    assert.ok(result.calls.includes("readPriorities"), JSON.stringify(result.calls));
+    assert.match(result.text, /atlas handout/i);
+    console.log("Verified grounded priorities without edits.");
   }
   if (run("ideas")) {
     const ideas = await conversation("Planning ideas");

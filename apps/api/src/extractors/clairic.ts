@@ -10,7 +10,7 @@ export type ExtractionField = {
   ground?: string;
   instructions: string;
 };
-export type PlanningIntent = "repeat"|"alert"|"backlog"|"meeting"|"study"|"deadline"|"dependency";
+export type PlanningIntent = "repeat"|"alert"|"backlog"|"meeting"|"study"|"deadline"|"dependency"|"tags";
 export type TitleExtractor = ((
   title: string,
   fields: ExtractionField[],

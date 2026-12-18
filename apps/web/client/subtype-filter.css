@@ -38,3 +38,6 @@
 @media (max-width: 32rem) {
   .notebook-top .subtype-filter-trigger span { display: none; }
 }
+.subtype-filter-menu { max-width: min(24rem, calc(100vw - 1rem)); overflow-wrap: anywhere; }
+.subtype-filter-menu > :not([role]):not([data-radix-menu-content]) { padding: .35rem .5rem; font-size: .75rem; color: var(--muted); }
+.subtype-filter-menu svg { flex: none; }

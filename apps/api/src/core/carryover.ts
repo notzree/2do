@@ -89,7 +89,7 @@ export class Carryover {
       // Undated children follow their parent. A child with its own date keeps that assignment.
       for (const { task, capture } of onDay) {
         for (const child of undatedChildren.get(task.id) ?? []) onDay.push(child);
-        if (task.completed || task.kind === "event" || task.recurrence || task.seriesId || task.workSessions?.length || this.isLocked(task.id)) continue;
+        if (task.status !== "planned" || task.kind === "event" || task.recurrence || task.seriesId || task.workSessions?.length || this.isLocked(task.id)) continue;
         this.planner.carry(task, previous, date, zone, capture?.captureDate);
         moved++;
       }

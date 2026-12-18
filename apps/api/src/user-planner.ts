@@ -1,9 +1,16 @@
 import { reportingDay } from "./interfaces/plugin-reports.ts";
 import { GoalClassification } from "./core/goal-classification.ts";
 import { Recurrences } from "./core/recurrences.ts";
+import { Habits } from "./core/habits.ts";
+import { priorityRoutes } from "./routes/priorities.ts";
+import { PriorityStore } from "./db/priorities.ts";
+import { PlannerPriorities } from "./core/priorities.ts";
+import { habitRoutes } from "./routes/habits.ts";
 import { PlannerOverview } from "./core/overview.ts";
 import {PlanningSchedules} from "./core/planning-schedules.ts";
 import { planningRoutes } from "./routes/planning.ts";
+import { PlannerWindows } from "./core/plan-window.ts";
+import { PlanWindowStore } from "./db/plan-window.ts";
 import { serveSharedPage } from "./routes/shared-session.ts";
 import { paragraphEdit } from "./interfaces/shared-day.ts";
 import { connectorOrigin, gmailAgentConnectionName } from "./connectors/auth.ts";
@@ -130,6 +137,8 @@ export class UserPlanner extends DurableObject<Env> {
       migrateEmailIntake(this.ctx.storage.sql);
       this.recurrences.migrate();
       this.overview.migrate();
+      this.priorityStore.migrate();
+      this.ctx.storage.transactionSync(() => this.planWindows.migrate());
       this.upgradeInboxTimeTriggers();
       installChangeCapture(this.ctx.storage);
       await this.commitTaskWrite(() => this.plugins.workflows.migrate());
@@ -140,13 +149,15 @@ export class UserPlanner extends DurableObject<Env> {
   private readonly workspace = new AgentsWorkspace(this.ctx.storage.sql);
   private readonly memory = new AgentMemory(this.ctx.storage.kv);
   private readonly db = new SqlitePlannerDatabase(this.store);
+  private readonly priorityStore = new PriorityStore(this.ctx.storage.sql);
+  private readonly planWindows = new PlanWindowStore(this.ctx.storage.sql);
   private readonly images = new PlannerImages(
     this.store,
     this.env.NOTEBOOK_IMAGES,
     this.ctx.id.toString(),
   );
   private readonly fitnessCatalog = new FitnessCatalog(new FitnessCatalogDatabase(this.ctx.storage.kv));
-  private readonly pluginDb = new SqliteTaskPluginDatabase(this.store, this.fitnessCatalog);
+  private readonly pluginDb = new SqliteTaskPluginDatabase(this.store, this.fitnessCatalog, this.ctx.storage.kv);
   private readonly plugins = new TaskPlugins(
     this.db,
     this.pluginDb,
@@ -173,6 +184,7 @@ export class UserPlanner extends DurableObject<Env> {
       extract: this.extractor,
       apply: (task, context, fields, raw, outline) => this.planner.applyCapture(task, context, fields, raw, outline),
       goals: this.goalClassification,
+      tagLabels: () => this.db.tagLabels(),
     } : undefined);
   private readonly planner: Planner = new Planner(
     this.db,
@@ -223,7 +235,12 @@ export class UserPlanner extends DurableObject<Env> {
     (id) => {this.guardCalendarDeletion(id);this.recurrences.removed(id);this.overview.removed(id);},
     (goalId, taskId) => this.goals.support(goalId, taskId),
   );
-  private readonly recurrences:Recurrences = new Recurrences(this.ctx.storage.sql,this.planner,(source,target)=>this.plugins.inheritTypes(source,target));
+  private readonly recurrences:Recurrences = new Recurrences(this.ctx.storage.sql,this.planner,(source,target)=>{
+    this.plugins.inheritTypes(source,target);
+    if (target.kind === "task") {
+      for (const goalId of this.goalDatabase.contributions(source.id)) this.goals.support(goalId, target.id);
+    }
+  });
   private readonly overview = new PlannerOverview(this.ctx.storage.sql,this.plugins,()=>this.pluginDb.reports.timeZone());
   private readonly scheduling = new PlanningSchedules(this.planner,this.ctx.storage.kv,this.recurrences);
   private readonly tracking = new WorkoutTracking(
@@ -799,7 +816,10 @@ export class UserPlanner extends DurableObject<Env> {
         }),
       )
       .route("/", reminderRoutes(this.reminders, commit))
-      .route("/", planningRoutes(this.planner,this.scheduling,this.recurrences,this.overview,commit))
+      .route("/", priorityRoutes(new PlannerPriorities(this.priorityStore)))
+      .route("/", habitRoutes(new Habits(this.recurrences.habits, this.planner), commit, extractor))
+      .route("/", planningRoutes(this.planner,this.scheduling,this.recurrences,this.overview,commit,
+        new PlannerWindows(this.planWindows, this.planner, this.recurrences, this.reminders)))
       .route("/", carryoverRoutes(this.carryover, commit))
       .route("/", goalRoutes(this.goals, commit))
       .route(

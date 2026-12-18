@@ -1,5 +1,19 @@
 import { z } from "zod";
-import { schedule, recurrence, timeZone, taskId, workSession } from "./plan.ts";
+export * from "./habits.ts";
+import { plan, schedule, recurrence, timeZone, taskId, taskStatus, taskTags, kind, workSession, itemReminder } from "./plan.ts";
+export const planWindowQuery = z.object({ from: z.iso.date(), to: z.iso.date(), timeZone })
+  .refine(({ from, to }) => from < to && Date.parse(to) - Date.parse(from) <= 21 * 86_400_000,
+    "Choose up to three weeks. The end date is exclusive.");
+export type PlanWindowQuery = z.infer<typeof planWindowQuery>;
+export const reminderIndicator = z.strictObject({
+  taskId, reminder: itemReminder, nextAt: z.number().nullable(), deliveryNote: z.string().optional(),
+});
+export type ReminderIndicator = z.infer<typeof reminderIndicator>;
+export const planWindow = plan.extend({
+  reminderIndicators: z.array(reminderIndicator),
+  from: z.iso.date(), to: z.iso.date(), backlogCount: z.int().nonnegative(),
+});
+export type PlanWindow = z.infer<typeof planWindow>;
 export const planRequest = z
   .strictObject({
     date: z.iso.date(),
@@ -57,7 +71,23 @@ export const overviewCard = z.object({
   missing: z.number(),
   sources: z.array(overviewSource),
 });
+const areaReport = z.object({
+  areas: z.array(z.object({
+    label: z.string(), completed: z.int(), cancelled: z.int(), skipped: z.int(), planned: z.int(), events: z.int(),
+    logged: z.int(), minutes: z.int().nullable(),
+    comparison: z.object({
+      peer: z.string(), samples: z.int(), otherSamples: z.int(), average: z.int(),
+      otherAverage: z.int(), percent: z.int(),
+    }).nullable(),
+  })),
+  records: z.array(z.object({
+    id: taskId, title: z.string(), day: z.iso.date(), tags: taskTags, kind, status: taskStatus,
+    minutes: z.number().nullable(), metric: z.string().nullable(),
+  })),
+});
+export type AreaReport = z.infer<typeof areaReport>;
 export const overview = z.object({
+  activity: areaReport,
   from: z.iso.date(),
   to: z.iso.date(),
   cards: z.array(overviewCard),

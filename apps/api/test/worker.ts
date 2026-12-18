@@ -1,4 +1,5 @@
 // The Worker under test mounts the app's Durable Objects directly, without Flue's build output.
+import { WorkersAiError } from "../src/workers-ai.ts";
 import { UserPlanner as Planner } from "../src/user-planner.ts";
 import type { EffectHandler } from "../src/interfaces/plugin-workflows.ts";
 import type { CoreClassifier } from "../src/interfaces/core-classifier.ts";
@@ -18,6 +19,10 @@ export class UserPlanner extends Planner {
   }
 	protected override createExtractor(): import("../src/extractors/clairic.ts").TitleExtractor | undefined {
 		const kv = this.ctx.storage.kv;
+    if (kv.get("test:routed")) return Object.assign(
+      async () => ({}),
+      { planningIntents: async (): Promise<never[]> => { throw new Error("Duplicate routing call"); } },
+    );
 		if (!kv.get("test:title-extractor") && !kv.get("test:task-time")) return;
 		return async (title, fields, signal, referenceDate) => {
 			if (fields.some((field) => field.path === "scheduled_date")) {
@@ -59,7 +64,8 @@ export class UserPlanner extends Planner {
 				if (kv.get("test:provider")) {
 					kv.put("test:calls", (kv.get<number>("test:calls") ?? 0) + 1);
 					while (kv.get("test:provider") === "hold") await scheduler.wait(10, { signal });
-					if (kv.get("test:provider") === "fail") throw new Error("Test provider unavailable");
+					if (kv.get("test:provider") === "quota") throw new WorkersAiError("test", 429, '{"internalCode":4006}');
+          if (kv.get("test:provider") === "fail") throw new Error("Test provider unavailable");
 				}
 				const forcedType = kv.get<string>("test:winning-subtype");
 				if (kv.get("test:trace-classifier")) kv.put("test:classification-input", inputs);

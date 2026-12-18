@@ -37,6 +37,8 @@ const appendedToolNames = [
   "muteEmailSender",
   "mcp__google__proposeEmailDraft",
   "mcp__google__proposeEmailReply",
+  "mcp__planner__readHabits",
+  "mcp__planner__readPriorities",
 ];
 
 export const copilotPlannerTools = [

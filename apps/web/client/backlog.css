@@ -1,0 +1,76 @@
+.backlog-panel {
+  min-width: 0;
+  margin: .4rem 0 1.2rem;
+  font-size: .875rem;
+  container-type: inline-size;
+  border-block-end: 1px solid var(--line);
+  padding-bottom: .6rem;
+}
+.backlog-toolbar, .backlog-capture, .backlog-filter, .backlog-search,
+.backlog-schedule, .backlog-empty { display: flex; align-items: center; gap: .5rem; }
+.backlog-toolbar { flex-wrap: wrap; gap: .2rem; margin-block: .55rem .35rem; }
+.backlog-capture {
+  background: var(--panel);
+  padding: .38rem .45rem .38rem .75rem;
+  border-radius: .65rem;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.backlog-capture:focus-within, .backlog-search:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.backlog-panel :is(.backlog-capture,.backlog-search) input {
+  min-width: 0;
+  flex: 1;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  padding: .25rem;
+  font: inherit;
+  outline: none;
+}
+.backlog-capture svg, .backlog-search svg, .backlog-filter svg { flex: none; }
+.backlog-filter, .backlog-search, .backlog-row button.backlog-title {
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  font-size: .8125rem;
+  text-align: start;
+  border-radius: .4rem;
+}
+.backlog-filter { gap: .35rem; padding: .4rem .5rem; font-weight: 550; max-width: 100%; min-height: 2rem; }
+.backlog-filter span { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.backlog-filter small, .backlog-filter svg, .backlog-empty, .backlog-row small,
+.backlog-search { color: var(--muted); }
+.backlog-filter small { font-size: .75rem; font-variant-numeric: tabular-nums; }
+.backlog-filter[data-popup-open], .backlog-row:hover, .backlog-search:hover { background: var(--soft); }
+.backlog-options { max-width: min(22rem,90vw); overflow-wrap: anywhere; }
+.backlog-search { margin-inline-start: auto; width: 10rem; padding-inline: .5rem; gap: .2rem; height: 2rem; }
+.backlog-search input::-webkit-search-cancel-button { display: none; }
+.backlog-items { list-style: none; margin: 0; padding: 0; max-height: min(58dvh, 30rem); overflow-y: auto; }
+.backlog-row {
+  display: grid;
+  grid-template-columns: 1.3rem minmax(0,1fr) auto;
+  align-items: center;
+  gap: .25rem;
+  border-radius: .5rem;
+  padding-inline: .55rem .25rem;
+  min-height: 2.65rem;
+}
+.backlog-row button.backlog-title { display: grid; gap: .12rem; font-size: .9rem; padding: .55rem .25rem; overflow-wrap: anywhere; }
+.backlog-row button.backlog-title:enabled:hover { background: transparent; }
+.backlog-row input[type="checkbox"] { margin: 0; }
+.backlog-row small { font-size: .765rem; }
+.backlog-row[data-selected] { background: color-mix(in srgb, var(--accent) 11%, transparent); }
+.backlog-row button[aria-pressed="true"] { color: var(--accent); }
+.backlog-schedule { flex-wrap: wrap; align-items: end; background: var(--rail); padding: .65rem; border-radius: .5rem; }
+.backlog-schedule .planner-picker { max-width: 12rem; }
+.backlog-empty { justify-content: center; padding-block: 1rem; flex-wrap: wrap; font-size: .82rem; }
+.backlog-panel [role="alert"] { color: var(--danger); }
+@container (max-width: 24rem) {
+  .backlog-search { width: 100%; }
+  .backlog-filter { max-width: 55%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .week-backlog > button svg { transition: transform 140ms ease-out; }
+  .backlog-panel, .backlog-options { animation: backlog-enter 140ms ease-out; }
+  @keyframes backlog-enter { from { transform: translateY(-3px); opacity: 0; } }
+}

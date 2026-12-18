@@ -359,7 +359,7 @@
 	}
 }
 @media (max-width: 32rem) {
-	#root:has(> .copilot) > :is(.mobile-bar, .notebook-side, .notebook-main, .side-backdrop) {
+	#root:has(> .copilot) > :is(.mobile-bar, .notebook-side, .task-view-origin, .task-inspector, .side-backdrop) {
 		visibility: hidden;
 	}
 	body:has(.copilot) {

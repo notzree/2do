@@ -14,6 +14,7 @@ const labels: Record<string, string> = {
   schedule: "Schedule",
   due: "Due date",
   completed: "Status",
+  status: "Status",
   parentId: "Parent task",
   durationMinutes: "Duration",
   carriedFrom: "Carried from",
@@ -250,7 +251,8 @@ function TaskRecord({
 }) {
   const facts: ReactNode[] = [];
   if (value.kind && value.kind !== "task") facts.push(label(String(value.kind)));
-  if (value.completed === true) facts.push("Completed");
+  if (value.status === "cancelled") facts.push("Cancelled");
+  if (value.status === "completed" || value.completed === true) facts.push("Completed");
   if (value.schedule) facts.push(<Value value={value.schedule} field="schedule" titles={titles} />);
   if (value.currentDay && value.currentDay !== notebookDay(value.schedule))
     facts.push(

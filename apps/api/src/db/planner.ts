@@ -1,9 +1,9 @@
-import { and, eq, gt, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
 import type { DrizzleSqliteDODatabase } from "drizzle-orm/durable-sqlite";
 import type { PlannerDatabase } from "../interfaces/database.ts";
 import { withoutTaskReferences, type DeleteTaskReceipt } from "../interfaces/notebook.ts";
-import { task, type Direction, type Edge, type Task, type TaskSearch } from "../interfaces/plan.ts";
-import { days, dependency, planHead, tasks } from "./schema.ts";
+import { task, tagKey, type Direction, type Edge, type Task, type TaskSearch } from "../interfaces/plan.ts";
+import { days, dependency, planHead, tasks, taskTagLinks } from "./schema.ts";
 
 export type PlannerStore = DrizzleSqliteDODatabase;
 
@@ -43,21 +43,22 @@ export class SqlitePlannerDatabase implements PlannerDatabase {
 			.all()
 			.map((row) => task.parse(row.document));
 	}
-	search({ title, completed, date, interval, after, limit, backlog }: TaskSearch) {
+	search({ tag, title, status, completed, date, interval, after, limit, backlog }: TaskSearch) {
 		const doc = tasks.document;
+		const completionFilter = completed === undefined ? undefined : completed ? "completed" : "planned";
+		const filterStatus = status ?? completionFilter ?? (backlog ? "planned" : undefined);
 		const rows = this.db
 			.select({ document: doc })
 			.from(tasks)
 			.where(
 				and(
 					after === undefined ? undefined : gt(tasks.id, after),
+          tag === undefined ? undefined : sql`${tasks.id} IN (SELECT taskId FROM task_tag WHERE normalized = ${tagKey(tag)})`,
           backlog ? sql`json_extract(${doc}, '$.kind')='task' AND json_extract(${doc}, '$.schedule') IS NULL AND json_extract(${doc}, '$.currentDay') IS NULL AND coalesce(json_array_length(json_extract(${doc}, '$.workSessions')),0)=0` : undefined,
 					title === undefined
 						? undefined
 						: sql`instr(lower(json_extract(${doc}, '$.title')), lower(${title})) > 0`,
-					completed === undefined
-						? undefined
-						: sql`json_extract(${doc}, '$.completed') = ${Number(completed)}`,
+					filterStatus === undefined ? undefined : sql`json_extract(${doc}, '$.status') = ${filterStatus}`,
 					or(
 						date === undefined ? undefined : sql`((json_extract(${doc}, '$.schedule') IS NULL AND json_extract(${doc}, '$.currentDay') = ${date}) OR json_extract(${doc}, '$.due.date') = ${date} OR json_extract(${doc}, '$.schedule.date') = ${date} OR (json_extract(${doc}, '$.schedule.date') < ${date} AND json_extract(${doc}, '$.schedule.endDateExclusive') > ${date}))`,
 						interval && sql`julianday(json_extract(${doc}, '$.due.at')) >= julianday(${interval.start}) AND julianday(json_extract(${doc}, '$.due.at')) < julianday(${interval.end})`,
@@ -80,9 +81,26 @@ export class SqlitePlannerDatabase implements PlannerDatabase {
 	}
 	insert(document: Task) {
 		this.db.insert(tasks).values({ id: document.id, document }).run();
+    this.indexTags(document);
 	}
-	update(document: Task) {
+	private indexTags(document: Task) {
+    if (!document.tags?.length) return;
+    this.db.insert(taskTagLinks).values(document.tags.map(label => ({
+      taskId: document.id, normalized: tagKey(label), label, inferred: !!document.inferredTags,
+    }))).run();
+  }
+  tagLabels(limit = 20) {
+    return this.db.all<{ label: string }>(sql`
+      SELECT min(label) AS label FROM task_tag WHERE inferred = 0
+      GROUP BY normalized ORDER BY count(*) DESC, normalized LIMIT ${limit}
+    `).map(row => row.label);
+  }
+  update(document: Task, previous?: Task) {
 		this.db.update(tasks).set({ document }).where(eq(tasks.id, document.id)).run();
+    if (previous && (previous.tags !== document.tags || previous.inferredTags !== document.inferredTags)) {
+      this.db.delete(taskTagLinks).where(eq(taskTagLinks.taskId, document.id)).run();
+      this.indexTags(document);
+    }
 	}
 	remove(id: string): DeleteTaskReceipt {
 		// Keep only dates in memory; a day document can contain thousands of blocks.
@@ -134,17 +152,27 @@ export class SqlitePlannerDatabase implements PlannerDatabase {
 			.all()
 			.map((row) => row.id);
 	}
-	unfinishedPrerequisites(id: string, limit: number, today=new Date().toISOString().slice(0,10)) {
+	unfinishedPrerequisites(ids: string[], limit: number, today: string) {
+    const result = new Map<string, { id: string; title: string }[]>();
+    if (!ids.length) return result;
     const doc=tasks.document;
     const finishedEvent=sql`json_extract(${doc}, '$.kind')='event' AND (
       julianday(json_extract(${doc}, '$.schedule.end'))<=julianday('now') OR
       json_extract(${doc}, '$.schedule.endDateExclusive')<=${today} OR
       (json_extract(${doc}, '$.schedule.endDateExclusive') IS NULL AND json_extract(${doc}, '$.schedule.date')<${today}) OR
       (json_extract(${doc}, '$.schedule') IS NULL AND (julianday(json_extract(${doc}, '$.due.at'))<=julianday('now') OR json_extract(${doc}, '$.due.date')<${today})))`;
-    return this.db.select({id:tasks.id,title:sql<string>`json_extract(${doc}, '$.title')`})
-      .from(dependency).innerJoin(tasks,eq(dependency.prerequisite,tasks.id))
-      .where(and(eq(dependency.dependent,id),sql`json_extract(${doc}, '$.completed')=0 AND NOT coalesce((${finishedEvent}),0)`))
-      .orderBy(tasks.id).limit(limit).all();
+    const blockers = this.db.select({
+      dependent: dependency.dependent, id: tasks.id, title: sql<string>`json_extract(${doc}, '$.title')`.as("title"),
+      position: sql<number>`row_number() OVER (PARTITION BY ${dependency.dependent} ORDER BY ${tasks.id})`.as("position"),
+    }).from(dependency).innerJoin(tasks,eq(dependency.prerequisite,tasks.id))
+      .where(and(inArray(dependency.dependent,ids),sql`json_extract(${doc}, '$.completed')=0 AND NOT coalesce((${finishedEvent}),0)`)).as("blockers");
+    for (const { dependent, id, title } of this.db.select().from(blockers)
+      .where(sql`${blockers.position} <= ${limit}`).orderBy(blockers.dependent, blockers.id).all()) {
+      const rows = result.get(dependent) ?? [];
+      rows.push({ id, title });
+      result.set(dependent, rows);
+    }
+    return result;
   }
 	reachable(id: string, direction: Direction) {
 		const [source, target] = this.columns(direction);

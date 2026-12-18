@@ -36,6 +36,7 @@ import {
 	taskId,
 	taskSearch,
 	taskSearchResult,
+  taskTag,
 } from "../interfaces/plan.ts";
 import {
 	pluginId,
@@ -59,6 +60,11 @@ const dependencyQuery = z.object({
 });
 
 export const taskOperations = {
+  listTaskTags: createRoute({
+    method: "get", path: "/api/planning/tags", operationId: "listTaskTags",
+    summary: "Most-used manually assigned area labels in this planner",
+    responses: { 200: jsonResponse(z.array(taskTag)), ...accessErrors },
+  }),
   reorderSubtasks:createRoute({
     method:"put",path:"/api/tasks/{id}/subtask-order",operationId:"reorderSubtasks","x-mcp":true,
     summary:"Reorder direct subtasks. Supply every child ID in current agenda order and in the desired order.",
@@ -106,7 +112,7 @@ export const taskOperations = {
 		method: "post",
 		path: "/api/tasks/search",
 		summary:
-			"Find matching tasks by title, completion, calendar day or timed interval. Page through results using nextCursor.",
+			"Find tasks by title, tag, status, calendar day or timed interval. Page through results using nextCursor.",
 		"x-mcp": true,
 		"x-mcp-annotations": {
 			readOnlyHint: true,
@@ -167,7 +173,7 @@ export const taskOperations = {
 		method: "patch",
 		path: "/api/tasks/{id}",
 		summary:
-			"Update only the requested fields at the task’s reviewed revision. Read the latest task on conflict.",
+			"Update only the requested fields at the task’s reviewed revision. Completing a task completes all nested subtasks, including cancelled tasks. Reopening affects only this task. Set status to cancelled to retain work that was planned but did not happen. Read the latest task on conflict.",
 		"x-mcp": true,
 		middleware: jsonLimits(),
 		request: { params: taskParams, body: jsonBody(named(patchTask, "PatchTask")) },
@@ -354,6 +360,7 @@ export function plannerRoutes(
 		await commit(() => classification.request(c.req.valid("param").id));
 		return c.json({ classification: "pending" } as const, 202);
 	});
+	app.openapi(op.listTaskTags, c => c.json(planner.tagLabels(), 200));
 	app.openapi(op.searchTasks, (c) => c.json(planner.search(c.req.valid("json")), 200));
 	app.openapi(op.planRevision, c => c.json({revision: planner.revision()},200));
 	app.openapi(op.listTasks, (c) => c.json(planner.plan(), 200));

@@ -123,6 +123,26 @@ describe("personal planning", () => {
     });
     expect(await call("tasks/" + copies[2].id)).toMatchObject({ description: "Review the final draft" });
   });
+  it("completes a recurring child once and leaves the next occurrence planned", async () => {
+    const { call } = fixture();
+    const parent = await call("tasks", "POST", { title: "Maintenance" });
+    const child = await call("tasks", "POST", {
+      title: "Replace filter", parentId: parent.id,
+      schedule: { type: "day", date: first },
+      recurrence: { ...rule, afterCompletion: true },
+    });
+    const done = await call("tasks/" + parent.id, "PATCH", {
+      revision: parent.revision, status: "completed",
+    });
+    const { tasks } = await call("tasks");
+    expect(tasks).toHaveLength(3);
+    expect(tasks.find((t: Task) => t.id === child.id)).toMatchObject({
+      status: "completed", revision: done.revision, completedAt: done.completedAt,
+    });
+    expect(tasks.find((t: Task) => t.seriesId === child.id)).toMatchObject({
+      status: "planned", parentId: parent.id, revision: done.revision + 1,
+    });
+  });
   it("makes exactly one successor after completion and handles end-of-month arithmetic", async () => {
     const { call } = fixture();
     const root = await call("tasks", "POST", {

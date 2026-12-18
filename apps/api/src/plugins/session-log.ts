@@ -50,7 +50,7 @@ export function logWorkflow<T extends PluginData>(spec: {
   const clear = { id: "clear", label: "Remove log", fields: [] };
   function summaryStatus(state: { entry?: T }, task: WorkflowSnapshot["task"]) {
     if (state.entry) return "Logged";
-    return task.completed ? "Completed" : "Planned";
+    return task.status === "cancelled" ? "Cancelled" : task.completed ? "Completed" : "Planned";
   }
   return {
     version: 1,

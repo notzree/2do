@@ -2,6 +2,8 @@ import { Temporal } from "@js-temporal/polyfill";
 import { z } from "zod";
 import type { ExtractionField, TitleExtractor, PlanningIntent } from "./clairic.ts";
 
+import { tagKey, taskTag } from "../interfaces/plan.ts";
+import { firstHabitDay } from "../interfaces/habits.ts";
 import type { TaskTiming } from "../interfaces/core-type.ts";
 export type { TaskTiming } from "../interfaces/core-type.ts";
 
@@ -11,6 +13,7 @@ export type TimingContext = {
   defaultDate?: string;
   durationMinutes?: number | null;
   deadline?: boolean;
+  decisions?: { intents: PlanningIntent[]; tags: string[]; route: { timing: boolean; outline: boolean } };
 };
 
 const date = z.iso.date();
@@ -130,6 +133,10 @@ function timingFields(deadline: boolean): ExtractionField[] {
 function planningFields(intents: PlanningIntent[]) {
   const fields: ExtractionField[] = [
     {
+      path: "tags_explicit", kind: "text-list",
+      instructions: "Extract labels the user explicitly assigns as tags. Copy only the exact label words, without the # prefix. Never infer categories, include ticket numbers or use calendar reference text.",
+    },
+    {
       path: "dependency_titles",
       kind: "text-list",
       instructions:
@@ -142,10 +149,10 @@ function planningFields(intents: PlanningIntent[]) {
         "Exact phrase explicitly requesting repetition, e.g. every other Tuesday. Null for one-time dates.",
     },
     {
-      path: "repeat_weekdays_only",
-      kind: "boolean",
+      path: "repeat_day_group",
+      kind: "text",
       instructions:
-        "True only for every weekday or workday (Monday to Friday). False for every week or a single named weekday.",
+        "Copy ONLY the exact weekday, workday, business day or weekend term if the repeat is restricted to that group. Include the plural when present. Null for daily, every day, weekly or individually named days.",
     },
     {
       path: "repeat_weekday_names",
@@ -167,9 +174,9 @@ function planningFields(intents: PlanningIntent[]) {
     },
     {
       path: "repeat_after_completion",
-      kind: "boolean",
+      kind: "text",
       instructions:
-        "True only if the next occurrence is explicitly relative to completing the previous one.",
+        "Copy the exact words making the next occurrence relative to completing the previous one, e.g. 'after I finish' or 'after completion'. Null for calendar repeats like daily or every Monday.",
     },
     {
       path: "repeat_until",
@@ -255,9 +262,10 @@ async function planningValues(
   state: string,
   reference: string,
   signal: AbortSignal,
+  decided?: PlanningIntent[],
 ) {
-  if (!extract.planningIntents) return {};
-  const intents = await extract.planningIntents(title, signal);
+  const intents = decided ?? await extract.planningIntents?.(title, signal);
+  if (!intents) return {};
   const fields = planningFields(intents);
   const values = fields.length ? await extract(state, fields, signal, reference) : {};
   return {
@@ -342,9 +350,11 @@ export async function extractTaskTime(
   try {
     const state = "Task title: " + title + "\n\n" + calendarReference(reference);
     const groundedSubtypes = (subtypeFields?.fields ?? []).map((f) => ({ ...f, ground: title }));
+    const fields = context.decisions?.route.timing === false && !context.deadline
+      ? groundedSubtypes : [...timingFields(!!context.deadline), ...groundedSubtypes];
     const [timing, planning] = await Promise.allSettled([
-      extract(state, [...timingFields(!!context.deadline), ...groundedSubtypes], signal, reference.toString()),
-      planningValues(extract, title, state, reference.toString(), signal),
+      fields.length ? extract(state, fields, signal, reference.toString()) : {},
+      planningValues(extract, title, state, reference.toString(), signal, context.decisions?.intents),
     ]);
     if (subtypeFields) {
       if (timing.status === "rejected") throw timing.reason;
@@ -362,6 +372,18 @@ export async function extractTaskTime(
   }
 
   const result: TaskTiming = {};
+  const labels = new Map<string, string>();
+  if (Array.isArray(values.tags_explicit)) {
+    for (const value of values.tags_explicit) {
+      const label = taskTag.safeParse(value.trim().replace(/^#/, ""));
+      if (label.success && title.includes(label.data)) labels.set(tagKey(label.data), label.data);
+    }
+  }
+  if (labels.size) result.tags = [...labels.values()].slice(0, 12);
+  else if (context.decisions?.tags.length) {
+    result.tags = context.decisions.tags;
+    result.inferredTags = true;
+  }
   if (Array.isArray(values.dependency_titles))
     result.prerequisiteTitles = values.dependency_titles
       .filter((t) => typeof t === "string" && title.includes(t))
@@ -372,9 +394,11 @@ export async function extractTaskTime(
     const months = valid(z.int().positive().max(366), values.repeat_months);
     const days = valid(z.int().positive().max(366), values.repeat_days);
     const names = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+    const group = titlePhrase(title, values.repeat_day_group)?.trim().toLowerCase();
     const weekdays =
-      values.repeat_weekdays_only === true
+      group && ["weekday","weekdays","workday","workdays","business day","business days"].includes(group)
         ? [1, 2, 3, 4, 5]
+        : group === "weekend" || group === "weekends" ? [6, 7]
         : Array.isArray(values.repeat_weekday_names)
           ? [
               ...new Set(
@@ -412,11 +436,21 @@ export async function extractTaskTime(
               ? days! / 7
               : days!,
         timeZone: context.timeZone,
-        ...(values.repeat_after_completion === true && { afterCompletion: true }),
+        ...(!weekdays.length && titlePhrase(title, values.repeat_after_completion) && { afterCompletion: true }),
         ...(valid(date, values.repeat_until) && { until: String(values.repeat_until) }),
       };
     }
   }
+  const datePhrase = titlePhrase(title, values.scheduled_date_phrase);
+  const extractedDay = datePhrase ? valid(date, values.scheduled_date) : undefined;
+  // A weekday inside the cadence is not a separate first-date instruction.
+  // On Thursday, “every Tuesday and Thursday” starts today even if the model
+  // resolved Tuesday first. A separate start clause still supplies the anchor.
+  const partOfRule = datePhrase && (titlePhrase(title, values.repeat_phrase)?.includes(datePhrase) ||
+    Array.isArray(values.repeat_weekday_names) && values.repeat_weekday_names.includes(datePhrase));
+  const firstRepeat = result.recurrence?.weekdays?.length
+    ? firstHabitDay(partOfRule ? fallbackDay : extractedDay ?? fallbackDay, result.recurrence)
+    : undefined;
   const lead = valid(z.int().min(0).max(43200), values.alert_minutes);
   if (titlePhrase(title, values.alert_phrase) && lead !== undefined)
     result.reminder = {
@@ -432,7 +466,8 @@ export async function extractTaskTime(
   if (titlePhrase(title, values.alert_phrase) && alertTime) {
     try {
       const at = localInstant(
-        valid(date, values.alert_date) ?? fallbackDay,
+        firstRepeat && !titlePhrase(title, values.alert_date_phrase)
+          ? firstRepeat : valid(date, values.alert_date) ?? fallbackDay,
         alertTime,
         timeZoneFor(title, values.alert_time_zone, context.timeZone),
       );
@@ -452,11 +487,11 @@ export async function extractTaskTime(
       : undefined;
   if (minutes !== undefined) result.durationMinutes = minutes;
 
-  const hasScheduledDate = !!titlePhrase(title, values.scheduled_date_phrase);
-  const scheduledDate = hasScheduledDate ? valid(date, values.scheduled_date) : undefined;
+  const hasScheduledDate = !!datePhrase;
+  const scheduledDate = hasScheduledDate || values.start_time ? firstRepeat ?? extractedDay : undefined;
   const startTime = valid(time, values.start_time);
   const endTime = titlePhrase(title, values.end_time_phrase) && valid(time, values.end_time);
-  if (startTime && values.ambiguous_schedule !== true && (!hasScheduledDate || scheduledDate)) {
+  if (startTime && values.ambiguous_schedule !== true && (!hasScheduledDate || scheduledDate || result.recurrence)) {
     try {
       const day = scheduledDate ?? fallbackDay;
       const timeZone = timeZoneFor(title, values.scheduled_time_zone, context.timeZone);
@@ -502,7 +537,7 @@ export async function extractTaskTime(
   if (
     !context.deadline &&
     (!titlePhrase(title, values.deadline_phrase) ||
-      (result.recurrence && values.has_deadline === false))
+      (values.has_deadline === false && (result.recurrence || result.schedule)))
   )
     return result;
 

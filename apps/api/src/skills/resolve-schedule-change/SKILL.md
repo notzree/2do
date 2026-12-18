@@ -1,9 +1,11 @@
 ---
 name: resolve-schedule-change
-description: Use when creating or moving an appointment, meeting, time block, all-day event, or standalone deadline in the planner or linked calendar.
+description: Use for appointments, meetings, time blocks, all-day events, deadlines, habits, and other repeating schedules.
 ---
 
 Identify the date and start time from the request and conversation. Ask through askUser if a timed commitment is missing a start or if a missing duration affects the choice. An explicitly all-day commitment uses a day schedule. If the user delegates choosing a slot, read that day's commitments with readDayPlanningContext.
+
+Habits are scheduled tasks. Use createTask with recurrence and a first schedule matching the chosen weekdays (Monday=1). Use readHabits for the last 28 days, updateTask with status cancelled to skip one occurrence, and editSeries with scope all and stop true to end a habit after today. Unlogged days have unknown outcomes.
 
 Use kind event for calendar commitments. A standalone cutoff uses due with no time block. Attach productivity.deadline when available and link deliverables with deadlineEventId if requested.
 

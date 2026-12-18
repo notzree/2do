@@ -1,8 +1,6 @@
 import { create } from "zustand";
 
-type WorkspacePanel =
-  | { kind: "chat" }
-  | { kind: "task"; id: string; graph: boolean };
+type WorkspacePanel = { kind: "chat" };
 
 export const useWorkspacePanels = create<{ activePanel: WorkspacePanel | null }>(() => ({
   activePanel: null,
@@ -10,8 +8,4 @@ export const useWorkspacePanels = create<{ activePanel: WorkspacePanel | null }>
 
 export function setActivePanel(activePanel: WorkspacePanel | null) {
   useWorkspacePanels.setState({ activePanel });
-}
-
-export function closeNotebookPanel() {
-  if (useWorkspacePanels.getState().activePanel?.kind !== "chat") setActivePanel(null);
 }

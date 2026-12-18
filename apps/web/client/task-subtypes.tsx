@@ -1,5 +1,6 @@
+import { Button } from "./ui/button.tsx";
 import { SuggestedInput } from "./suggested-input.tsx";
-import { taskPollInterval } from "./task-polling.ts";
+import { capturePollInterval, captureResumeLabel } from "./task-polling.ts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, queryClient } from "./query.ts";
 import { useId, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
@@ -13,7 +14,7 @@ import type {
 } from "@2do/api/task-plugins";
 import { Modal } from "./modal.tsx";
 import { WorkflowActions } from "./workflow-actions.tsx";
-import { RefreshCw } from "lucide-react";
+import { ChevronRight, Plus, RefreshCw } from "lucide-react";
 import { TaskTypeIcon } from "./task-type-icon.tsx";
 import { readTaskDetails, saveTaskSubtype, useTaskPlugins } from "./task-plugin-api.ts";
 import { supportsKind } from "@2do/api/task-plugins";
@@ -29,8 +30,8 @@ export function useTaskDetails(task: Task, active: boolean) {
     queryKey,
     enabled: active,
     queryFn: ({ signal }) => readTaskDetails(task.id, signal),
-    refetchInterval: ({state: { data, status }}) => taskPollInterval(
-      data, data?.extracting || data?.classification === "pending" || data?.workflows?.some(w => w.pending), status === "error",
+    refetchInterval: ({state: { data, status }}) => capturePollInterval(
+      data, status === "error", data?.workflows?.some(w => w.pending),
     ),
   });
   return {
@@ -239,8 +240,7 @@ export function SubtypeCard({
   if (!data && !draft)
     return (
       <div className="type-add">
-        <button
-          type="button"
+        <Button size="xs"
           disabled={busy}
           onClick={() =>
             mutation.mutate({
@@ -249,8 +249,8 @@ export function SubtypeCard({
             })
           }
         >
-          Add {label}
-        </button>
+          <Plus aria-hidden="true" />Add {label}
+        </Button>
         {error && (
           <p className="error" role="alert">
             {error}
@@ -335,7 +335,7 @@ export function SubtypeCard({
           fieldEditor
         ) : (
           <details className="type-edit">
-            <summary>Edit {label} details</summary>
+            <summary><ChevronRight size={14} />Edit {label} details</summary>
             {fieldEditor}
           </details>
         ))}
@@ -427,6 +427,8 @@ export function TaskSubtypes({
   });
   const canClassify = details && (definitions?.length ?? 0) > 0;
   const receipt = details?.lastClassification;
+  const attached = new Set(details?.subtypes.filter(s => s.data).map(s => s.typeId));
+  const ordered = definitions?.toSorted((a, b) => Number(attached.has(a.id)) - Number(attached.has(b.id)));
   const matchedLabels = receipt?.matched.map(
     (id) => definitions?.find((d) => d.id === id)?.label ?? id,
   );
@@ -452,9 +454,7 @@ export function TaskSubtypes({
   return (
     <section className="task-subtypes" aria-label="Task subtypes">
       {!definitions?.length && plugins && (
-        <button type="button" onClick={openPlugins}>
-          Enable plugins
-        </button>
+        <Button size="xs" onClick={openPlugins}>Enable plugins</Button>
       )}
       {(pluginError || error) && (
         <div className="actions">
@@ -475,7 +475,8 @@ export function TaskSubtypes({
       {(!plugins || !details) && !pluginError && !error && <p role="status">Loading types…</p>}
       {details?.classification === "pending" && (
         <p className="type-note" role="status">
-          Checking task types…
+          {details.classificationResumeAt ? "Saved. " + captureResumeLabel(details.classificationResumeAt) +
+            " because the daily limit was reached. You can edit this task now." : "Checking task types…"}
         </p>
       )}
       {details?.extracting && <p className="type-note" role="status">Reading fields from the title…</p>}
@@ -490,7 +491,7 @@ export function TaskSubtypes({
       {details && !task.due && definitions?.some(d=>d.captureTiming==="deadline" && details.subtypes.some(s=>s.typeId===d.id && s.data)) && <p className="type-note">Set the cutoff under Edit event → Due by.</p>}
       {details?.wearable && !details.workflows?.some(w => w.typeId === "fitness.activity" && w.status === "Recorded") && <p className="type-note"><strong>Recorded by Fitbit</strong> · {details.wearable.activity} · {Number(details.wearable.minutes.toFixed(1))} active min
         {details.wearable.km!==null && " · "+Number(details.wearable.km.toFixed(2))+" km"} · {new Date(details.wearable.start).toLocaleString()}</p>}
-      {details && definitions?.map(card)}
+      {details && ordered?.map(card)}
       {receipt && (
         <div className="type-activity">
           <h3>Activity</h3>
@@ -511,7 +512,7 @@ export function TaskSubtypes({
       )}
       {canClassify && details.classification !== "pending" && (
         <div className="type-refresh">
-          <button type="button" disabled={classify.isPending} onClick={() => classify.mutate()}>
+          <Button variant="ghost" size="xs" disabled={classify.isPending} onClick={() => classify.mutate()}>
             <RefreshCw size={12} aria-hidden="true" />
             {classify.isPending
               ? "Checking…"
@@ -520,7 +521,7 @@ export function TaskSubtypes({
                 : receipt || details.subtypes.some((s) => s.source === "automatic")
                   ? "Recheck types"
                   : "Classify task"}
-          </button>
+          </Button>
         </div>
       )}
       {classify.isError && (

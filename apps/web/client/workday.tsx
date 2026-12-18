@@ -1,10 +1,11 @@
 import { useState, type DragEvent } from "react";
 import type { Plan, Task } from "@2do/api/plan";
-import type { Mutate } from "./use-plan.ts";
+import { planQuery, type Mutate } from "./use-plan.ts";
+import { useQuery } from "@tanstack/react-query";
 import { dayKey, offsetDay } from "./calendar.ts";
 type Block = { task: Task; index?: number; start: number; end: number };
 export function Workday({
-  plan,
+  plan: visible,
   mutate,
   day,
   inspect,
@@ -14,13 +15,16 @@ export function Workday({
   day: string;
   inspect: (t: Task) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const all = useQuery({ ...planQuery, enabled: expanded });
+  const plan = all.data && all.data.revision >= visible.revision ? all.data : visible;
   const [selected, setSelected] = useState(""),
     [message, setMessage] = useState("");
   const date = new Date(day + "T00:00:00"),
     start = date.getTime(),
     end = offsetDay(date, 1).getTime();
   const candidates = plan.tasks.filter(
-    (t) => t.kind === "task" && !t.completed && t.schedule?.type !== "fixed",
+    (t) => t.kind === "task" && t.status === "planned" && t.schedule?.type !== "fixed",
   );
   const blocks: Block[] = plan.tasks
     .flatMap((task) => {
@@ -92,8 +96,9 @@ export function Workday({
     if (id) void place(id, hour, i === undefined ? undefined : Number(i));
   }
   return (
-    <details className="workday">
+    <details className="workday" onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary>Day timeline</summary>
+      {all.isError && <p role="alert">Couldn’t load all tasks. <button type="button" onClick={() => void all.refetch()}>Retry</button></p>}
       <label>
         Task to place
         <select value={selected} onChange={(e) => setSelected(e.target.value)}>

@@ -91,7 +91,7 @@ export async function parsePlannerInput(
             },
           },
         ),
-    context.splitOutline && input.type() === "task"
+    context.splitOutline && context.decisions?.route.outline !== false && input.type() === "task"
       ? extractSubtasks(extract, input.raw(), signal)
       : undefined,
   ]);

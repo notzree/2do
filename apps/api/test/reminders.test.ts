@@ -57,6 +57,7 @@ it("recomputes a task reminder, publishes it once, and cancels a snooze when the
     expect(reminders.act(rule, notice, 10, second)).toEqual({ id: notice });
     reminders.act(rule, notice, 10, second + 1);
     expect(reminders.nextDue()).toBe(second + 600000);
+    expect(reminders.indicators([task])).toMatchObject([{ taskId: task.id, nextAt: second + 600000 }]);
     planner.update(task.id, { revision: task.revision, completed: true });
     await reminders.processDue(commit, second + 600000);
     expect(published).toEqual([notice]);
@@ -538,4 +539,56 @@ it("skips default managed rules for completed/past tasks, preserves snoozes on r
       ctx.storage.sql.exec("SELECT runId FROM gmail_routine_event ORDER BY runId").toArray(),
     ).toEqual([{ runId: "fresh-run" }]);
   });
+});
+
+it("keeps one managed item alert when switching times, preserving extra alerts across mute and reset", async () => {
+  const stub = env.USER_PLANNER.getByName(crypto.randomUUID());
+  await runInDurableObject(stub, async (_, ctx) => {
+    const db = new SqlitePlannerDatabase(drizzle(ctx.storage));
+    const reminders = new PlannerReminders(ctx.storage, db, () => {}, {}, "scope");
+    reminders.migrate();
+    const now = Date.parse("2031-06-10T11:00:00Z");
+    reminders.configure({
+      timeZone: "America/Toronto", dayTime: "09:00", taskLead: 15,
+      paused: false, quietStart: "22:00", quietEnd: "08:00",
+    }, now);
+    const planner = new Planner(db, (task) => reminders.taskChanged(task, now));
+    let task = planner.create(createTask.parse({
+      title: "Review lecture notes", schedule: { type: "day", date: "2031-06-11" },
+    }));
+    const rules = () => reminders.list().rules.filter(rule => rule.taskId === task.id);
+    const managed = () => rules().find(rule => "managed" in rule && rule.managed);
+    const initialId = managed()!.id;
+    expect(managed()?.nextAt).toBe(Date.parse("2031-06-11T12:45:00Z"));
+    expect(reminders.preview(task.id, "start", 120, now)).toMatchObject({
+      at: Date.parse("2031-06-11T12:00:00Z"), note: "After quiet hours.",
+    });
+
+    for (const at of ["2031-06-10T17:00:00Z", "2031-06-10T18:30:00Z"]) {
+      task = planner.update(task.id, { revision: task.revision, reminder: { anchor: "at", at } });
+      expect(rules()).toHaveLength(1);
+      expect(managed()).toMatchObject({ id: initialId, nextAt: Date.parse(at) });
+    }
+    const extra = crypto.randomUUID();
+    reminders.set(extra, {
+      taskId: task.id, enabled: true, title: task.title,
+      trigger: { kind: "before", anchor: "start", minutes: 5 },
+    }, now);
+    task = planner.update(task.id, { revision: task.revision, reminder: null });
+    expect(rules().map(rule => rule.id)).toEqual([extra]);
+    task = planner.update(task.id, { revision: task.revision, inheritReminder: true });
+    expect(rules()).toHaveLength(2);
+    expect(managed()).toMatchObject({ id: initialId, nextAt: Date.parse("2031-06-11T12:45:00Z") });
+    expect(reminders.rule(extra)).toMatchObject({ nextAt: Date.parse("2031-06-11T12:55:00Z") });
+    task = planner.update(task.id, { revision: task.revision, status: "cancelled" });
+    expect(rules().every(rule => rule.nextAt === null)).toBe(true);
+    expect(reminders.preview(task.id, "start", 0, now)).toMatchObject({ at: null, note: "This task is cancelled." });
+  });
+});
+
+it("uses the second quiet-hour boundary during the repeated fall DST hour", () => {
+  expect(afterQuiet(Date.parse("2027-11-07T06:15:00Z"), {
+    timeZone: "America/Toronto", paused: false, dayTime: "09:00",
+    quietStart: "22:00", quietEnd: "01:30",
+  })).toBe(Date.parse("2027-11-07T06:30:00Z"));
 });

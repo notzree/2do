@@ -33,6 +33,11 @@ export function ItemDescription({ task, update, busy }: {
           value={draft?.text ?? current}
           placeholder="Add details…"
           readOnly={busy}
+          onKeyDown={event => {
+            if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            event.currentTarget.form?.requestSubmit();
+          }}
           onChange={event => {
             const text = event.target.value;
             setDraft(text === current ? undefined : { original: draft?.original ?? current, text });
@@ -42,7 +47,7 @@ export function ItemDescription({ task, update, busy }: {
       </label>
       {draft && (
         <div className="actions">
-          <button type="submit" disabled={busy || !!conflict}>Save description</button>
+          <button type="submit" title="Save description (⌘ or Ctrl + Enter)" disabled={busy || !!conflict}>Save description</button>
           <button type="button" className="plain" disabled={busy} onClick={reset}>
             {conflict ? "Load latest" : "Cancel"}
           </button>

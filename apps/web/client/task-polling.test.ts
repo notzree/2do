@@ -27,3 +27,18 @@ it("backs off unchanged pending data, resets on progress, and stops on terminal 
     client.clear();
   }
 });
+
+it("pauses only deferred capture polling while preserving active workflow updates", async () => {
+  const { capturePollInterval } = await import("./task-polling.ts");
+  const time = vi.spyOn(Date, "now").mockReturnValue(1_000);
+  try {
+    const row = { classification: "pending", classificationResumeAt: 31_000 };
+    expect(capturePollInterval([row],false)).toBe(32_000);
+    expect(capturePollInterval(row,false,true)).toBe(1500);
+    expect(capturePollInterval([row,{classification:"pending"}],false)).toBe(1500);
+    time.mockReturnValue(35_000);
+    expect(capturePollInterval(row,true)).toBe(30_000);
+    expect(capturePollInterval(row,false)).toBe(5_000);
+    expect(capturePollInterval([{classification:"idle"}],false)).toBe(false);
+  } finally { time.mockRestore(); }
+});

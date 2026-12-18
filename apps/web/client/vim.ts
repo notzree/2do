@@ -5,7 +5,7 @@ import { focusTaskTitle, stepNotebookSurface } from "./notebook-focus.ts";
 
 export const shortcuts = [
 	["Esc / i / a", "Normal mode / insert / append in the editor"],
-	["j / k", "Next / previous block, across day boundaries"],
+	["j / k", "Next / previous block, across days and weeks"],
 	["h l / w b / 0 $", "Character, word, and line motions"],
 	["o / O", "Open a line below / above the current block"],
 	["J / K", "Move the current block down / up"],
@@ -20,8 +20,11 @@ export const shortcuts = [
 	["i / I", "Edit from the start of a task title (I starts at the first nonblank in prose)"],
 	["a / A", "Append to a task title (A appends at the end of a prose line)"],
 	["Enter / Esc", "Save / cancel an inline title edit"],
-	["Ctrl+]", "Open the focused task in the inspector"],
+	["Ctrl+]", "Open the focused task page. Esc returns to your previous view."],
+	["Shift+F10", "Open the task menu (also right-click or long press)"],
+	["r", "Set a reminder on the focused task or event"],
 	["x", "Toggle completion"],
+	["Shift+x", "Cancel or reopen the focused task"],
 	["e", "Show or hide optional details on the focused task"],
 	["[ / ]", "Previous / next period"],
 	["h j k l", "Move left, down, up, right in the calendar grid"],
@@ -34,6 +37,7 @@ type Options = {
 	selectedDay: string;
 	capture?: () => void;
 	deleteTask: (id: string) => void;
+	toggleCancellation: (id: string) => void;
 	inspect: (id: string) => void;
 	command: (id: Command) => void;
 	shift: (amount: number) => void;
@@ -64,6 +68,12 @@ export function usePlannerKeys(options: Options) {
 			if (!target.matches('button, input[type="checkbox"]') || !title?.dataset.task) return false;
 			event.preventDefault();
 			if (!event.repeat) options.inspect(title.dataset.task);
+			return false;
+		}
+		if (options.enabled && prefix !== "g" && event.key === "X" && title?.dataset.task &&
+			(target === title || target.matches('input[type="checkbox"]'))) {
+			event.preventDefault();
+			if (!event.repeat) options.toggleCancellation(title.dataset.task);
 			return false;
 		}
 		const caret = titleCaretForKey(event.key);
@@ -173,7 +183,7 @@ export function usePlannerKeys(options: Options) {
 						break;
 					case "j":
 					case "k":
-						if (row) stepNotebookSurface(row, event.key === "j" ? 1 : -1);
+						if (row) stepNotebookSurface(row, event.key === "j" ? 1 : -1, true);
 						else focus(event.key === "j" ? 0 : rows.length - 1);
 						break;
 					case "h":

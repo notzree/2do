@@ -3,6 +3,12 @@ import { coreKind, rawInput } from "./core-type.ts";
 import { z } from "zod";
 
 export const taskId = z.uuid();
+export const taskTag = z.string().trim().min(1).max(40).refine(label => !/[#\p{Cc}]/u.test(label.normalize("NFKC")), "Use a label without # or control characters.");
+export const tagKey = (label: string) => label.trim().normalize("NFKC").toLowerCase();
+export const taskTags = z.array(taskTag).max(12)
+  .refine(labels => new Set(labels.map(tagKey)).size === labels.length, "Choose each tag once.")
+  .describe("Area labels without #. Send [] to clear and keep this item untagged.");
+export const taskStatus = z.enum(["planned", "cancelled", "completed"]);
 export const kind = coreKind.extract(["task", "event"]);
 const interval = {
 	start: z.iso.datetime({ offset: true }),
@@ -69,13 +75,15 @@ export const fieldsForPlanning = {
 };
 const fields = {
   ...fieldsForPlanning,
+  tags: taskTags.optional(),
 	due: dueDate.nullable().optional(),
 	deadlineEventId: taskId.nullable().optional().describe("Link a task to a deadline event. Its due date follows the event."),
 	parentId: taskId.nullable(),
 	title: z.string().trim().min(1).max(240),
 	description: z.string().max(maxDescriptionLength).nullable().optional().describe("Free-form multiline details for this task or event. Send null to clear."),
 	kind,
-	completed: z.boolean(),
+	status: taskStatus,
+	completed: z.boolean().describe("True only for completed tasks. Use status to distinguish planned and cancelled tasks."),
 	schedule: schedule.nullable(),
 	durationMinutes: z.int().positive().max(525600).nullable(),
 };
@@ -83,6 +91,7 @@ const revision = z.int().nonnegative();
 const siblingIds = z.array(taskId).min(1).max(500).refine(ids=>new Set(ids).size===ids.length,"Duplicate child");
 export const siblingOrderChange = z.strictObject({before:siblingIds,after:siblingIds});
 export const task = z.strictObject({
+  inferredTags: z.literal(true).optional(),
 	rawInput: rawInput.optional(),
 	id: taskId,
 	seriesId: taskId.optional(),
@@ -116,7 +125,8 @@ export const createTask = z.strictObject({
 	supportsGoalId: taskId.optional().describe("Create a contribution link to this goal in the same transaction."),
 	id: taskId.optional().describe("Client-assigned ID. Reusing an existing ID returns 409."),
 	kind: kind.default("task"),
-	completed: fields.completed.default(false),
+	status: taskStatus.optional(),
+	completed: fields.completed.optional(),
 	schedule: inputSchedule.nullable().optional(),
 	durationMinutes: fields.durationMinutes.optional(),
 	placement: placement.optional(),
@@ -132,9 +142,11 @@ export const patchTask = z
 	.meta({ minProperties: 2 });
 
 export const taskSearch = z.strictObject({
+  tag: taskTag.optional().describe("Exact tag, case-insensitive."),
 	title: z.string().trim().min(1).max(240).optional(),
 	backlog: z.boolean().optional().describe("Only unassigned tasks when true."),
-	completed: z.boolean().optional(),
+	status: taskStatus.optional(),
+	completed: z.boolean().optional().describe("Legacy open or done filter. False selects planned tasks."),
 	date: z.iso
 		.date()
 		.optional()

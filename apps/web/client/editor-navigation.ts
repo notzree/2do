@@ -58,7 +58,7 @@ export const NotebookVim = VimMode.extend<{ deleteTask?: (id: string) => void }>
 
 export function moveNotebookCursor(view: EditorView, direction: 1 | -1) {
 	if (stepLine(view, direction)) return;
-	stepNotebookSurface(view.dom, direction);
+	stepNotebookSurface(view.dom, direction, true);
 }
 
 export function beginNotebookInsert(view: EditorView, key: string, enterInsertMode: () => void) {

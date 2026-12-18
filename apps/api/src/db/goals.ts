@@ -55,6 +55,11 @@ export class GoalDatabase {
     }
     return revision;
   }
+  contributions(taskId: string) {
+    return this.store.select({ id: goalLinks.goalId }).from(goalLinks)
+      .where(and(eq(goalLinks.taskId, taskId), eq(goalLinks.role, "contributes")))
+      .all().map(row => row.id);
+  }
   links(id: string) {
     return this.store
       .select({ task: tasks.document, role: goalLinks.role })
@@ -66,6 +71,7 @@ export class GoalDatabase {
       .map(({ task, role }) => ({
         taskId: task.id,
         title: task.title,
+        status: task.status,
         completed: task.completed,
         role,
       }));

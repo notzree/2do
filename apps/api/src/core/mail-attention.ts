@@ -121,7 +121,7 @@ export class MailAttention {
     const settings = this.reminders.settings();
     const upcoming = this.sql
       .exec<{ document: string }>(
-        `SELECT document FROM task WHERE json_extract(document,'$.completed')=0 AND coalesce(json_extract(document,'$.schedule.start'),json_extract(document,'$.schedule.date'),json_extract(document,'$.due.date'),json_extract(document,'$.due.at')) BETWEEN ? AND ? ORDER BY coalesce(json_extract(document,'$.schedule.start'),json_extract(document,'$.schedule.date'),json_extract(document,'$.due.date'),json_extract(document,'$.due.at')) LIMIT 32`,
+        `SELECT document FROM task WHERE json_extract(document,'$.status')='planned' AND coalesce(json_extract(document,'$.schedule.start'),json_extract(document,'$.schedule.date'),json_extract(document,'$.due.date'),json_extract(document,'$.due.at')) BETWEEN ? AND ? ORDER BY coalesce(json_extract(document,'$.schedule.start'),json_extract(document,'$.schedule.date'),json_extract(document,'$.due.date'),json_extract(document,'$.due.at')) LIMIT 32`,
         new Date(Date.now() - 86400000).toISOString().slice(0, 10),
         new Date(Date.now() + 14 * 86400000).toISOString(),
       )
@@ -197,7 +197,7 @@ export class MailAttention {
         url: "https://planner.internal/api/tasks/" + saved.id,
         args: {
           id: saved.id,
-          requestBody: { revision: saved.revision, completed: true },
+          requestBody: { revision: saved.revision, status: action.withdraw || action.op === "cancel" ? "cancelled" : "completed" },
         },
       };
     }

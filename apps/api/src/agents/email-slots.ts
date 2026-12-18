@@ -56,7 +56,7 @@ export function findOpenMeetingSlots(
   const busy = sql
     .exec<{ document: string }>(
       `SELECT document FROM task
-       WHERE json_extract(document, '$.completed') = 0
+       WHERE json_extract(document, '$.status') = 'planned'
          AND json_extract(document, '$.kind') = 'event'
          AND json_extract(document, '$.schedule.type') = 'fixed'
          AND coalesce(json_extract(document, '$.meeting.busy'), 1) != 0

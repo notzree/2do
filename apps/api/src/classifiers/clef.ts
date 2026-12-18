@@ -3,23 +3,15 @@ import { runJsonModel, type PlannerAiBinding } from "../workers-ai.ts";
 import type { ClassificationInput, CoreClassifier } from "../interfaces/core-classifier.ts";
 
 import type {PlanningIntent} from "../extractors/clairic.ts";
-const planningQuestions:Record<PlanningIntent,string>={
-  dependency:"Does this work explicitly depend on finishing or attending another named task or event? Exclude instructions that only specify a date or a clock time.",
-  deadline:"Does this item have an explicit submission deadline or a time by which work must finish? The last date in a recurrence (every Tuesday until December 15), an event end, and a reminder offset are not deadlines.",
-  repeat:"Does this item explicitly repeat on a calendar cadence or after completion? An ordinary one-off date is insufficient.",
-  alert:"Does the author ask for a notification or reminder about this item at a stated time or offset?",
-  backlog:"Does the author explicitly want to defer this to a backlog or someday without assigning a work date?",
-  meeting:"Is this a real meeting or appointment that supplies a venue or video link? Exclude tasks about buying or finding a venue.",
-  study:"Is this a study session, exam preparation, or coursework practice? Exclude professional work and reminders about a class.",
-};
-const model = "@cf/cloudflare/clef-flash";
+import { planningQuestions } from "../core/capture-decisions.ts";
+const model = "@cf/cloudflare/clef-2";
 const maxQuestions = 64;
 const scores = z.object({
 	answers: z.record(z.string(), z.object({ noul: z.number().min(0).max(1) })),
 });
 
 type DecisionRequest = {
-	model: "clef-flash";
+	model: "clef-2";
 	state: string;
 	questions: Record<string, { type: "noul"; instructions: string }>;
 };
@@ -73,7 +65,7 @@ export class ClefClassifier implements CoreClassifier {
 				chunk.map(({ instructions }, i) => ["q" + i, { type: "noul", instructions }]),
 			);
 			const { answers } = scores.parse(
-				await this.run({ model: "clef-flash", state: rawInput, questions }, signal),
+				await this.run({ model: "clef-2", state: rawInput, questions }, signal),
 			);
 			for (const [i, candidate] of chunk.entries()) {
 				const answer = answers["q" + i];

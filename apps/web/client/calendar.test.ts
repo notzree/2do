@@ -6,7 +6,7 @@ import { notebookDayTasks } from "./notebook-day-tasks.ts";
 it("gives each carried outline one draggable notebook block on its destination day", () => {
 	const date = "2026-12-02";
 	const day = new Date(date + "T12:00:00");
-	const parent: Task = { id: crypto.randomUUID(), title: "Project", kind: "task", completed: false,
+	const parent: Task = { id: crypto.randomUUID(), title: "Project", kind: "task", status: "planned", completed: false,
 		parentId: null, revision: 1, durationMinutes: null, currentDay: date, schedule: { type: "day", date },
 		carriedFrom: ["2026-12-01"] };
 	const child = { ...parent, id: crypto.randomUUID(), parentId: parent.id };
@@ -30,7 +30,7 @@ it("projects timed events by local overlap even when their stored day differs", 
 		title: "Evening event",
 		kind: "event",
 		parentId: null,
-		completed: false,
+		status: "planned", completed: false,
 		revision: 1,
 		durationMinutes: null,
 		currentDay: "2026-11-27",
@@ -48,7 +48,7 @@ it("projects timed events by local overlap even when their stored day differs", 
 it("shows a shared cutoff once and projects supporting work on its own days", () => {
   const event: Task = {id: crypto.randomUUID(), kind: "event", title: "Submissions close",
     due: {type: "day", date: "2026-12-04"}, schedule: null, parentId: null,
-    completed: false, revision: 1, durationMinutes: null};
+    status: "planned", completed: false, revision: 1, durationMinutes: null};
   const work: Task = {...event, id: crypto.randomUUID(), kind: "task", title: "Submit report",
     deadlineEventId: event.id, schedule: {type: "day", date: "2026-12-01", endDateExclusive: "2026-12-03"}};
   expect([event, work].filter(t => onDay(t, new Date(2026, 11, 4)))).toEqual([event]);

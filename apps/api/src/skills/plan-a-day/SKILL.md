@@ -1,12 +1,10 @@
 ---
 name: plan-a-day
-description: Use when choosing what to work on or ordering a day or week around existing commitments, deadlines, and prerequisites.
+description: Choose the next action or plan a day or week around deadlines and prerequisites.
 ---
 
-Use readDayPlanningContext for the relevant local day and time zone. Follow its cursor when the answer depends on more results. Use searchTasks for backlog work or a named project beyond the day. Check commitment times, deadlines, durations, and unfinished prerequisites. Offer actionable work before blocked work. Ask for missing availability only when it would change the recommendation.
+For the next action, use readPriorities with the user's timeZone. Check the reason, estimated minutes, upcoming meeting, blockers and goal. A pending email proposal requires review. Give a short recommendation with the tradeoff.
 
-Fit saved preferences from the planning context around existing commitments. Use recallPreferences if you need to look up a specific preference. Leave uncertain durations as estimates. A plan request ends with a suggested sequence. Make calendar or task changes when the user asks for them.
+For a particular day, use readDayPlanningContext with its local date and zone. Follow the cursor when necessary. Use readCalendarRange first for distant occurrences. Fit saved preferences around existing commitments. Ask about missing availability only if it changes the plan. Use searchTasks for a tag, named task or backlog:true. Prefer ready tasks. Keep estimates distinct from recorded time.
 
-For calendar lookups beyond the currently materialized period, readCalendarRange prepares the requested occurrences.
-
-Use proposeSchedule for allocating work time. Use the local date and time zone and pass taskIds for a specific selection. The result contains work sessions, pinned blocks, effort shortfalls, and blockers. When the user asks to put the plan on their calendar in Twodo, submit that exact preview to applySchedule. On a revision conflict preview again and show any changed allocation. Calendar imports can prompt a fresh plan via readScheduleChange. Use searchTasks with backlog:true and completed:false for unassigned work; createTask with backlog:true captures for later. Use assignTaskDay to schedule a selection together while preserving existing time blocks. Review a week with readOverview and cite the contributing records and coverage. Read wearable statistics via readRecoveryDays under the existing data grant.
+Use proposeSchedule for allocation with specific taskIds when known. Report shortfalls and blockers. Only on request, apply the exact reviewed preview via applySchedule. Re-preview on conflict and show changes. readScheduleChange retrieves sync conflicts. assignTaskDay moves a selection together. Review progress with readOverview, cite records and sample counts, and use readRecoveryDays only with the existing grant.

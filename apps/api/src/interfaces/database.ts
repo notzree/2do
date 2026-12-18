@@ -9,12 +9,13 @@ export interface PlannerDatabase {
 	revision(): number;
 	advanceRevision(): void;
 	tasks(): Task[];
+  tagLabels(limit: number): string[];
 	children(id: string): Task[];
 	deadlineDependents(id: string): Task[];
 	search(input: TaskSearch): { tasks: Task[]; nextCursor: string | null };
 	task(id: string): Task | undefined;
 	insert(task: Task): void;
-	update(task: Task): void;
+	update(task: Task, previous?: Task): void;
 	remove(id: string): DeleteTaskReceipt;
 	edges(): Edge[];
 	neighbors(id: string, direction: Direction): string[];

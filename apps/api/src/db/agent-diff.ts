@@ -4,7 +4,7 @@ import type { InboxChange } from "../interfaces/agent-inbox.ts";
 
 type Surface = { table: string; key: string[]; value: string };
 const surfaces: Surface[] = [
-  { table: "task", key: ["id"], value: "json_remove(@.document,'$.revision','$.completedAt')" },
+  { table: "task", key: ["id"], value: "json_remove(@.document,'$.revision','$.completedAt','$.completed')" },
   {
     table: "dependency",
     key: ["prerequisite", "dependent"],
@@ -63,7 +63,7 @@ const surfaces: Surface[] = [
     value: "json_object('published',json('true'),'origin',@.origin)",
   },
 ];
-const diffSchemaVersion = 6;
+const diffSchemaVersion = 7;
 export function installChangeCapture(storage: DurableObjectStorage) {
   const triggerCount = storage.sql
     .exec<{ n: number }>("SELECT count(*) AS n FROM sqlite_master WHERE type='trigger' AND name LIKE 'agent_diff_%'")

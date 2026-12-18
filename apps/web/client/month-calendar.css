@@ -1,4 +1,5 @@
 .month-page {
+  container-type: inline-size;
   max-width: 82rem;
   margin-inline: auto;
   padding: clamp(1.5rem, 3.5vw, 3.5rem) clamp(1rem, 3vw, 3rem) 5rem;
@@ -93,7 +94,7 @@ button.calendar-date-button {
   gap: 0.2rem;
   margin-top: 0.2rem;
 }
-.calendar-tasks li > button {
+.calendar-tasks li > button[data-task] {
   position: relative;
   display: block;
   width: 100%;
@@ -108,7 +109,7 @@ button.calendar-date-button {
   font-size: 0.8rem;
   line-height: 1.35;
 }
-.calendar-tasks li > button:hover {
+.calendar-tasks li > button[data-task]:hover {
   text-decoration: underline;
 }
 .calendar-tasks li > button[data-completed="true"] {
@@ -130,9 +131,11 @@ button.calendar-date-button {
   font-size: 0.9rem;
 }
 .calendar-upcoming li {
+  display: flex;
+  align-items: center;
   border-top: 1px solid var(--line);
 }
-.calendar-upcoming button {
+.calendar-upcoming button[data-task] {
   display: grid;
   grid-template-columns: 4.5rem minmax(0, 1fr) auto;
   align-items: baseline;
@@ -144,7 +147,7 @@ button.calendar-date-button {
   text-align: start;
 }
 .calendar-upcoming time,
-.calendar-upcoming button span {
+.calendar-upcoming button[data-task] span {
   color: var(--muted);
   font-size: 0.8rem;
 }
@@ -168,19 +171,37 @@ button.calendar-date-button {
   button.calendar-date-button {
     margin-inline: auto;
   }
-  .calendar-tasks li > button {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-    padding: 0.15rem 0.1rem;
-    font-size: 0.7rem;
-  }
-  .calendar-upcoming button {
+  .calendar-upcoming button[data-task] {
     grid-template-columns: 3.5rem 1fr;
     row-gap: 0.1rem;
   }
-  .calendar-upcoming button span {
+  .calendar-upcoming button[data-task] span {
     grid-column: 2;
   }
+}
+.calendar-tasks li { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem; min-width: 0; }
+.calendar-tasks li > button[data-task] { flex: 1 1 2rem; min-width: 0; }
+.calendar-tasks .planning-reminder > button[data-slot] { width: 1.35rem; min-height: 1.6rem; }
+.calendar-tasks li[data-status="cancelled"] > button[data-task] { text-decoration: line-through; border-color: var(--danger); }
+.calendar-tasks .task-checkbox { margin: 0; }
+.calendar-upcoming li { gap: .35rem; }
+
+.calendar-selected-day, .calendar-task-count { display: none; }
+@container (max-width: 42rem) {
+  .calendar-weekday { padding-inline: 0; text-align: center; }
+  .calendar-cell { min-height: 3.6rem; padding: .2rem; text-align: center; }
+  button.calendar-date-button { margin: auto; }
+  .calendar-cell .calendar-tasks { display: none; }
+  .calendar-task-count {
+    display: inline-block;
+    min-width: 1.1rem;
+    font-size: .7rem;
+    border-radius: 1rem;
+    background: var(--soft);
+    color: var(--accent);
+  }
+  .calendar-selected-day { display: block; margin-block: 1.25rem; }
+  .calendar-selected-day h2 { font-size: 1rem; margin-bottom: .5rem; }
+  .calendar-selected-day li { gap: .4rem; padding: .35rem 0; border-bottom: 1px solid var(--line); }
+  .calendar-selected-day li > button[data-task] { background: transparent; border: 0; font-size: .9rem; }
 }

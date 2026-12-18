@@ -34,7 +34,7 @@ it.each([
 ] as const)("keeps a $type deadline visible after two carryovers", (due) => {
   const item = task.parse({
     id: crypto.randomUUID(), title: "Submit report", kind: "task", revision: 3,
-    completed: false, durationMinutes: null, parentId: null, due,
+    status: "planned", completed: false, durationMinutes: null, parentId: null, due,
     carriedFrom: ["2027-01-31", "2027-02-01"], currentDay: "2027-02-02",
     schedule: { type: "day", date: "2027-02-02" },
   });
@@ -76,7 +76,7 @@ it("shows overnight activities on both days and treats the end as exclusive", ()
     revision: 1,
     parentId: null,
     kind: "event",
-    completed: false,
+    status: "planned", completed: false,
     durationMinutes: null,
     schedule: {
       type: "fixed",

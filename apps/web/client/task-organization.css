@@ -1,0 +1,10 @@
+.task-organization, .tag-picker { display: grid; gap: .6rem; min-width: 0; }
+.task-organization h3, .task-tag-entry, .task-tag-list {
+  display: flex; align-items: center; gap: .45rem; margin: 0;
+}
+.task-organization h3 { font: 600 .87rem/1.4 "DM Sans", system-ui, sans-serif; }
+.task-tag-list { flex-wrap: wrap; }
+.task-tag-list button { overflow-wrap: anywhere; max-width: 100%; }
+.task-organization small { color: var(--muted); }
+.task-tag-entry input { min-width: 0; flex: 1; }
+.task-organization [role="alert"] { color: var(--danger); }

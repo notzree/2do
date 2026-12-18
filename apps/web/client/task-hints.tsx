@@ -1,9 +1,11 @@
+import { InspectButton } from "./task-menu.tsx";
 import { createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Ellipsis, EyeOff } from "lucide-react";
+import { Ban, ChevronRight, EyeOff } from "lucide-react";
 import {ReminderPicker} from "./item-reminder.tsx";
 import {describeReminder} from "./reminder-display.ts";
 import { InspectorSection } from "./inspector-section.tsx";
 import { useMutation } from "@tanstack/react-query";
+import { captureResumeLabel } from "./task-polling.ts";
 import type { Task } from "@2do/api/plan";
 import type { TaskSummary } from "@2do/api/task-summaries";
 import { summariesKey, type usePlannerTaskHints } from "./task-summary-api.ts";
@@ -130,6 +132,82 @@ export function SkippedHints({
   );
 }
 
+function describeTask(task: Task, inlays: TaskSummary["inlays"], promptCount: number, meta?: string) {
+  return (
+    [
+      ...inlays.map((inlay) =>
+        inlays.length > 1 || Number.isFinite(Number(inlay.value))
+          ? inlay.label + " · " + inlay.value
+          : inlay.value,
+      ),
+      meta,task.meeting?.location,task.reminder && describeReminder(task.reminder),
+      task.carriedFrom?.length &&
+        (task.createdDate ? "Created " + task.createdDate : "Carried from " + task.carriedFrom[0]) +
+          " · carried " +
+          task.carriedFrom.length +
+          "×",
+      promptCount > 0 &&
+        (promptCount === 1 ? "1 optional detail" : promptCount + " optional details"),
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Details"
+  );
+}
+
+function TaskTags({ task, subtasks, inspect, summary, prompt }: {
+  task: Task;
+  subtasks: Task[];
+  inspect: () => void;
+  summary?: TaskSummary;
+  prompt?: string;
+}) {
+  const types = summary?.types ?? [];
+  return (
+    <div className="hint-tags">
+      {task.tags?.slice(0, 2).map(label =>
+        <button key={label} type="button" className="hint-chip" onClick={inspect}
+          title={(task.inferredTags ? "Auto-tagged " : "Tag ") + label}>#{label}</button>)}
+      {(task.tags?.length ?? 0) > 2 && <button type="button" className="hint-chip" onClick={inspect}>
+        +{task.tags!.length - 2} tags
+      </button>}
+      {task.status === "cancelled" && <span className="hint-chip"><Ban size={13} />Cancelled</span>}
+      {task.status === "planned" && <ReminderPicker task={task}/>}
+      {(task.recurrence||task.seriesId) && <button type="button" className="hint-chip" onClick={inspect}>{task.recurrence?"Repeats "+task.recurrence.frequency:"Repeats"}</button>}
+      <CommentMarkerButton task target={task.id} label={task.title} prompt={prompt}/>
+      {subtasks.length > 0 && <span className="hint-chip">
+        {subtasks.filter(child => child.completed).length}/{subtasks.length} {subtasks.length === 1 ? "subtask" : "subtasks"}
+      </span>}
+      {task.kind !== "task" && (
+        <button type="button" className="hint-chip" onClick={inspect} title="Task kind">
+          <TaskTypeIcon icon="calendar" />
+          Event
+        </button>
+      )}
+      {types.map((t) => (
+        <button
+          type="button"
+          key={t.typeId}
+          className="hint-chip"
+          onClick={inspect}
+          aria-label={[`Inspect ${t.label}`, t.status, t.status === "Recorded" ? "Fitbit" : t.source === "automatic" ? "Inferred" : "User-selected"].filter(Boolean).join(" · ")}
+          title={t.status === "Recorded" ? "Recorded by Fitbit" : t.source === "automatic" ? "Inferred type" : "User-selected type"}
+        >
+          <TaskTypeIcon icon={t.icon} />
+          {t.label}
+          {t.status && <span className="hint-chip-status">{t.status}</span>}
+        </button>
+      ))}
+      {summary?.classificationResumeAt && <span className="hint-chip" title={captureResumeLabel(summary.classificationResumeAt)}>AI queued</span>}
+      {summary?.classification === "pending" && !summary.classificationResumeAt && (
+        <span className="hint-pending" role="status" title="Checking task types">
+          <span aria-hidden="true" />
+          Classifying
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function TaskHints({
   task,
   update,
@@ -156,74 +234,15 @@ export function TaskHints({
   const expanded = panel === "open";
   const body = useRef<HTMLDivElement>(null);
   const bodyId = useId();
-  const types = summary?.types ?? [];
   const prompts = summary?.prompts.filter((p) => !p.skipped) ?? [];
-  const inlays = summary?.inlays ?? [];
-  const context =
-    [
-      ...inlays.map((inlay) =>
-        inlays.length > 1 || Number.isFinite(Number(inlay.value))
-          ? inlay.label + " · " + inlay.value
-          : inlay.value,
-      ),
-      meta,task.meeting?.location,task.reminder && describeReminder(task.reminder),
-      task.carriedFrom?.length &&
-        (task.createdDate ? "Created " + task.createdDate : "Carried from " + task.carriedFrom[0]) +
-          " · carried " +
-          task.carriedFrom.length +
-          "×",
-      prompts.length > 0 &&
-        (prompts.length === 1 ? "1 optional detail" : prompts.length + " optional details"),
-    ]
-      .filter(Boolean)
-      .join(" · ") || "Details";
+  const context = describeTask(task, summary?.inlays ?? [], prompts.length, meta);
   return (
     <div className="task-hints" data-expanded={expanded || undefined}>
       <div className="hint-heading">
         {title}
-        <div className="hint-tags">
-          {!task.completed && <ReminderPicker task={task}/>}
-          {(task.recurrence||task.seriesId) && <button type="button" className="hint-chip" onClick={inspect}>{task.recurrence?"Repeats "+task.recurrence.frequency:"Repeats"}</button>}
-          <CommentMarkerButton task target={task.id} label={task.title} prompt={task.completed ? prompts[0]?.label : undefined}/>
-          {subtasks.length > 0 && <span className="hint-chip">
-            {subtasks.filter(child => child.completed).length}/{subtasks.length} {subtasks.length === 1 ? "subtask" : "subtasks"}
-          </span>}
-          {task.kind !== "task" && (
-            <button type="button" className="hint-chip" onClick={inspect} title="Task kind">
-              <TaskTypeIcon icon="calendar" />
-              Event
-            </button>
-          )}
-          {types.map((t) => (
-            <button
-              type="button"
-              key={t.typeId}
-              className="hint-chip"
-              onClick={inspect}
-              aria-label={[`Inspect ${t.label}`, t.status, t.status === "Recorded" ? "Fitbit" : t.source === "automatic" ? "Inferred" : "User-selected"].filter(Boolean).join(" · ")}
-              title={t.status === "Recorded" ? "Recorded by Fitbit" : t.source === "automatic" ? "Inferred type" : "User-selected type"}
-            >
-              <TaskTypeIcon icon={t.icon} />
-              {t.label}
-              {t.status && <span className="hint-chip-status">{t.status}</span>}
-            </button>
-          ))}
-          {summary?.classification === "pending" && (
-            <span className="hint-pending" role="status" title="Checking task types">
-              <span aria-hidden="true" />
-              Classifying
-            </span>
-          )}
-          <button
-            type="button"
-            className="hint-inspect"
-            aria-label={"Inspect " + task.title}
-            title="Task inspector"
-            onClick={inspect}
-          >
-            <Ellipsis size={15} aria-hidden="true" />
-          </button>
-        </div>
+        <TaskTags task={task} subtasks={subtasks} inspect={inspect} summary={summary}
+          prompt={task.completed ? prompts[0]?.label : undefined} />
+        <InspectButton task={task} inspect={inspect} />
       </div>
       <div className="hint-context">
         <button

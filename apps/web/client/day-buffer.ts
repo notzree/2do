@@ -1,5 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import { api, isSwitchingPlanner, pageQuery, PlannerRequestError, planKey, queryClient } from "./query.ts";
+import { refreshPlannerChange } from "./planner-cache.ts";
 import { openNotebookDraft, type NotebookDraft } from "./notebook-drafts.ts";
 import {
 	dayPage,
@@ -240,13 +241,17 @@ export class DayBuffer {
 					body,
 				});
 				const saved = dayPage.parse(data);
+				const previousRefs = referenceIds(this.savedDoc);
+				const currentRefs = referenceIds(saved.doc);
+				const linked = [...currentRefs].some(id => !previousRefs.has(id));
 				this.savedDoc = saved.doc;
 				this.revision = saved.revision;
 				this.retryBody = undefined;
 				this.dirty = this.state.page.doc !== body.doc;
 				for (const t of body.newTasks) this.pending.delete(t.id);
 				for (const goal of body.newGoals ?? []) this.pendingGoals.delete(goal.id);
-				if(body.newGoals?.length || body.newTasks.some(task => task.supportsGoalId)) void queryClient.invalidateQueries({queryKey:["planner","reports","planner-goals"]});
+				if (!body.newTasks.length && body.newGoals?.length)
+					void queryClient.invalidateQueries({queryKey:["planner","reports","planner-goals"]});
 				const key = pageQuery(this.date).queryKey;
 				const cached = queryClient.getQueryData<DayPage & { plannerScope?: string }>(key);
 				let latest = saved;
@@ -256,7 +261,8 @@ export class DayBuffer {
 					latest = cached;
 				this.observedWhileSaving = undefined;
 				queryClient.setQueryData(key, { ...latest, plannerScope: this.scope });
-				if (body.newTasks.length) void queryClient.invalidateQueries({ queryKey: planKey });
+				if (body.newTasks.length) void refreshPlannerChange(queryClient, { kind: "create" }, false);
+				else if (linked) void queryClient.invalidateQueries({ queryKey: [...planKey, "window"] });
 				if (latest.revision > saved.revision) {
 					if (this.dirty) {
 						this.publish({ page: { ...this.state.page, revision: saved.revision }, status: "Conflict",
@@ -342,9 +348,9 @@ export class DayBuffer {
 function hasReference(doc: NotebookDoc | undefined, id: string) {
 	return doc?.content.some((node) => (node.type === "taskRef" || node.type === "graphRef") && node.attrs.id === id);
 }
-function referenceIds(doc: NotebookDoc) {
+function referenceIds(doc?: NotebookDoc) {
 	return new Set(
-		doc.content.flatMap((node) =>
+		doc?.content.flatMap((node) =>
 			node.type === "taskRef" || node.type === "graphRef" ? [node.attrs.id] : [],
 		),
 	);

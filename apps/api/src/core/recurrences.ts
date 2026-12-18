@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { digestUuid } from "./agent-keys.ts";
 import { Temporal } from "@js-temporal/polyfill";
 import { createTask, type Task } from "../interfaces/plan.ts";
+import { HabitDatabase } from "../db/habits.ts";
 import { shiftSchedule, scheduleDay } from "./task-days.ts";
 import { Planner, PlannerError } from "./planner.ts";
 
@@ -28,6 +29,20 @@ export function repeatDay(day: string, rule: Rule, count: number) {
       .toString();
   }
   return seed.add({ [unit[rule.frequency]]: rule.interval * count }).toString();
+}
+function firstRepeatAtOrAfter(first: string, rule: Rule, from: string) {
+  const distance = Temporal.PlainDate.from(first).until(from).days;
+  let lo = 1, hi = 1;
+  while (
+    hi < Math.max(1, distance + 1) &&
+    Temporal.PlainDate.compare(repeatDay(first, rule, hi), from) < 0
+  ) hi *= 2;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (Temporal.PlainDate.compare(repeatDay(first, rule, mid), from) < 0) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
 }
 function anchor(task: Task, zone: string) {
   return (
@@ -81,15 +96,19 @@ function occurrenceFields(base: Task, day: string, first: string, zone: string) 
 // series in bounded alarm transactions so long-running series survive restarts.
 export class Recurrences {
   private editing = false;
+  readonly habits: HabitDatabase;
   constructor(
     private sql: SqlStorage,
     private planner: Planner,
     private inherit: (source: Task, target: Task) => void,
-  ) {}
+  ) {
+    this.habits = new HabitDatabase(sql);
+  }
   migrate() {
     this.sql.exec(
       "CREATE TABLE IF NOT EXISTS planner_series(id TEXT PRIMARY KEY,template TEXT NOT NULL,firstDay TEXT NOT NULL,cursor INTEGER NOT NULL,wake INTEGER); CREATE INDEX IF NOT EXISTS series_wake ON planner_series(wake); CREATE TABLE IF NOT EXISTS series_skip(seriesId TEXT,day TEXT,PRIMARY KEY(seriesId,day)); CREATE INDEX IF NOT EXISTS series_items ON task(json_extract(document,'$.seriesId'),json_extract(document,'$.occurrenceDay'))",
     );
+    this.habits.migrate();
   }
   nextDue() {
     return this.sql.exec<{ wake: number | null }>("SELECT min(wake) wake FROM planner_series").one()
@@ -158,6 +177,8 @@ export class Recurrences {
         id,
         description: template.description,
         study: source.study,
+        tags: source.tags,
+        timeZone: rule.timeZone,
         ...occurrenceFields(source, day, first, rule.timeZone),
         parentId: this.planner.get(seriesId).parentId,
       }),
@@ -168,17 +189,17 @@ export class Recurrences {
     this.inherit(source, instance);
     return instance;
   }
-  private ensureOccurrence(row: Series, base: Task, day: string) {
-    const known = this.sql
-      .exec(
-        "SELECT 1 FROM task WHERE json_extract(document,'$.seriesId')=? AND json_extract(document,'$.occurrenceDay')=? UNION ALL SELECT 1 FROM series_skip WHERE seriesId=? AND day=? LIMIT 1",
-        row.id,
-        day,
-        row.id,
-        day,
-      )
-      .toArray().length;
-    if (!known) this.create(base, day, row.firstDay, row.id);
+  // One indexed lookup per visible series, including permanent skips. A busy
+  // week should not cost a database read per already-materialized occurrence.
+  private knownDays(id: string, from: string, to: string) {
+    const rows = this.sql.exec<{ day: string }>(`
+      SELECT json_extract(document,'$.occurrenceDay') AS day FROM task
+      WHERE json_extract(document,'$.seriesId')=? AND json_extract(document,'$.occurrenceDay')>=?
+        AND json_extract(document,'$.occurrenceDay')<?
+      UNION ALL SELECT day FROM series_skip WHERE seriesId=? AND day>=? AND day<?`,
+      id, from, to, id, from, to,
+    );
+    return new Set(Array.from(rows, row => row.day));
   }
   ensureRange(from: string, to: string) {
     const series = this.sql
@@ -192,27 +213,17 @@ export class Recurrences {
     for (const row of series) {
       const base = JSON.parse(row.template) as Task,
         rule = base.recurrence!;
-      const distance = Temporal.PlainDate.from(row.firstDay).until(from).days;
-      let lo = 1,
-        hi = 1;
-      while (
-        hi < Math.max(1, distance + 1) &&
-        Temporal.PlainDate.compare(repeatDay(row.firstDay, rule, hi), from) < 0
-      )
-        hi *= 2;
-      while (lo < hi) {
-        const mid = Math.floor((lo + hi) / 2);
-        if (Temporal.PlainDate.compare(repeatDay(row.firstDay, rule, mid), from) < 0) lo = mid + 1;
-        else hi = mid;
-      }
-      for (let count = lo; ; count++) {
+      const initial = firstRepeatAtOrAfter(row.firstDay, rule, from);
+      let known: Set<string> | undefined;
+      for (let count = initial; ; count++) {
         const day = repeatDay(row.firstDay, rule, count);
         if (
           Temporal.PlainDate.compare(day, to) >= 0 ||
           (rule.until && Temporal.PlainDate.compare(day, rule.until) > 0)
         )
           break;
-        this.ensureOccurrence(row, base, day);
+        known ??= this.knownDays(row.id, from, to);
+        if (!known.has(day)) this.create(base, day, row.firstDay, row.id);
       }
     }
   }
@@ -229,6 +240,14 @@ export class Recurrences {
     const horizon = today.add({ days: 45 }).toString();
     let count = row.cursor,
       wake: number | null = now;
+    // A backdated habit must not flood the alarm queue with years of old
+    // unchecked work. Calendar reads can still materialize any older range.
+    if (base.kind === "task" && base.schedule) {
+      const from = today.subtract({ days: 27 }).toString();
+      if (repeatDay(row.firstDay, rule, count) < from)
+        count = firstRepeatAtOrAfter(row.firstDay, rule, from);
+    }
+    let known: Set<string> | undefined;
     for (let i = 0; i < 32; i++) {
       const day = repeatDay(row.firstDay, rule, count);
       if (rule.until && day > rule.until) {
@@ -241,10 +260,44 @@ export class Recurrences {
           .toZonedDateTime(rule.timeZone).epochMilliseconds;
         break;
       }
-      this.ensureOccurrence(row, base, day);
+      known ??= this.knownDays(row.id, day, today.add({ days: 46 }).toString());
+      if (!known.has(day)) this.create(base, day, row.firstDay, row.id);
       count++;
     }
     this.sql.exec("UPDATE planner_series SET cursor=?,wake=? WHERE id=?", count, wake, row.id);
+  }
+  private endHabit(row: Series, template: Task, rule: Rule) {
+    const today = Temporal.Now.plainDateISO(rule.timeZone).toString();
+    const last = rule.until && rule.until < today ? rule.until : today;
+    const recurrence = { ...rule, until: last < row.firstDay ? row.firstDay : last };
+    this.editing = true;
+    try {
+      // Preserve the original series and all historical links. Future exceptions
+      // become standalone tasks, only untouched generated copies disappear.
+      const root = this.planner.get(row.id);
+      for (const { task, keep } of this.habits.future(row.id, last)) {
+        const expected = occurrenceFields(template, task.occurrenceDay!, row.firstDay, rule.timeZone);
+        const edited = keep || task.workSessions?.length || task.deadlineEventId ||
+          task.parentId !== root.parentId || task.study !== template.study ||
+          (task.description ?? "") !== (template.description ?? "") ||
+          JSON.stringify(task.tags ?? []) !== JSON.stringify(template.tags ?? []) ||
+          Object.entries(expected).some(([field, value]) =>
+            JSON.stringify(task[field as keyof Task] ?? null) !== JSON.stringify(value ?? null));
+        if (edited)
+          this.planner.setSeriesMetadata(task.id, { seriesId: undefined, occurrenceDay: undefined });
+        else this.planner.remove(task.id, task.revision);
+      }
+      if (row.firstDay > last && root.status === "planned")
+        this.planner.update(root.id, { revision: root.revision, status: "cancelled" });
+      this.planner.setSeriesMetadata(root.id, { recurrence });
+      this.sql.exec(
+        "UPDATE planner_series SET wake=NULL,template=? WHERE id=?",
+        JSON.stringify({ ...template, recurrence }), row.id,
+      );
+      this.habits.stop(row.id, last);
+    } finally {
+      this.editing = false;
+    }
   }
   edit(
     id: string,
@@ -266,7 +319,14 @@ export class Recurrences {
     const template = JSON.parse(row.template) as Task;
     const oldRule = template.recurrence!,
       rule = change.recurrence ?? oldRule;
-    const all = this.planner.plan().tasks.filter((t) => t.seriesId === key || t.id === key);
+    if ((scope === "all" || item.id === key) && change.stop && template.kind === "task" && template.schedule && !oldRule.afterCompletion) {
+      this.endHabit(row, template, oldRule);
+      return;
+    }
+    const all = this.sql.exec<{document: string}>(
+      "SELECT document FROM task WHERE id=? UNION ALL SELECT document FROM task WHERE json_extract(document,'$.seriesId')=?",
+      key, key,
+    ).toArray().map(({ document }) => JSON.parse(document) as Task);
     const split = scope === "following" && item.id !== key;
     const root = split ? item : this.planner.get(key);
     const pivot = root.occurrenceDay ?? anchor(root, oldRule.timeZone) ?? row.firstDay;
@@ -308,7 +368,7 @@ export class Recurrences {
         const originalDay = member.occurrenceDay ?? pivot;
         const nextDay = Temporal.PlainDate.from(originalDay).add({ days: shift }).toString();
         const historical =
-          member.completed ||
+          member.status !== "planned" ||
           (member.kind === "event" &&
             member.schedule?.type === "fixed" &&
             Date.parse(member.schedule.end) < Date.now());
@@ -373,6 +433,7 @@ export class Recurrences {
             ? { ...template, title: change.title ?? template.title }
             : seed;
         const cursor = change.recurrence || change.schedule || split ? 1 : row.cursor;
+        if (change.recurrence || change.schedule) this.habits.resume(seriesKey);
         this.sql.exec(
           "INSERT OR REPLACE INTO planner_series VALUES(?,?,?,?,?)",
           seriesKey,
@@ -405,7 +466,7 @@ export class Recurrences {
     // occurrence to own the remaining series so it can still be edited.
     let next = this.planner
       .plan()
-      .tasks.filter((t) => t.seriesId === id && !t.completed)
+      .tasks.filter((t) => t.seriesId === id && t.status === "planned")
       .sort((a, b) => (a.occurrenceDay ?? "").localeCompare(b.occurrenceDay ?? ""))[0];
     if (!next && member.recurrence) {
       const seed = JSON.parse(row.template) as Task,

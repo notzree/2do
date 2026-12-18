@@ -11,12 +11,25 @@ import {
 } from "./responses.ts";
 import { jsonLimits } from "./json-body.ts";
 import type { Notebook } from "../core/notebook.ts";
-import { dayPage, taskCapture, writePage } from "../interfaces/notebook.ts";
+import { dayPage, dayPages, pageBatchSize, taskCapture, writePage } from "../interfaces/notebook.ts";
 import { taskId } from "../interfaces/plan.ts";
 
 const dayParams = z.object({ date: z.iso.date() });
+const batch = z.array(z.iso.date()).min(1).max(pageBatchSize)
+	.refine(dates => new Set(dates).size === dates.length);
 
 export const notebookOperations = {
+	readPages: createRoute({
+		operationId: "readPages",
+		method: "get",
+		path: "/api/days",
+		summary: "Read up to seven notebook pages in the requested order",
+		request: { query: z.object({
+			dates: z.string().max(11 * pageBatchSize - 1).refine(value => batch.safeParse(value.split(",")).success)
+				.describe("Distinct, comma-separated ISO dates"),
+		}) },
+		responses: { 200: jsonResponse(named(dayPages, "DayPages")), ...accessErrors, 400: invalidInput },
+	}),
 	readTaskCapture: createRoute({
 		operationId: "readTaskCapture",
 		"x-mcp": true,
@@ -60,6 +73,9 @@ export const notebookOperations = {
 
 export function notebookRoutes(notebook: Notebook) {
 	const app = new OpenAPIHono();
+	app.openapi(notebookOperations.readPages, (c) =>
+		c.json(notebook.readDays(c.req.valid("query").dates.split(",")), 200),
+	);
 	app.openapi(notebookOperations.readTaskCapture, (c) =>
 		c.json(notebook.readTaskCapture(c.req.valid("param").id), 200),
 	);

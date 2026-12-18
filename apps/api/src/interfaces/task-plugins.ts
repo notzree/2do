@@ -60,6 +60,7 @@ export const taskDetails = z.strictObject({
 	workflows: z.array(workflowDetails).optional(),
 	extracting: z.boolean().optional(),
 	classification: z.enum(["idle", "pending", "failed"]),
+  classificationResumeAt: z.int().optional(),
 	lastClassification: z
 		.strictObject({
 			checkedAt: z.iso.datetime(),
@@ -177,6 +178,7 @@ export function eligibleTaskPrompts(
 	installations: readonly TaskPluginInstallation[],
 	skipped?: ReadonlySet<string>,
 ): EligibleTaskPrompt[] {
+	if (details.task.status === "cancelled") return [];
 	const active = new Map(details.subtypes.map((s) => [s.typeId, s]));
 	const trigger = details.task.completed ? "task.completed" : "task.open";
 	const result: EligibleTaskPrompt[] = [];

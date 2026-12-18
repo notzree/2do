@@ -64,7 +64,7 @@ export function ProposeTime({ task }: { task: Task }) {
     },
   });
   const schedule = task.schedule;
-  if (schedule?.type !== "fixed" || task.completed) return null;
+  if (schedule?.type !== "fixed" || task.status !== "planned") return null;
   function edit(patch: Partial<NonNullable<typeof draft>>) {
     setDraft((current) => current && { ...current, ...patch, id: crypto.randomUUID() });
     save.reset();
@@ -330,7 +330,7 @@ function OutcomeActions({ item, feedback }: { item: InboxItem; feedback: (text: 
           >
             Snooze 10 min
           </button>
-          {linked.data?.kind==="task" && !linked.data.completed && <button type="button" disabled={reminder.isPending} onClick={()=>reminder.mutate("complete")}>Complete task</button>}
+          {linked.data?.kind==="task" && linked.data.status === "planned" && <button type="button" disabled={reminder.isPending} onClick={()=>reminder.mutate("complete")}>Complete task</button>}
           <button
             type="button"
             disabled={reminder.isPending}

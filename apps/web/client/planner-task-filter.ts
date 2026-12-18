@@ -1,4 +1,4 @@
-import type { Task } from "@2do/api/plan";
+import { tagKey, type Task } from "@2do/api/plan";
 import type { TaskSummary } from "@2do/api/task-summaries";
 import type { NotebookDoc } from "@2do/api/notebook";
 import { dayKey, isCarryoverShadow } from "./calendar.ts";
@@ -8,7 +8,19 @@ export type SubtypeFilter = { ids: string[]; match: "all" | "any" };
 export const noSubtypeFilter: SubtypeFilter = { ids: [], match: "all" };
 
 export function readSubtypeFilter(params: URLSearchParams): SubtypeFilter {
-  const ids = [...new Set(params.getAll("type").filter(Boolean))];
+  const ids = [
+    ...new Set([
+      ...params.getAll("type").filter(Boolean),
+      ...params
+        .getAll("tag")
+        .filter(Boolean)
+        .map((tag) => "#" + tag),
+      ...params
+        .getAll("goal")
+        .filter(Boolean)
+        .map((id) => "goal:" + id),
+    ]),
+  ];
   return { ids, match: params.get("match") === "any" ? "any" : "all" };
 }
 
@@ -16,17 +28,32 @@ export function withSubtypeFilter(href: string, filter: SubtypeFilter) {
   const url = new URL(href, "https://planner.local");
   url.searchParams.delete("type");
   url.searchParams.delete("match");
-  for (const id of filter.ids) url.searchParams.append("type", id);
+  url.searchParams.delete("tag");
+  url.searchParams.delete("goal");
+  for (const id of filter.ids) {
+    if (id.startsWith("#")) url.searchParams.append("tag", id.slice(1));
+    else if (id.startsWith("goal:")) url.searchParams.append("goal", id.slice(5));
+    else url.searchParams.append("type", id);
+  }
   if (filter.ids.length && filter.match === "any") url.searchParams.set("match", "any");
   return url.pathname + url.search + url.hash;
 }
 
-export function matchingTasks(tasks: Task[], summaries: ReadonlyMap<string, TaskSummary>, filter: SubtypeFilter) {
+export function matchingTasks(
+  tasks: Task[],
+  summaries: ReadonlyMap<string, TaskSummary>,
+  filter: SubtypeFilter,
+  goals?: ReadonlyMap<string, Set<string>>,
+) {
   if (!filter.ids.length) return tasks;
-  return tasks.filter(task => {
+  return tasks.filter((task) => {
     const types = summaries.get(task.id)?.types;
-    if (!types?.length) return false;
-    const hasType = (id: string) => types.some(type => type.typeId === id);
+    const hasType = (id: string) => {
+      if (id.startsWith("#"))
+        return task.tags?.some((tag) => tagKey(tag) === tagKey(id.slice(1))) ?? false;
+      if (id.startsWith("goal:")) return goals?.get(id.slice(5))?.has(task.id) ?? false;
+      return types?.some((type) => type.typeId === id) ?? false;
+    };
     return filter.match === "all" ? filter.ids.every(hasType) : filter.ids.some(hasType);
   });
 }

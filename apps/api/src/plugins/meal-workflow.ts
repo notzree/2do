@@ -94,6 +94,7 @@ export const mealWorkflow: PluginWorkflow<
   initial: { logged: false },
   commands: [confirm, estimate],
   describe({ task, data, timeZone, today }, state, pending, effects) {
+    if (task.status === "cancelled") return { status: "Cancelled", actions: [] };
     if (!task.completed) return { status: "Complete the task to log this meal", actions: [] };
     const canEstimate = !pending && effects.has(effectId);
     const estimateAction = { id: estimate.id, defaults: { ...state.estimateContext } };

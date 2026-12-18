@@ -330,7 +330,7 @@ it("merges independent local and remote changes, flags collisions and adopts a r
       kind: "event",
       title: "Renamed",
       schedule: primary.schedule,
-      completed: false,
+      status: "planned", completed: false,
       parentId: null,
       durationMinutes: null,
       revision: 1,
@@ -1155,4 +1155,13 @@ it("prunes expired connector KV retention entries and handles OAuth token failur
     warn.mockRestore();
     transport.mockRestore();
   }
+});
+
+it("reinitializes the mail retention table after disconnecting in the same isolate", async () => {
+  const stub = bindings.GOOGLE_CONNECTION.getByName("retention/" + crypto.randomUUID());
+  await runInDurableObject(stub, async (connection) => {
+    expect(connection.pruneRetention()).toBe(0);
+    await connection.disconnect();
+    expect(connection.pruneRetention()).toBe(0);
+  });
 });

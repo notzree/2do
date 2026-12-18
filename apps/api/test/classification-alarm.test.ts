@@ -428,3 +428,26 @@ it("isolates a failing alarm subsystem with backoff without dropping alarms for 
 		expect(await ctx.storage.getAlarm()).toBe(later);
 	});
 });
+
+it("defers a quota-limited capture, fences new work across restarts and resumes without losing a retry", async () => {
+  const f=await fixture("pass");
+  await f.provider("quota");
+  await (await f.enable(true)).json();
+  await (await f.call("tasks","POST",{id:f.id,title:dinner})).json();
+  const reset = new Date().setUTCHours(24,0,0,0);
+  await expect.poll(async ()=>(await f.read()).classificationResumeAt,{timeout:5000}).toBe(reset);
+  expect(await f.stats()).toMatchObject({calls:1,job:{attempts:0,due:reset}});
+  await evictDurableObject(f.stub);
+  const second=task.parse(await (await f.call("tasks","POST",{title:"Second capture"})).json());
+  const summaries=await (await f.call("tasks/summaries","POST",{ids:[f.id,second.id]})).json();
+  expect(summaries).toMatchObject([{classificationResumeAt:reset},{classificationResumeAt:reset}]);
+  expect((await f.stats()).calls).toBe(1);
+  await f.provider("pass");
+  await runInDurableObject(f.stub,async (instance,ctx)=>{
+    ctx.storage.kv.put("classification:resume-at",Date.now()-1);
+    ctx.storage.sql.exec("UPDATE task_classification SET due=0");
+    await instance.alarm!();
+  });
+  expect(await f.read()).toMatchObject({classification:"idle",subtypes:[{typeId:"nutrition.meal"}]});
+  expect((await f.stats()).calls).toBe(3);
+});

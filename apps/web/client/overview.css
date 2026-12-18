@@ -32,12 +32,11 @@
   padding-bottom: 1.35rem;
   border-bottom: 1px solid var(--line);
 }
-.overview-top h1 {
+.overview-heading h1 {
   margin: 0 0 0.3rem;
   line-height: 1.06;
   font-weight: 500;
-  font-size: clamp(2.3rem, 4.5vw, 4rem);
-  letter-spacing: -0.045em;
+  font-size: clamp(2.15rem, 3.5vw, 3.15rem);
 }
 .overview-period,
 .overview-chart-note,
@@ -91,7 +90,7 @@
   padding: 0.4rem clamp(0.4rem, 2vw, 1.6rem);
 }
 .overview-summary button:first-child {
-  padding-left: 0;
+  padding-left: .65rem;
 }
 .overview-summary button:last-child {
   border-right: 0;
@@ -104,7 +103,7 @@
   display: block;
   font-size: clamp(1.8rem, 3vw, 2.7rem);
   font-weight: 550;
-  letter-spacing: -0.06em;
+
   line-height: 1.2;
   margin: 0.35rem 0;
 }
@@ -118,7 +117,7 @@
 .overview-page h2 {
   margin: 0;
   font-size: 1.12rem;
-  letter-spacing: -0.025em;
+
 }
 .overview-total {
   font-size: 1.45rem;
@@ -275,6 +274,6 @@
     border-inline-end: 0;
   }
   .overview-summary button:nth-child(3) {
-    padding-inline-start: 0;
+    padding-inline-start: .5rem;
   }
 }

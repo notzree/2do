@@ -78,6 +78,8 @@ export const remindersResponse = z.object({
   pushPublicKey: z.string().nullable(),
 });
 
+export const itemRemindersResponse = remindersResponse.omit({ pushPublicKey: true });
+
 function allowedPushEndpoint(endpoint: string) {
   try {
     const url = new URL(endpoint);
@@ -102,3 +104,5 @@ export const reminderSubscription = z.strictObject({
   }),
 });
 export type ReminderSubscription = z.infer<typeof reminderSubscription>;
+
+export { previewReminder, type ReminderClock } from "./reminder-clock.ts";

@@ -1,45 +1,68 @@
+.settings-main { container-type: inline-size; }
 .settings-paper {
-  max-width: 64rem;
+  max-width: 66rem;
   margin: 0 auto;
-  padding: clamp(2rem, 4.5vw, 4rem) clamp(1.2rem, 4.5vw, 4rem) 6rem;
+  padding: clamp(1.25rem, 4cqi, 3.5rem) clamp(1rem, 4cqi, 3rem) 6rem;
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  column-gap: clamp(1rem, 4cqi, 3.5rem);
+  row-gap: 1.5rem;
+  align-items: start;
 }
-.settings-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.settings-paper h1 {
-  font-size: clamp(2.8rem, 5vw, 4rem);
+.settings-heading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--line);
 }
-.settings-paper h2 {
-  font-size: 1.1rem;
-  font-weight: 650;
-  letter-spacing: -0.025em;
-}
-.settings-paper p {
-  margin: 0.25rem 0 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
+.settings-paper h1 { font-size: clamp(2.25rem, 4.5cqi, 3rem); }
+.settings-paper h2 { font-size: 1rem; font-weight: 600; text-wrap: balance; }
+.settings-paper p { margin: .25rem 0 0; color: var(--muted); font-size: .855rem; text-wrap: pretty; }
 .settings-nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: 1.65rem;
-  border-bottom: 1px solid var(--line);
-  margin-top: 1.5rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: .2rem;
+  position: sticky;
+  top: 1.5rem;
 }
 .settings-nav button {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: .65rem;
   background: transparent;
   border: 0;
-  border-radius: 0;
-  border-bottom: 2px solid transparent;
-  padding: 0.65rem 0;
-  margin-bottom: -1px;
-  font-size: 0.88rem;
+  border-radius: .45rem;
+  padding: .5rem .7rem;
+  font-size: .85rem;
+  font-weight: 500;
   color: var(--muted);
 }
-.settings-nav button[aria-current] {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
+.settings-nav button[aria-current] { background: var(--soft); color: var(--ink); font-weight: 600; }
+.settings-nav button[aria-current] svg { color: var(--accent); }
+.settings-content { min-width: 0; }
+.settings-content > :is(.setting-row, .bindings-section):first-child { padding-top: 0; }
+.settings-content .actions { flex-wrap: wrap; }
+.settings-content :is(input, select, textarea) { max-width: 100%; min-width: 0; accent-color: var(--accent); }
+.settings-content :where(button:not([class], [data-slot]), select, input:not([type="checkbox"], [type="radio"])) {
+  padding: .35rem .65rem;
+  min-height: 2rem;
+  font-size: .8125rem;
+  border-radius: .45rem;
+}
+.settings-content :where(button[type="submit"]:not([class], [data-slot])) {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+.settings-content button[type="submit"]:not([class], [data-slot]):enabled:hover { background: var(--accent); opacity: .9; }
+@container (max-width: 52rem) {
+  .settings-paper { grid-template-columns: minmax(0, 1fr); row-gap: 1.2rem; }
+  .settings-nav { position: static; flex-direction: row; flex-wrap: wrap; }
+  .settings-nav button { padding: .45rem .55rem; gap: .35rem; }
 }
 .setting-row {
   display: flex;
@@ -80,7 +103,7 @@
 }
 .theme-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: 1rem;
   margin-top: 1.1rem;
 }
@@ -88,8 +111,8 @@ button.theme-card {
   display: block;
   padding: 4px;
   border: 1px solid var(--line);
-  border-radius: .35rem;
-  background: transparent;
+  border-radius: .65rem;
+  background: var(--panel);
   text-align: left;
 }
 button.theme-card:hover {
@@ -100,17 +123,37 @@ button.theme-card[aria-pressed="true"] {
   box-shadow: 0 0 0 1px var(--accent);
 }
 .theme-cover {
-  display: flex;
-  height: 1.5rem;
+  display: grid;
+  grid-template-columns: 28% 1fr;
+  height: 5.25rem;
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: .2rem;
+  border-radius: .4rem;
   overflow: hidden;
 }
-.theme-cover i { flex: 1; background: var(--ink); }
-.theme-cover i:nth-child(2) { background: var(--accent); }
-.theme-cover i:nth-child(3) { background: var(--secondary); }
-.theme-cover::before { content: ""; flex: 2; }
+.theme-rail, .theme-sheet {
+  display: grid;
+  align-content: center;
+  gap: .55rem;
+  padding: .65rem;
+}
+.theme-rail { background: var(--rail); border-right: 1px solid var(--line); }
+.theme-cover i { display: block; background: var(--line); border-radius: .15rem; height: .3rem; }
+.theme-rail i:first-child { background: var(--secondary); }
+.theme-sheet i:first-child { width: 55%; background: var(--ink); height: .45rem; margin-bottom: .25rem; }
+.theme-sheet i + i { margin-left: .8rem; position: relative; }
+.theme-sheet i:last-child { width: 55%; }
+.theme-sheet i + i::before {
+  position: absolute;
+  content: "";
+  left: -.8rem;
+  top: -.1rem;
+  width: .4rem;
+  height: .4rem;
+  border-radius: .125rem;
+  border: 1px solid var(--accent);
+}
+.theme-sheet i:last-child::before { background: var(--accent); }
 .theme-caption {
   display: flex;
   align-items: center;
@@ -127,6 +170,7 @@ button.theme-card[aria-pressed="true"] {
   font-weight: 620;
 }
 .theme-caption small {
+  color: var(--muted);
   font:
     0.71rem/1.5 ui-monospace,
     monospace;
@@ -244,22 +288,13 @@ button.theme-card[aria-pressed="true"] {
 .shortcut-reference {
   margin-top: 1.3rem;
 }
-@media (max-width: 65rem) {
-  .theme-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 38rem) {
-  .setting-row {
-    flex-wrap: wrap;
-    gap: 0.85rem;
-  }
-  .theme-grid {
-    gap: 0.65rem;
-  }
-  .settings-nav {
-    gap: 1rem;
-  }
+@container (max-width: 38rem) {
+  .setting-row { flex-wrap: wrap; gap: .85rem; }
+  .theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+  .theme-cover { height: 4.5rem; }
+  .theme-rail { padding: .4rem; }
+  .theme-caption strong { font-size: .82rem; }
+  .theme-caption small { font-size: .7rem; }
   .theme-caption {
     padding-inline: 0.35rem;
   }

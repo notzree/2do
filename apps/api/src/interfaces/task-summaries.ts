@@ -9,6 +9,7 @@ export const taskSummary = z.strictObject({
   revision: z.int().nonnegative().optional(),
   extracting: taskDetails.shape.extracting,
   classification: taskDetails.shape.classification,
+  classificationResumeAt: taskDetails.shape.classificationResumeAt,
   types: z.array(taskSubtype.pick({ typeId: true, source: true }).extend({
     label: z.string(), icon: taskTypeIcon.optional(), status: z.string().optional(),
   })),

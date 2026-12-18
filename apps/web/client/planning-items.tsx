@@ -1,11 +1,10 @@
-import { Repeat2 } from "lucide-react";
+import { Button } from "./ui/button.tsx";
+import { Clock3, Inbox, MapPin, Repeat2 } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import type { Task, Plan } from "@2do/api/plan";
 import { api, queryClient } from "./query.ts";
 import { dayKey } from "./calendar.ts";
 import { FindTime } from "./find-time.tsx";
-import { ReminderPicker } from "./item-reminder.tsx";
-import { describeReminder } from "./reminder-display.ts";
 import { InspectorSection } from "./inspector-section.tsx";
 import type { Mutate } from "./use-plan.ts";
 import type { FormEvent } from "react";
@@ -60,6 +59,7 @@ function RepeatEditor({
   revision,
   day,
   mutate,
+  busy,
 }: { rule?: Rule | null; revision: number } & ItemProps) {
   const save = useMutation({
     mutationFn: async ({ change, scope }: { change: SeriesChange; scope: "following" | "all" }) => {
@@ -193,11 +193,16 @@ function RepeatEditor({
             </button>
             <button
               type="button"
+              disabled={busy || task.status === "cancelled"}
               onClick={() => {
-                if (window.confirm("Skip this occurrence?")) void mutate.deleteTask(task.id);
+                if (task.kind === "task") {
+                  void mutate.updateTask(task.id, { revision: task.revision, status: "cancelled" });
+                } else if (window.confirm("Skip this occurrence?")) {
+                  void mutate.deleteTask(task.id);
+                }
               }}
             >
-              Skip this occurrence
+              {task.kind === "task" ? "Cancel this occurrence" : "Skip this occurrence"}
             </button>
             <button type="submit" value="stop">
               Stop repeating
@@ -224,8 +229,7 @@ function MeetingDetails({ task, mutate, busy }: Pick<ItemProps, "task" | "mutate
     });
   }
   return (
-    <details>
-      <summary>Meeting details</summary>
+    <InspectorSection title="Meeting details" icon={MapPin}>
       {meeting?.joinUrl && (
         <a href={meeting.joinUrl} target="_blank" rel="noreferrer">
           Join meeting
@@ -251,7 +255,7 @@ function MeetingDetails({ task, mutate, busy }: Pick<ItemProps, "task" | "mutate
           <button type="submit" disabled={busy}>Save details</button>
         </form>
       )}
-    </details>
+    </InspectorSection>
   );
 }
 function WorkSessions({ task, mutate, day, busy }: ItemProps) {
@@ -275,8 +279,7 @@ function WorkSessions({ task, mutate, day, busy }: ItemProps) {
     ]);
   }
   return (
-    <details>
-      <summary>Work sessions{sessions.length ? " · " + sessions.length : ""}</summary>
+    <InspectorSection title="Work sessions" count={sessions.length} icon={Clock3}>
       {sessions.map((s, i) => (
         <div key={s.start}>
           {new Date(s.start).toLocaleString()} · {(Date.parse(s.end) - Date.parse(s.start)) / 60000}{" "}
@@ -313,27 +316,24 @@ function WorkSessions({ task, mutate, day, busy }: ItemProps) {
         </label>
         <button type="submit" disabled={busy}>Add work session</button>
       </form>
-    </details>
+    </InspectorSection>
   );
 }
 export function ItemPlanning({ task, plan, mutate, day, busy }: ItemProps & { plan: Plan }) {
   const rule = (task.seriesId ? plan.tasks.find((t) => t.id === task.seriesId) : task)?.recurrence;
   return (
     <div className="item-planning">
-      <div className="actions">
-        <ReminderPicker task={task} />
-        <span>{task.reminder ? describeReminder(task.reminder) : "Remind me"}</span>
-        {task.kind === "task" && !task.completed && (
+      <div className="planning-actions">
+        {task.kind === "task" && task.status === "planned" && (
           <FindTime
             date={[task.currentDay ?? day, dayKey(new Date())].sort()[1]}
             taskIds={[task.id]}
           />
         )}
-        {task.kind === "task" &&
+        {task.kind === "task" && task.status !== "cancelled" &&
           (task.schedule || task.currentDay || !!task.workSessions?.length) &&
           !rule && (
-            <button
-              type="button"
+            <Button size="xs" title="Move to backlog" aria-label="Move to backlog"
               disabled={busy}
               onClick={() => {
                 if (busy) return;
@@ -344,11 +344,11 @@ export function ItemPlanning({ task, plan, mutate, day, busy }: ItemProps & { pl
                 });
               }}
             >
-              Move to backlog
-            </button>
+              <Inbox /> Backlog
+            </Button>
           )}
       </div>
-      <RepeatEditor task={task} revision={plan.revision} rule={rule} day={day} mutate={mutate} />
+      <RepeatEditor task={task} revision={plan.revision} rule={rule} day={day} mutate={mutate} busy={busy} />
       {task.kind === "event" ? (
         <MeetingDetails task={task} mutate={mutate} busy={busy} />
       ) : (

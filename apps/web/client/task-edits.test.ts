@@ -13,7 +13,7 @@ const base = task.parse({
 		},
 	}),
 	id: crypto.randomUUID(),
-	revision: 3,
+	revision: 3, status: "planned", completed: false,
 	durationMinutes: null,
 });
 const renamed = { ...taskForm(base, day), title: "Call Sam about repairs" };

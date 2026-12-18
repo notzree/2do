@@ -1,3 +1,6 @@
+import { DailyPriorities } from "./daily-priorities.tsx";
+import { AreaBreakdown } from "./area-report.tsx";
+import type { Mutate } from "./use-plan.ts";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -305,12 +308,16 @@ function useOverviewPeriod(
   return { days, start, end, from, stats, health, goals, planner, chosen, plugins };
 }
 export function OverviewPage({
+  update, busy, openDay,
   date,
   weekStart,
   inspect,
 }: {
   date: Date;
   weekStart: WeekStart;
+  update: Mutate["updateTask"];
+  busy: boolean;
+  openDay: () => void;
   inspect: (id: string) => void;
 }) {
   const propKey = dayKey(date);
@@ -329,9 +336,14 @@ export function OverviewPage({
   const range = rangeFormatter.formatRange(start, offsetDay(end, -1));
   return (
     <main className="overview-page" tabIndex={-1}>
+      <header className="overview-heading">
+        <h1>Overview</h1>
+        <span>{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</span>
+      </header>
+      <DailyPriorities inspect={inspect} update={update} busy={busy} openDay={openDay}/>
       <div className="overview-top">
         <div>
-          <h1>Overview</h1>
+          <h2>Activity</h2>
           <div className="overview-period">
             <CalendarDays size={15} />
             <span>{range}</span>
@@ -371,6 +383,7 @@ export function OverviewPage({
       {stats.error && <p role="alert">{stats.error.message}</p>}
       {health.error && <p role="alert">{health.error.message}</p>}
       {goals.error && <p role="alert">{goals.error.message}</p>}
+      {stats.data?.activity && <AreaBreakdown report={stats.data.activity} inspect={inspect}/>}
       {!!planner.length && <PlannerTotals cards={planner} chosen={chosen?.id} select={setPicked} />}
       {stats.data && (
         <div className="overview-body">

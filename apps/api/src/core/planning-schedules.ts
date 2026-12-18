@@ -17,7 +17,7 @@ export class PlanningSchedules {
   assign({ date, timeZone, items }: z.infer<typeof assignDay>) {
     const entries = items.map(({ id, revision }) => {
       const task = this.planner.get(id);
-      if (task.kind !== "task" || task.revision !== revision)
+      if (task.kind !== "task" || task.status === "cancelled" || task.revision !== revision)
         throw new PlannerError(409, "A selected task changed. Review your selection.");
       return task;
     });

@@ -68,7 +68,7 @@ export class SqliteTaskPluginDatabase {
   }
 	readonly workflows: WorkflowDatabase;
 	readonly reports: SqlitePluginReportDatabase;
-	constructor(private readonly db: PlannerStore, private readonly fitnessCatalog?: FitnessCatalog) {
+	constructor(private readonly db: PlannerStore, private readonly fitnessCatalog?: FitnessCatalog, private readonly kv?: DurableObjectStorage["kv"]) {
 		this.workflows = new WorkflowDatabase(db);
 		this.reports = new SqlitePluginReportDatabase(db);
 	}
@@ -301,10 +301,11 @@ export class SqliteTaskPluginDatabase {
 		const capture = this.pendingCapture(task.id);
 		if (!capture || capture.revision !== previous.revision) return;
 		const protectedFields = new Set(capture.protectedFields);
-		for (const field of ["schedule","due","durationMinutes","reminder","meeting","recurrence","study","currentDay"] as const) {
+		for (const field of ["schedule","due","durationMinutes","reminder","meeting","recurrence","study","currentDay","tags","inferredTags"] as const) {
 			if (patch && Object.hasOwn(patch, field) || JSON.stringify(previous[field]) !== JSON.stringify(task[field])) protectedFields.add(field);
 		}
-		if (patch?.inheritReminder) protectedFields.add("reminder");
+		if (patch?.tags) protectedFields.add("inferredTags");
+    if (patch?.inheritReminder) protectedFields.add("reminder");
 		if (patch?.deadlineEventId !== undefined) protectedFields.add("due");
 		if (protectedFields.has("schedule")) protectedFields.add("currentDay");
 		this.db.update(jobs).set({capture: {...capture, revision:task.revision, protectedFields:[...protectedFields]}})
@@ -384,13 +385,26 @@ export class SqliteTaskPluginDatabase {
 			matched: decisions.filter((d) => d.matched).map((d) => d.typeId),
 		};
 	}
-	nextDue() {
-		return this.db
-			.select({ due: min(jobs.due) })
-			.from(jobs)
-			.get()!.due;
-	}
+  captureResumeAt(now = Date.now()) {
+    const resumeAt = this.kv?.get<number>("classification:resume-at");
+    return resumeAt && resumeAt > now ? resumeAt : undefined;
+  }
+  deferForQuota(job: ClassificationJob, now = Date.now()) {
+    const resumeAt = new Date(now).setUTCHours(24, 0, 0, 0);
+    // Release only our own lease. Rotate its token since its retry count
+    // is restored and a future attempt could otherwise reuse that count.
+    const released = this.db.update(jobs)
+      .set({ due: resumeAt, attempts: Math.max(0, job.attempts - 1), token: crypto.randomUUID() })
+      .where(and(lease(job), eq(jobs.due, job.leaseUntil)))
+      .returning({ id: jobs.jobId }).get();
+    if (released) this.kv?.put("classification:resume-at", resumeAt);
+  }
+  nextDue() {
+    const due = this.db.select({ due: min(jobs.due) }).from(jobs).get()!.due;
+    return due === null ? null : Math.max(due, this.captureResumeAt() ?? due);
+  }
 	claimDue(now: number, limit: number, leaseUntil: number, maxAttempts: number, lookAhead = 0) {
+    if (this.captureResumeAt(now)) return { jobs: [], waiting: 0 };
 		// SQLite orders equal deadlines by rowid in the existing due index. A UUID
 		// tiebreaker would sort every row sharing a capture window before applying LIMIT.
 		const ready = this.db.select({

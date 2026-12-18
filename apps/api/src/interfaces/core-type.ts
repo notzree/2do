@@ -12,7 +12,7 @@ export const rawInput = z
   .describe("Original user input before deriving the display title or fields.");
 
 export type TaskTiming = Partial<
-  Pick<Task, "schedule" | "durationMinutes" | "due" | "reminder" | "meeting" | "recurrence">
+  Pick<Task, "tags" | "inferredTags" | "schedule" | "durationMinutes" | "due" | "reminder" | "meeting" | "recurrence">
 > & { backlog?: boolean; study?: boolean; prerequisiteTitles?: string[] };
 export type TaskOutline = { title: string; children: string[] };
 

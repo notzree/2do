@@ -1,8 +1,9 @@
 import { taskObservationsHeader } from "@2do/api/plugin-reports";
-import { refreshPlannerChange, type PlannerChange } from "./planner-cache.ts";
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { activePlanRevision, refreshObservedPlan, refreshPlannerChange, type PlannerChange } from "./planner-cache.ts";
+import { queryOptions, skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 import { plan } from "@2do/api/plan";
+import { planWindow, type PlanWindowQuery } from "@2do/api/planning";
 import type { components } from "./openapi.d.ts";
 import { api, planKey } from "./query.ts";
 import { deleteNotebookTask } from "./day-buffer.ts";
@@ -16,26 +17,36 @@ export const planQuery = queryOptions({
 	queryFn: async ({ signal }) => plan.parse((await api.GET("/api/tasks", { signal })).data),
 });
 
-export function usePlan(enabled = true) {
+export function windowQuery(range?: PlanWindowQuery) {
+	return queryOptions({
+		queryKey: [...planKey, "window", range] as const,
+		gcTime: 60_000,
+		queryFn: range ? async ({ signal, client }) => {
+			const response = await api.POST("/api/planning/window", { params: { query: range }, signal });
+			const window = planWindow.parse(response.data);
+			// Visiting a future week may have created repeat occurrences.
+			const full = client.getQueryData(planQuery.queryKey);
+			if (full && full.revision < window.revision)
+				void client.invalidateQueries({ queryKey: planKey, exact: true });
+			return window;
+		} : skipToken,
+	});
+}
+
+export function usePlan(full = true, range?: PlanWindowQuery) {
 	const client = useQueryClient();
 	const pendingDeletes = useRef(new Map<string, Promise<boolean>>());
-	const query = useQuery({ ...planQuery, enabled });
+	const query = useQuery({ ...planQuery, enabled: full });
+	const projection = useQuery(windowQuery(range));
+	const current = (full ? query.data : undefined) ?? projection.data;
 	useQuery({
 		queryKey: ["planner", "revision"],
-		enabled: enabled && !!query.data,
+		enabled: !!current,
+		initialData: 0,
 		refetchInterval: 60_000,
 		queryFn: async ({ signal }) => {
 			const { data } = await api.GET("/api/plan/revision", { signal });
-			const cached = client.getQueryData<typeof query.data>(planKey);
-			if (data && cached && data.revision > cached.revision) {
-        await Promise.all([
-          client.invalidateQueries({ queryKey: planKey }),
-          client.invalidateQueries({ queryKey: ["planner", "reports"] }),
-          client.invalidateQueries({ queryKey: ["planner", "calendar-change"] }),
-          client.invalidateQueries({ queryKey: ["planner", "overview"] }),
-          client.invalidateQueries({ queryKey: ["planner", "reminders"] }),
-        ]);
-      }
+			if (data && data.revision > activePlanRevision(client)) await refreshObservedPlan(client);
 			return data?.revision ?? 0;
 		},
 	});
@@ -61,22 +72,24 @@ export function usePlan(enabled = true) {
 		}
 	}
 	const latestEdgeRevision = () => {
-		const current = client.getQueryData<typeof query.data>(planKey) ?? query.data;
-		return current ? { expectedRevision: String(current.revision) } : undefined;
+		const latest = client.getQueryData(planQuery.queryKey) ?? current;
+		return latest ? { expectedRevision: String(latest.revision) } : undefined;
 	};
 	return {
-		data: query.data,
-		error: (mutation.error ?? query.error)?.message ?? "",
+		data: current,
+		windowPlan: projection.data,
+		fullPlan: full ? query.data : undefined,
+		error: (mutation.error ?? (full ? query.error : null) ?? projection.error)?.message ?? "",
 		busy: mutation.isPending,
 		mutate: {
 			createTask: (body: components["schemas"]["CreateTask"]) =>
 				run({ kind: "create", id: body.id }, () => api.POST("/api/tasks", { body })),
 			updateTask: (id: string, body: components["schemas"]["PatchTask"]) =>
-				run({ kind: "update", id }, () => api.PATCH("/api/tasks/{id}", { params: { path: { id } }, body })),
+				run({ kind: "update", id, completing: body.completed === true || body.status === "completed" }, () => api.PATCH("/api/tasks/{id}", { params: { path: { id } }, body })),
 			deleteTask: (id: string) => {
 				const pending = pendingDeletes.current.get(id);
 				if (pending) return pending;
-				const expectedRevision = query.data?.tasks.find((task) => task.id === id)?.revision;
+				const expectedRevision = current?.tasks.find((task) => task.id === id)?.revision;
 				const result = run({ kind: "delete", id }, () => deleteNotebookTask(id, expectedRevision)).finally(() => pendingDeletes.current.delete(id));
 				pendingDeletes.current.set(id, result);
 				return result;

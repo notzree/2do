@@ -260,7 +260,7 @@ it("classifies with the same raw response mode as a streaming Copilot call", asy
 	const signal = new AbortController().signal;
 	const classifier = ClefClassifier.using({
 		async run(model, _input, options) {
-			expect(model).toBe("@cf/cloudflare/clef-flash");
+			expect(model).toBe("@cf/cloudflare/clef-2");
 			expect(options).toEqual({ returnRawResponse: true, signal });
 			return Response.json({ answers: { q0: { noul: 0.96 } } });
 		},
@@ -282,7 +282,7 @@ it("keeps each task in its own Clef state and sends every eligible subtype in gr
 	}));
 	const calls = new Map<string, string[][]>();
 	const classifier = new ClefClassifier(async ({ model, state, questions }) => {
-		expect(model).toBe("clef-flash");
+		expect(model).toBe("clef-2");
 		const rules = Object.values(questions).map(({ type, instructions }) => {
 			expect(type).toBe("noul");
 			return instructions;

@@ -1,3 +1,4 @@
+import { orderedPlan } from "./plan-order.ts";
 import { Temporal } from "@js-temporal/polyfill";
 import { scheduleDay, shiftSchedule } from "./task-days.ts";
 import type { CaptureChange, TaskCaptureContext } from "../interfaces/core-type.ts";
@@ -30,6 +31,14 @@ function resolveCreateSchedule(input:Exclude<CreateTask["schedule"],undefined>,z
   }
   return canonicalSchedule.parse({...input,start:instant(input.start),end:instant(input.end)});
 }
+function resolveStatus(input: Pick<PatchTask, "status" | "completed">, fallback: Task["status"]) {
+	if (input.status !== undefined && input.completed !== undefined && input.completed !== (input.status === "completed"))
+		throw new PlannerError(400, "The completed flag conflicts with the task status.");
+	if (input.status !== undefined) return input.status;
+	if (input.completed === undefined) return fallback;
+	return input.completed ? "completed" : "planned";
+}
+
 export class Planner implements PlanReader {
 	constructor(
 		private readonly db: PlannerDatabase,
@@ -45,31 +54,12 @@ export class Planner implements PlanReader {
 		if (!task) throw new PlannerError(404, "Task not found");
 		return task;
 	}
+	tagLabels() { return this.db.tagLabels(100); }
 	search(input: TaskSearch) {
 		return this.db.search(input);
 	}
 	plan(): Plan {
-		const tasks = this.db.tasks();
-		const edges = this.db.edges();
-		const successors = new Map<string, string[]>();
-		const indegree = new Map(tasks.map((t) => [t.id, 0]));
-		const byId = new Map(tasks.map((t) => [t.id, t]));
-		for (const { from, to } of edges) {
-			const children = successors.get(from) ?? [];
-			children.push(to);
-			successors.set(from, children);
-			indegree.set(to, indegree.get(to)! + 1);
-		}
-		const ordered = tasks.filter((t) => indegree.get(t.id) === 0);
-		for (const current of ordered) {
-			for (const next of successors.get(current.id) ?? []) {
-				const remaining = indegree.get(next)! - 1;
-				indegree.set(next, remaining);
-				if (remaining === 0) ordered.push(byId.get(next)!);
-			}
-		}
-		if (ordered.length !== tasks.length) throw new Error("Stored plan contains a cycle");
-		return { revision: this.db.revision(), tasks: ordered, edges };
+		return orderedPlan({ tasks: this.db.tasks(), edges: this.db.edges(), revision: this.db.revision() });
 	}
   setSeriesMetadata(id:string,fields:Pick<Task,"recurrence"|"seriesId"|"occurrenceDay">) {
     const previous=this.get(id);
@@ -124,7 +114,7 @@ export class Planner implements PlanReader {
 	private addChildren(parent: Task, children: string[], titleContext: CreateTask["titleContext"]) {
 			for (const [siblingOrder, title] of children.entries()) {
 				this.create(createTask.parse({
-					title, parentId: parent.id, completed: parent.completed,
+					title, parentId: parent.id, status: parent.status,
 					schedule: parent.currentDay ? { type: "day", date: parent.currentDay } : null,
 					titleContext,
 				}), undefined, undefined, { siblingOrder, capturedOn: parent.createdDate });
@@ -140,16 +130,20 @@ export class Planner implements PlanReader {
       const defaultDay = !backlog && !due && fallbackDate
 				? { type: "day" as const, date: fallbackDate }
 				: null;
+			const status = resolveStatus(fields, "planned");
 			const task: Task = {
 				id,
 				...fields,
+				status,
+				completed: status === "completed",
 				...(rawInput && rawInput !== fields.title && {rawInput}),
         ...occurrence,
+        ...(fields.tags === undefined && timing.tags && { tags: timing.tags, ...(timing.inferredTags && { inferredTags: true as const }) }),
         ...(fields.study===undefined && timing.study && fields.kind==="task" && {study:true}),
         ...(fields.recurrence === undefined && timing.recurrence && {recurrence:timing.recurrence}),
         ...(fields.reminder === undefined && timing.reminder && {reminder:timing.reminder}),
         ...(fields.meeting === undefined && fields.kind === "event" && timing.meeting && {meeting:timing.meeting}),
-        ...(fields.completed && {completedAt:new Date().toISOString()}),
+        ...(status === "completed" && {completedAt:new Date().toISOString()}),
 				createdDate: capturedOn ?? Temporal.Now.plainDateISO(zone).toString(),
 				...(siblingOrder !== undefined && { siblingOrder }),
 				...(due !== undefined && { due }),
@@ -172,7 +166,7 @@ export class Planner implements PlanReader {
 		if (outline && this.db.children(task.id).length) outline = undefined;
 		if (capture.action === "create") {
 			const parsed = this.creationFields({...capture.input, id: task.id}, timing, task.createdDate, task.siblingOrder);
-			for (const field of ["schedule","due","durationMinutes","reminder","meeting","recurrence","study","currentDay"] as const) {
+			for (const field of ["schedule","due","durationMinutes","reminder","meeting","recurrence","study","currentDay","tags","inferredTags"] as const) {
 				if (parsed[field] !== undefined) Object.assign(updated, {[field]: parsed[field]});
 			}
 			if (outline) updated.title = outline.title;
@@ -197,7 +191,7 @@ export class Planner implements PlanReader {
 		if (JSON.stringify(updated) !== JSON.stringify(task)) {
 			updated.revision = this.db.revision() + 1;
 			this.validateItem(updated, undefined, task);
-			this.db.update(updated);
+			this.db.update(updated, task);
 			this.db.advanceRevision();
 			this.onTaskChanged?.(updated, task, capture.action === "create" ? capture.input.rawInput ?? capture.input.title : undefined, false);
 		}
@@ -257,6 +251,8 @@ export class Planner implements PlanReader {
       if(ordered.some((b,i)=>i>0 && Date.parse(b.start)<Date.parse(ordered[i-1].end)))throw new PlannerError(409,"Work sessions for a task cannot overlap.");
     }
     if (item.kind === "event" && item.workSessions?.length) throw new PlannerError(409,"Only tasks have work sessions.");
+    if (item.kind === "event" && item.status === "cancelled")
+      throw new PlannerError(409, "Cancellation is a task status.");
     if (item.kind === "event" && item.completed && !(previous?.kind === "event" && previous.completed))
 			throw new PlannerError(409, "Events have no completion checkbox.");
 		if (!item.deadlineEventId) return;
@@ -270,6 +266,10 @@ export class Planner implements PlanReader {
 		item.due = event.due;
 	}
 	private applyRenameTiming(updated: Task, previous: Task, patch: PatchTask, timing: TaskTiming) {
+        if (previous.tags === undefined && patch.tags === undefined && timing.tags) {
+          updated.tags = timing.tags;
+          if (timing.inferredTags) updated.inferredTags = true;
+        }
         if (previous.recurrence === undefined && patch.recurrence === undefined && timing.recurrence) updated.recurrence = timing.recurrence;
         if (previous.reminder === undefined && patch.reminder === undefined && timing.reminder) updated.reminder = timing.reminder;
         if (updated.kind === "event" && previous.meeting === undefined && patch.meeting === undefined && timing.meeting) updated.meeting = timing.meeting;
@@ -288,16 +288,40 @@ export class Planner implements PlanReader {
 					updated.durationMinutes = timing.durationMinutes;
 	}
 
+	private completeSubtasks(parent: Task) {
+		// Traverse the outline, including already finished branches. Dependencies
+		// are separate edges and never imply completion.
+		const pending = [parent.id];
+		for (const id of pending) {
+			for (const child of this.db.children(id)) {
+				pending.push(child.id);
+				if (child.kind !== "task" || child.completed) continue;
+				const next: Task = {
+					...child, status: "completed", completed: true,
+					completedAt: parent.completedAt, revision: parent.revision,
+				};
+				this.db.update(next);
+				this.onTaskChanged?.(next, child);
+			}
+		}
+	}
+
 	update(id: string, patch: PatchTask, timing: TaskTiming = {}, { classify, extractCore = true, timeZone }: { classify?: boolean; extractCore?: boolean; timeZone?: string } = {}) {
 		return this.db.transaction(() => {
 			const previous = this.get(id);
 			if (patch.revision !== previous.revision)
 				throw new PlannerError(409, "This task changed. Read the latest task before saving.");
 			const {inheritReminder,...changes}=patch;
-			const updated = { ...previous, ...changes, revision: this.db.revision() + 1 };
+			const status = resolveStatus(changes, previous.status);
+			const updated = { ...previous, ...changes, status, completed: status === "completed", revision: this.db.revision() + 1 };
       if(inheritReminder) delete updated.reminder;
-			if (patch.completed !== undefined && patch.completed !== previous.completed)
-        updated.completedAt = patch.completed ? new Date().toISOString() : null;
+      if (patch.tags !== undefined) delete updated.inferredTags;
+      else if (updated.inferredTags && (previous.title !== updated.title || previous.kind !== updated.kind)) {
+        delete updated.tags;
+        delete updated.inferredTags;
+      }
+			if (updated.completed !== previous.completed)
+        updated.completedAt = updated.completed ? new Date().toISOString() : null;
 			if (patch.title && patch.title !== previous.title) {
 				delete updated.rawInput;
 				this.applyRenameTiming(updated, previous, patch, timing);
@@ -306,7 +330,7 @@ export class Planner implements PlanReader {
 				updated.currentDay = scheduleDay(updated.schedule, timeZone ?? this.titleZone(id)) ?? null;
 			if (patch.parentId !== undefined) this.checkParent(id, updated.parentId);
 			this.validateItem(updated, patch.due, previous);
-			this.db.update(updated);
+			this.db.update(updated, previous);
 			if (previous.kind === "event" && (updated.kind !== "event" || JSON.stringify(previous.due) !== JSON.stringify(updated.due))) {
 				for (const linked of this.db.deadlineDependents(id)) {
 					if (updated.kind !== "event" || !updated.due)
@@ -317,6 +341,8 @@ export class Planner implements PlanReader {
 				}
 			}
 			this.db.advanceRevision();
+			// Completion hooks may create a future occurrence with its own revision.
+			if (updated.completed && !previous.completed) this.completeSubtasks(updated);
 			this.onTaskChanged?.(updated, previous, undefined, classify, {action:"rename", patch, extractCore});
 			return updated;
 		});

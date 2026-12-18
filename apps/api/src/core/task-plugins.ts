@@ -352,12 +352,15 @@ export class TaskPlugins {
 		const workflows = subtypes.flatMap(
 			(s) => this.workflows.describe(task, s, enabled.get(s.typeId)!, wearable, this.settingValues(s.typeId.split(".")[0])) ?? [],
 		);
+    const classification = this.db.classification(id);
+    const resumeAt = classification === "pending" ? this.db.captureResumeAt() : undefined;
 		return {
 			task,
 			subtypes,
 			...(workflows.length ? { workflows } : {}),
       ...(wearable && { wearable }),
-			classification: this.db.classification(id),
+			classification,
+      ...(resumeAt && { classificationResumeAt: resumeAt }),
 			...(this.db.extracting([id]).has(id) && { extracting: true }),
 			lastClassification: this.db.lastResult(id, task.title, enabled),
 		};

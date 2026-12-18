@@ -131,7 +131,7 @@ export function plannerSuggestions(tasks: readonly Task[], chats: readonly SideC
     const date = task.schedule ? dayKey(scheduleStart(task.schedule)) : task.currentDay;
     if (task.kind === "task" || !due) options.push({
       kind: task.kind, id: task.id, label: task.title,
-      detail: [date, timeRange(task), task.completed && "Completed"].filter(Boolean).join(" · "),
+      detail: [date, timeRange(task), task.status === "cancelled" ? "Cancelled" : task.completed && "Completed"].filter(Boolean).join(" · "),
     });
     if (due && !task.deadlineEventId) options.push({ kind: "deadline", id: task.id, label: task.title, detail: "Due " + due });
   }

@@ -121,7 +121,7 @@ export function DependencyGraph({
 							title={node.title + (parents.length ? " · Requires " + parents.join(", ") : "")}
 						>
 							<strong>
-								{node.completed && "✓ "}
+								{node.status === "cancelled" ? "Cancelled · " : node.completed && "✓ "}
 								{node.title}
 							</strong>
 							<small>{label}</small>

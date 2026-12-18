@@ -97,7 +97,7 @@ export class Review {
         return unpack(existing.status === "duplicate" ? this.canonical(id) : existing);
       }
       const task = this.planner.get(taskId);
-      if (task.revision !== revision || task.completed || task.schedule?.type !== "fixed")
+      if (task.revision !== revision || task.status !== "planned" || task.schedule?.type !== "fixed")
         throw new PlannerError(409, "Open the latest scheduled task to propose a time.");
       if (sameTime(task.schedule, after)) throw new PlannerError(409, "Choose a different time.");
       const calendarTarget = this.calendarTarget(taskId);
@@ -166,7 +166,7 @@ export class Review {
           JSON.stringify(document.calendarTarget)
         )
           throw new PlannerError(409, "The calendar destination changed. Review a new proposal.");
-        if (task.completed || !sameTime(task.schedule, document.before))
+        if (task.status !== "planned" || !sameTime(task.schedule, document.before))
           throw new PlannerError(
             409,
             "The task changed. Reject this proposal and review its current time.",

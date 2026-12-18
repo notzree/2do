@@ -16,6 +16,7 @@ export const commands = [
   { id: "week", name: "Open Week", key: "w" },
   {id:"backlog",name:"Open Backlog",key:"u"},
   {id:"overview",name:"Open Overview",key:"v"},
+  { id: "habits", name: "Open Habits", key: "r" },
   { id: "goals", name: "Open Goals", key: "o" },
   { id: "calendar", name: "Open Month", key: "c" },
   { id: "nextDay", name: nextPeriods.nextDay, key: "d" },
@@ -63,10 +64,11 @@ function restoreBindings(stored: Partial<Bindings> | undefined): Bindings {
   }
   const result = { ...defaultBindings };
   const used = new Set<string>();
+  const allowed = new Set(availableKeys);
   for (const { id } of commands) {
     const key = stored?.[id];
     if (key === undefined) continue;
-    if (!availableKeys.includes(key) || used.has(key)) return defaultBindings;
+    if (!allowed.has(key) || used.has(key)) return defaultBindings;
     result[id] = key;
     used.add(key);
   }

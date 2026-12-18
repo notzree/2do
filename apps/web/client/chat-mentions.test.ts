@@ -8,7 +8,7 @@ import {
 
 const today = new Date(2026, 10, 30);
 const task: Task = {
-  id: "task-id", kind: "task", title: "Send brief", completed: false, due: { type: "day", date: "2026-12-02" },
+  id: "task-id", kind: "task", title: "Send brief", status: "planned", completed: false, due: { type: "day", date: "2026-12-02" },
   revision: 1, durationMinutes: null, parentId: null, schedule: null,
 };
 const goal: PlannerGoal = {

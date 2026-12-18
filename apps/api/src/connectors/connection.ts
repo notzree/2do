@@ -571,6 +571,9 @@ export class GoogleConnection extends DurableObject<ConnectorEnv> {
     this.mailJobs = undefined;
     this.emailOutbox = undefined;
     await this.ctx.storage.deleteAll();
+    // deleteAll drops SQLite tables while this object can still receive
+    // alarms or a subsequent reconnect in the same isolate.
+    this.retentionReady = false;
     await this.ctx.storage.deleteAlarm();
   }
   async calendarNotice(channel: string, secret: string, resource: string) {

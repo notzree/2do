@@ -2,6 +2,8 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import {
   assignDay,
   planRequest,
+  planWindow,
+  planWindowQuery,
   proposal,
   overview,
   seriesEdit,
@@ -13,6 +15,7 @@ import type { PlanningSchedules } from "../core/planning-schedules.ts";
 import type { Planner } from "../core/planner.ts";
 import type { Recurrences } from "../core/recurrences.ts";
 import type { PlannerOverview } from "../core/overview.ts";
+import type { PlannerWindows } from "../core/plan-window.ts";
 import type { CommitTaskWrite } from "../interfaces/database.ts";
 import {
   accessErrors,
@@ -21,11 +24,20 @@ import {
   jsonBody,
   jsonErrors,
   jsonResponse,
+  named,
 } from "./responses.ts";
 import { jsonLimits } from "./json-body.ts";
 const receipt = z.object({ revision: z.int() });
 const writeErrors = { ...accessErrors, ...jsonErrors, 409: conflict };
 export const planningOperations = {
+  readPlanWindow: createRoute({
+    method: "post",
+    path: "/api/planning/window",
+    operationId: "readPlanWindow",
+    summary: "Prepare and read the visible notebook days, related tasks and backlog count",
+    request: { query: planWindowQuery },
+    responses: { 200: jsonResponse(named(planWindow, "PlanWindow")), ...writeErrors },
+  }),
   readCalendarRange: createRoute({
     method: "post",
     path: "/api/planning/calendar-range",
@@ -64,7 +76,7 @@ export const planningOperations = {
     operationId: "readOverview",
     "x-mcp": true,
     summary:
-      "Read planner and enabled plugin statistics, previous-period comparisons, coverage and contributing records",
+      "Read period statistics, tag groups, measured duration comparisons, coverage and source records",
     request: { query: reportRange },
     responses: { 200: jsonResponse(overview), ...accessErrors, 400: invalidInput },
   }),
@@ -121,9 +133,13 @@ export function planningRoutes(
   series: Recurrences,
   stats: PlannerOverview,
   commit: CommitTaskWrite,
+  windows: PlannerWindows,
 ) {
   const ops = planningOperations;
   return new OpenAPIHono()
+    .openapi(ops.readPlanWindow, async (c) =>
+      c.json(await windows.read(c.req.valid("query"), commit), 200),
+    )
     .openapi(ops.readCalendarRange, async (c) => {
       const { from, to } = c.req.valid("query");
       return c.json(
@@ -139,7 +155,7 @@ export function planningRoutes(
     )
     .openapi(ops.readOverview, (c) => {
       const { from, to } = c.req.valid("query");
-      return c.json(stats.read(planner.plan(), from, to), 200);
+      return c.json(stats.read(from, to), 200);
     })
     .openapi(ops.proposeSchedule, async (c) =>
       c.json(await commit(() => schedules.propose(c.req.valid("json"))), 200),

@@ -1,9 +1,11 @@
+import { TaskCheckbox } from "./task-status-picker.tsx";
+import { TaskMenu } from "./task-menu.tsx";
 import { Subtasks } from "./subtasks.tsx";
-import { createContext, useContext, useState } from "react";
+import { useContext, useState } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { GripVertical } from "lucide-react";
 import type { Task } from "@2do/api/plan";
-import type { DayBuffer } from "./day-buffer.ts";
+import { NotebookReferences } from "./notebook-reference-context.ts";
 import { TaskList, type ListActions } from "./agenda.tsx";
 import { DependencyGraph } from "./graph.tsx";
 import { GoalReference } from "./planner-goals.tsx";
@@ -12,12 +14,8 @@ import { CarryoverShadow } from "./carryover-shadow.tsx";
 import { TaskTitle } from "./task-title.tsx";
 import { TaskHints } from "./task-hints.tsx";
 
-export const NotebookReferences = createContext<{ actions: ListActions; buffer: DayBuffer; nested: Map<string, Task[]> } | null>(
-  null,
-);
-
 function GraphEmbed({ task, actions }: { task: Task; actions: ListActions }) {
-  const [focus, setFocus] = useState(task.id);
+  const [focus, setFocus] = useState<string>();
   return (
     <DependencyGraph
       plan={actions.plan}
@@ -27,16 +25,93 @@ function GraphEmbed({ task, actions }: { task: Task; actions: ListActions }) {
     />
   );
 }
+
+function EmbeddedTask({
+  task,
+  actions,
+  nested,
+}: {
+  task: Task;
+  actions: ListActions;
+  nested: Map<string, Task[]>;
+}) {
+  const id = task.id;
+  const children = actions.plan.tasks.filter((child) => child.parentId === id);
+  const nestedIds = new Set(nested.get(id)?.map((child) => child.id));
+  return (
+    <TaskHints
+      task={task}
+      update={actions.mutate.updateTask}
+      busy={actions.busy}
+      outline={
+        nested.has(id) ? (
+          <TaskList tasks={nested.get(id)!} {...actions} embeddedParent={id} />
+        ) : null
+      }
+      subtasks={children}
+      checklist={
+        task.kind === "task" && (
+          <Subtasks
+            key={task.id}
+            parent={task}
+            mutate={actions.mutate}
+            busy={actions.busy}
+            tasks={children.filter((child) => !nestedIds.has(child.id))}
+            inspect={actions.open}
+          />
+        )
+      }
+      inspect={() => actions.open(task)}
+      meta={[timeRange(task), dueLabel(task)].filter(Boolean).join(" · ")}
+      title={
+        <TaskTitle
+          task={task}
+          update={actions.mutate.updateTask}
+          className={"embed-title" + (task.completed ? " done" : "")}
+        />
+      }
+    />
+  );
+}
+
 export function NotebookReference({ node, selected }: NodeViewProps) {
   const context = useContext(NotebookReferences);
   if (!context) throw new Error("Missing notebook reference context");
   const { actions, buffer, nested } = context;
   const id: string = node.attrs.id;
-  if (node.type.name==="goalRef") return <NodeViewWrapper contentEditable={false} className="embedded goalRef"><GoalReference id={id}/></NodeViewWrapper>;
+  if (node.type.name === "goalRef")
+    return (
+      <NodeViewWrapper contentEditable={false} className="embedded goalRef">
+        <GoalReference id={id} />
+      </NodeViewWrapper>
+    );
   const task = actions.plan.tasks.find((item) => item.id === id);
-  const children = actions.plan.tasks.filter(child => child.parentId === id);
-  const nestedIds = new Set(nested.get(id)?.map(child => child.id));
-  return (
+  const shadow = task && isCarryoverShadow(task, buffer.date);
+  let content;
+  if (!task) {
+    content = (
+      <>
+        <input type="checkbox" disabled aria-label="Toggle task completion" />
+        <div className="embed-copy">
+          <span className="pending-title">{buffer.taskTitle(id) ?? "Unavailable task"}</span>
+        </div>
+      </>
+    );
+  } else if (node.type.name === "graphRef") {
+    content = <GraphEmbed key={task.id} task={task} actions={actions} />;
+  } else if (shadow) {
+    content = <CarryoverShadow task={task} day={buffer.date} />;
+  } else {
+    content = (
+      <>
+        <TaskCheckbox task={task} busy={actions.busy} update={actions.mutate.updateTask} />
+        <div className="embed-copy">
+          <EmbeddedTask task={task} actions={actions} nested={nested} />
+        </div>
+      </>
+    );
+  }
+  const row = (
     <NodeViewWrapper
       contentEditable={false}
       className={`embedded ${node.type.name}`}
@@ -47,52 +122,18 @@ export function NotebookReference({ node, selected }: NodeViewProps) {
       <span className="embed-grip" data-drag-handle title="Drag to reorder">
         <GripVertical size={14} />
       </span>
-      {node.type.name === "graphRef" && task ? (
-        <GraphEmbed task={task} actions={actions} />
-      ) : task && isCarryoverShadow(task, buffer.date) ? (
-        <CarryoverShadow task={task} day={buffer.date} />
-      ) : (
-        <>
-          {task?.kind !== "event" && <input
-            type="checkbox"
-            disabled={!task || actions.busy}
-            checked={task?.completed ?? false}
-            aria-label={
-              task
-                ? `Mark ${task.title} ${task.completed ? "incomplete" : "complete"}`
-                : "Toggle task completion"
-            }
-            onChange={() =>
-              task &&
-              void actions.mutate.updateTask(task.id, {
-                revision: task.revision,
-                completed: !task.completed,
-              })
-            }
-          />}
-          <div className="embed-copy">
-            {task ? (
-              <TaskHints
-                task={task}
-                update={actions.mutate.updateTask}
-                busy={actions.busy}
-                outline={nested.has(id) ? <TaskList tasks={nested.get(id)!} {...actions} embeddedParent={id} /> : null}
-                subtasks={children}
-                checklist={task.kind === "task" && <Subtasks key={task.id} parent={task} mutate={actions.mutate} busy={actions.busy}
-                  tasks={children.filter(child => !nestedIds.has(child.id))} inspect={actions.open} />}
-                inspect={() => actions.open(task)}
-                meta={[timeRange(task),dueLabel(task)].filter(Boolean).join(" · ")}
-                title={
-                  <TaskTitle task={task} update={actions.mutate.updateTask}
-                    className={"embed-title" + (task.completed ? " done" : "")} />
-                }
-              />
-            ) : (
-              <span className="pending-title">{buffer.taskTitle(id) ?? "Unavailable task"}</span>
-            )}
-          </div>
-        </>
-      )}
+      {content}
     </NodeViewWrapper>
+  );
+  if (!task || node.type.name !== "taskRef" || shadow) return row;
+  return (
+    <TaskMenu
+      task={task}
+      inspect={() => actions.open(task)}
+      update={actions.mutate.updateTask}
+      busy={actions.busy}
+    >
+      {row}
+    </TaskMenu>
   );
 }

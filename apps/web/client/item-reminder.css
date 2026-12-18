@@ -1,0 +1,24 @@
+.planning-reminder { display: inline-flex; max-width: 100%; }
+.planning-reminder button[data-slot="button"][data-active] { color: var(--accent); }
+.planning-reminder button[data-slot="button"] { overflow-wrap: anywhere; }
+.reminder-feedback {
+  position: fixed;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  inset-block-end: max(3rem, env(safe-area-inset-bottom));
+  inset-inline: var(--notebook-rail-width, 0) 0;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: calc(100% - var(--notebook-rail-width, 0px) - 2rem);
+  padding: .6rem .9rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 4px 12px var(--shadow);
+  font-size: .8rem;
+  pointer-events: none;
+}
+.reminder-feedback svg { color: var(--accent); }

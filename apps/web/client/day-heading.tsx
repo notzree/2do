@@ -14,7 +14,7 @@ export function DayHeading({ day, vim, toggleFocus, action }: { day: Date; vim: 
 		{date === dayKey(new Date()) && <span className="today-dot">Today</span>}
 		{action}
 		{toggleFocus && <button type="button" className="focus-day" onClick={toggleFocus}
-			aria-label={"Focus " + formatDate(day, { weekday: "long" })}
+			aria-label={"Focus " + formatDate(day, { weekday: "long", month: "short", day: "numeric" })}
 			title={"Focus this day" + (vim ? " (z in Normal mode)" : "")}>
 			<Maximize2 size={15} />
 		</button>}

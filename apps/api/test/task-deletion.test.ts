@@ -21,6 +21,43 @@ function owner() {
 }
 const ref = (id: string, type: "graphRef" | "taskRef" = "taskRef") => ({ type, attrs: { id } });
 
+it("retains cancelled work on its original day and allows reopening or deleting it", async () => {
+	const { call, save, read } = owner();
+	const id = crypto.randomUUID(), path = "tasks/" + id;
+	const date = "2026-12-08";
+	const doc: NotebookDoc = { type: "doc", content: [ref(id), ref(id, "graphRef")] };
+	const created = await (await call("tasks", "POST", {
+		id, title: "Visit the library", schedule: { type: "day", date },
+	})).json<{ revision: number; status: string }>();
+	expect(created.status).toBe("planned");
+	await save(date, 0, doc);
+	const status = async (revision: number, status: string) => {
+		const response = await call(path, "PATCH", { revision, status });
+		expect(response.status).toBe(200);
+		return response.json<{ revision: number; status: string; completed: boolean; completedAt?: string | null }>();
+	};
+	const cancelled = await status(created.revision, "cancelled");
+	expect(cancelled).toMatchObject({ id, status: "cancelled", completed: false });
+	expect(cancelled.completedAt).toBeUndefined();
+	expect(await (await call("reminders/preview/" + id + "?anchor=start&minutes=0")).json()).toMatchObject({
+		at: null, note: "This task is cancelled.",
+	});
+	expect(await (await call("days/2026-12-09/carryover", "POST")).json()).toMatchObject({ moved: 0 });
+	expect(await read(date)).toMatchObject({ doc, revision: 1 });
+	expect(await (await call("tasks/search", "POST", { completed: false })).json()).toMatchObject({ tasks: [] });
+	expect(await (await call("tasks/search", "POST", { status: "cancelled" })).json()).toMatchObject({ tasks: [{ id }] });
+	expect((await call(path, "PATCH", { revision: created.revision, completed: true })).status).toBe(409);
+	const reopened = await status(cancelled.revision, "planned");
+	const completed = await status(reopened.revision, "completed");
+	expect(completed.completed).toBe(true);
+	expect(completed.completedAt).toEqual(expect.any(String));
+	const corrected = await status(completed.revision, "cancelled");
+	expect(corrected.completedAt).toBeNull();
+	expect((await call(path, "DELETE")).status).toBe(204);
+	expect((await call(path)).status).toBe(404);
+	expect((await read(date)).doc.content).not.toContainEqual(ref(id));
+});
+
 it("preserves a concurrently edited or recreated task when an old tab requests deletion", async () => {
 	const client = owner();
 	const id = crypto.randomUUID(), path = "tasks/" + id;
@@ -191,4 +228,37 @@ it("rolls back page edits when task deletion fails inside the transaction", asyn
 	expect((await client.call("tasks/" + id)).status).toBe(200);
 	expect(await client.read(date)).toEqual({ version: 1, revision: 1, doc });
 	expect((await client.save(date, 0, doc)).status).toBe(200);
+});
+
+it.each([{ completed: true }, { status: "completed" }])("completes only the task subtree in one revision with %o", async patch => {
+	const { call } = owner();
+	type Item = { id: string; status: string; revision: number; completedAt?: string };
+	async function create(title: string, fields = {}) {
+		const response = await call("tasks", "POST", { title, ...fields });
+		expect(response.status).toBe(201);
+		return response.json<Item>();
+	}
+	const parent = await create("Pack");
+	const child = await create("Clothes", { parentId: parent.id });
+	const done = await create("Documents", { parentId: parent.id, completed: true });
+	const grandchild = await create("Passport", { parentId: done.id });
+	const cancelled = await create("Snacks", { parentId: child.id, status: "cancelled" });
+	const event = await create("Flight", { parentId: parent.id, kind: "event" });
+	const other = await create("Call home");
+	const read = async (item: Item) => (await call("tasks/" + item.id)).json<Item>();
+	const update = (revision: number, body: object) => call("tasks/" + parent.id, "PATCH", { revision, ...body });
+	expect((await update(parent.revision + 1, patch)).status).toBe(409);
+	expect(await read(child)).toEqual(child);
+	const response = await update(parent.revision, patch);
+	expect(response.status).toBe(200);
+	const result = await response.json<Item>();
+	expect(result.completedAt).toEqual(expect.any(String));
+	for (const item of [child, grandchild, cancelled]) {
+		expect(await read(item)).toMatchObject({
+			status: "completed", completed: true, completedAt: result.completedAt, revision: result.revision,
+		});
+	}
+	for (const item of [done, event, other]) expect(await read(item)).toEqual(item);
+	expect((await update(result.revision, { completed: false })).status).toBe(200);
+	expect((await read(child)).status).toBe("completed");
 });

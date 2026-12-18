@@ -5,7 +5,7 @@ import { matchingTasks, notebookTaskGroup, readSubtypeFilter, withSubtypeFilter 
 
 function task(title: string, fields: object = {}) {
   return taskSchema.parse({ id: crypto.randomUUID(), title, revision: 1, kind: "task", parentId: null,
-    schedule: null, durationMinutes: null, completed: false, ...fields });
+    schedule: null, durationMinutes: null, status: "planned", completed: false, ...fields });
 }
 
 it("matches selected subtype identities across manual and inferred attachments", () => {
@@ -40,4 +40,15 @@ it("round-trips multi-select filters and clears them without losing the view or 
   const href = withSubtypeFilter(base, filter);
   expect(readSubtypeFilter(new URL(href, "https://planner.local").searchParams)).toEqual(filter);
   expect(withSubtypeFilter(href, { ids: [], match: "all" })).toBe(base);
+});
+
+it("combines normalized tags and goal links even without plugin summaries",()=>{
+  const linked=task("Study",{tags:["School"]});
+  const lecture=task("Lecture",{kind:"event",tags:["school"]});
+  const unrelated=task("Other");
+  const goals=new Map([["demo",new Set([linked.id])]]);
+  const filter=readSubtypeFilter(new URLSearchParams("tag=School&goal=demo"));
+  expect(matchingTasks([linked,lecture,unrelated],new Map(),filter,goals)).toEqual([linked]);
+  expect(matchingTasks([linked,lecture,unrelated],new Map(),{...filter,match:"any"},goals)).toEqual([linked,lecture]);
+  expect(withSubtypeFilter("/app/week?date=2026-12-17",filter)).toEqual("/app/week?date=2026-12-17&tag=School&goal=demo");
 });

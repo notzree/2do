@@ -35,10 +35,11 @@ export function dayPlanningContext(db: SqlitePlannerDatabase, memory: AgentMemor
       if (!parsed.success) return Response.json({ error: z.prettifyError(parsed.error) }, { status: 400 });
       const { date, timeZone, after } = parsed.data;
       const interval = planningDayInterval(date, timeZone);
-      const page = db.search({ date, interval, after, completed: false, limit: 24 });
-      const tasks = page.tasks.map(({ id, title, schedule, due, durationMinutes, kind, currentDay, workSessions, recurrence, reminder, meeting }) => {
-        const blockers = db.unfinishedPrerequisites(id, 5, Temporal.Now.plainDateISO(timeZone).toString());
-        return { id, title, kind, schedule, currentDay, due, durationMinutes, workSessions, recurrence, reminder, meeting,
+      const page = db.search({ date, interval, after, status: "planned", limit: 24 });
+      const prerequisites = db.unfinishedPrerequisites(page.tasks.map(t => t.id), 5, Temporal.Now.plainDateISO(timeZone).toString());
+      const tasks = page.tasks.map(({ id, title, schedule, due, durationMinutes, kind, currentDay, workSessions, recurrence, reminder, meeting, tags }) => {
+        const blockers = prerequisites.get(id) ?? [];
+        return { id, title, kind, schedule, currentDay, due, durationMinutes, workSessions, recurrence, reminder, meeting, tags,
           blockedBy: blockers.slice(0, 4), moreBlockers: blockers.length > 4 };
       });
       const preferences = (["schedule", "work"] as const).flatMap((topic) =>

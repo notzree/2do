@@ -1,3 +1,5 @@
+import { TaskCheckbox } from "./task-status-picker.tsx";
+import { InspectButton, TaskMenu } from "./task-menu.tsx";
 import { useState } from "react";
 import { CornerDownRight, Plus } from "lucide-react";
 import type { Task } from "@2do/api/plan";
@@ -28,28 +30,31 @@ export function Subtasks({
         <CornerDownRight size={14} aria-hidden="true" /> Subtasks
       </h4>
       {sorted.map((child) => (
-        <div className="subtask-line" key={child.id}>
-          <input
-            type="checkbox"
-            checked={child.completed}
-            disabled={busy}
-            aria-label={`Mark ${child.title} ${child.completed ? "incomplete" : "complete"}`}
-            onChange={async () => {
-              const ok = await mutate.updateTask(child.id, {
-                revision: child.revision,
-                completed: !child.completed,
-              });
-              setError(ok ? "" : "Couldn’t update this subtask. Try again.");
-            }}
-          />
-          <button
-            type="button"
-            className={child.completed ? "plain done" : "plain"}
-            onClick={() => inspect(child)}
-          >
-            {child.title}
-          </button>
-        </div>
+        <TaskMenu
+          key={child.id}
+          task={child}
+          inspect={() => inspect(child)}
+          busy={busy}
+          update={mutate.updateTask}
+        >
+          <div className="subtask-line">
+            <TaskCheckbox
+              task={child}
+              busy={busy}
+              update={mutate.updateTask}
+              onResult={(ok) => setError(ok ? "" : "Couldn’t update this subtask. Try again.")}
+            />
+            <button
+              type="button"
+              className={child.completed ? "plain done" : "plain"}
+              onClick={() => inspect(child)}
+            >
+              {child.title}
+            </button>
+            {child.status === "cancelled" && <small>Cancelled</small>}
+            <InspectButton task={child} inspect={() => inspect(child)} />
+          </div>
+        </TaskMenu>
       ))}
       <form
         onSubmit={async (e) => {

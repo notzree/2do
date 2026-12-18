@@ -29,6 +29,17 @@ const taskReference = () =>
 	text()
 		.notNull()
 		.references(() => tasks.id, { onDelete: "cascade" });
+// Search and classification share this planner-local, transactionally maintained index.
+export const taskTagLinks = sqliteTable("task_tag", {
+  taskId: taskReference(),
+  normalized: text().notNull(),
+  label: text().notNull(),
+  inferred: integer({ mode: "boolean" }).notNull(),
+}, table => [
+  primaryKey({ columns: [table.taskId, table.normalized] }),
+  index("task_tag_lookup").on(table.normalized, table.taskId),
+]);
+
 export const taskCaptures = sqliteTable("task_capture", {
 	taskId: taskReference().primaryKey(),
 	document: text({ mode: "json" }).$type<TaskCapture>().notNull(),

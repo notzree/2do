@@ -1,3 +1,4 @@
+import { WorkersAiError } from "../workers-ai.ts";
 import type { ExtractionField, TitleExtractor } from "./clairic.ts";
 
 import type { TaskOutline } from "../interfaces/core-type.ts";
@@ -8,7 +9,7 @@ const headingFields: ExtractionField[] = [
     path: "parent",
     modelKey: "parent_task",
     kind: "text",
-    instructions: "Shared action verb or task heading, verbatim.",
+    instructions: "Shared task heading, verbatim. Include the verb and its shared object, such as Buy gifts. Exclude names or items to check off.",
   },
   {
     path: "body",
@@ -24,7 +25,7 @@ const itemFields: ExtractionField[] = [
     modelKey: "items",
     kind: "text-list",
     instructions:
-      "Extract every individual list item in order, verbatim. Preserve numeric labels, spelling and multiword items.",
+      "Copy each separate item or person in the checklist verbatim and in order. Preserve numeric labels and multiword items. For buy gifts for Mom, Dad and Bob return Mom, Dad, Bob.",
   },
 ];
 
@@ -48,7 +49,7 @@ export async function extractSubtasks(
       !text.includes(body)
     )
       return;
-    const result = await extract(body, itemFields, signal);
+    const result = await extract(text, itemFields, signal);
     if (!Array.isArray(result.children)) return;
     const children = result.children.map((item) => item.trim());
     if (children.length < 2 || children.length > 100 || new Set(children).size !== children.length)
@@ -60,7 +61,8 @@ export async function extractSubtasks(
       offset = start + child.length;
     }
     return { title, children };
-  } catch {
+  } catch (error) {
+    if (parentSignal && error instanceof WorkersAiError && error.dailyQuotaExceeded) throw error;
     console.warn(JSON.stringify({ event: "subtask_extraction_unavailable" }));
   }
 }

@@ -1,5 +1,7 @@
+import { TaskCheckbox } from "./task-status-picker.tsx";
+import { TaskMenu } from "./task-menu.tsx";
 import { Subtasks } from "./subtasks.tsx";
-import {prerequisitePending} from "./calendar.ts";
+import { prerequisitePending } from "./calendar.ts";
 import { useRef, useState, type FormEvent } from "react";
 import type { Plan, Task } from "@2do/api/plan";
 import { dayKey, formatDate, onDay, timeRange, dueLabel, scheduledOnDay } from "./calendar.ts";
@@ -21,7 +23,8 @@ export function TaskList({
   plan,
   busy,
   mutate,
-  open, embeddedParent,
+  open,
+  embeddedParent,
 }: ListActions & { tasks: Task[]; day?: Date; embeddedParent?: string }) {
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const ids = new Set(tasks.map((t) => t.id));
@@ -58,7 +61,8 @@ export function TaskList({
               ? plan.tasks.find((t) => t.id === task.parentId)?.title
               : "";
           const meta = [
-            (!day || scheduledOnDay(task,day)) && timeRange(task), dueLabel(task),
+            (!day || scheduledOnDay(task, day)) && timeRange(task),
+            dueLabel(task),
             task.durationMinutes && task.durationMinutes + " min",
             context && "In " + context,
           ]
@@ -66,56 +70,60 @@ export function TaskList({
             .join(" · ");
           return (
             <li key={task.id}>
-              <div
-                className={"task-row" + (task.completed ? " completed" : "")}
+              <TaskMenu
+                task={task}
+                inspect={() => open(task)}
+                update={mutate.updateTask}
+                busy={busy}
               >
-                {group ? (
-                  <button
-                    className="fold"
-                    aria-expanded={!folded.has(task.id)}
-                    aria-label={`Toggle subtasks of ${task.title}`}
-                    onClick={() => fold(task.id)}
-                  >
-                    {folded.has(task.id) ? "▸" : "▾"}
-                  </button>
-                ) : (
-                  <span className="fold-space" />
-                )}
-                {task.kind === "task" && <input
-                  type="checkbox"
-                  checked={task.completed}
-                  disabled={busy}
-                  aria-label={`Mark ${task.title} ${task.completed ? "incomplete" : "complete"}`}
-                  onChange={() =>
-                    void mutate.updateTask(task.id, {
-                      revision: task.revision,
-                      completed: !task.completed,
-                    })
-                  }
-                />}
-                <div className="task-copy">
-                  <TaskHints
-                    task={task}
-                    update={mutate.updateTask}
-                    busy={busy}
-                    subtasks={allChildren}
-                    checklist={task.kind === "task" && <Subtasks parent={task} mutate={mutate} busy={busy}
-                      tasks={allChildren.filter(child => !ids.has(child.id) || folded.has(task.id))}
-                      inspect={open} />}
-                    inspect={() => open(task)}
-                    meta={meta}
-                    title={
-                      <TaskTitle className="task-title" task={task} update={mutate.updateTask} />
-                    }
-                  />
-                  {!task.completed && waiting.length > 0 && (
-                    <button className="waiting" onClick={() => open(task, true)}>
-                      Waiting on {waiting[0].title}
-                      {waiting.length > 1 && ` +${waiting.length - 1}`}
+                <div className={"task-row" + (task.completed ? " completed" : "")}>
+                  {group ? (
+                    <button
+                      className="fold"
+                      aria-expanded={!folded.has(task.id)}
+                      aria-label={`Toggle subtasks of ${task.title}`}
+                      onClick={() => fold(task.id)}
+                    >
+                      {folded.has(task.id) ? "▸" : "▾"}
                     </button>
+                  ) : (
+                    <span className="fold-space" />
                   )}
+                  <TaskCheckbox task={task} busy={busy} update={mutate.updateTask} />
+                  <div className="task-copy">
+                    <TaskHints
+                      task={task}
+                      update={mutate.updateTask}
+                      busy={busy}
+                      subtasks={allChildren}
+                      checklist={
+                        task.kind === "task" && (
+                          <Subtasks
+                            parent={task}
+                            mutate={mutate}
+                            busy={busy}
+                            tasks={allChildren.filter(
+                              (child) => !ids.has(child.id) || folded.has(task.id),
+                            )}
+                            inspect={open}
+                          />
+                        )
+                      }
+                      inspect={() => open(task)}
+                      meta={meta}
+                      title={
+                        <TaskTitle className="task-title" task={task} update={mutate.updateTask} />
+                      }
+                    />
+                    {task.status === "planned" && waiting.length > 0 && (
+                      <button className="waiting" onClick={() => open(task, true)}>
+                        Waiting on {waiting[0].title}
+                        {waiting.length > 1 && ` +${waiting.length - 1}`}
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              </TaskMenu>
               {group && !folded.has(task.id) && branch(task.id)}
             </li>
           );
@@ -136,13 +144,16 @@ export function Agenda({
   const quickAdd = useRef<HTMLInputElement>(null);
   const tasks = actions.plan.tasks.filter((t) => onDay(t, day));
   const fixed = tasks
-    .filter((t) => !t.completed && t.schedule?.type === "fixed" && scheduledOnDay(t,day))
+    .filter((t) => t.status === "planned" && t.schedule?.type === "fixed" && scheduledOnDay(t, day))
     .sort(
       (a, b) =>
         Date.parse((a.schedule as { start: string }).start) -
         Date.parse((b.schedule as { start: string }).start),
     );
-  const anytime = tasks.filter((t) => !t.completed && (t.schedule?.type !== "fixed" || !scheduledOnDay(t,day)));
+  const anytime = tasks.filter(
+    (t) => t.status === "planned" && (t.schedule?.type !== "fixed" || !scheduledOnDay(t, day)),
+  );
+  const cancelled = tasks.filter((t) => t.status === "cancelled");
   const done = tasks.filter((t) => t.completed);
   async function add(event: FormEvent) {
     event.preventDefault();
@@ -150,7 +161,10 @@ export function Agenda({
       title.trim() &&
       (await actions.mutate.createTask({
         title,
-        titleContext: { defaultDate: dayKey(day), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+        titleContext: {
+          defaultDate: dayKey(day),
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        },
       }))
     )
       setTitle((current) => (current === title ? "" : current));
@@ -203,6 +217,12 @@ export function Agenda({
       )}
       {!tasks.length && (
         <p className="muted">{compact ? "No tasks" : "Nothing scheduled for this day."}</p>
+      )}
+      {cancelled.length > 0 && (
+        <details>
+          <summary>Cancelled · {cancelled.length}</summary>
+          <TaskList day={day} tasks={cancelled} {...actions} />
+        </details>
       )}
       {done.length > 0 && (
         <details>

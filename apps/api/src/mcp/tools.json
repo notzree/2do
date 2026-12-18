@@ -1,5 +1,78 @@
 [
   {
+    "name": "readHabits",
+    "description": "Review scheduled task habits, 28 days of recorded occurrences and next planned dates. Cancelled means skipped. Unlogged is unknown.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "Last day of the 28-day history, inclusive."
+        },
+        "detail": {
+          "type": "string",
+          "enum": [
+            "summary",
+            "daily"
+          ],
+          "description": "Summary returns counts and the selected day's task. Request daily for all 28 days."
+        },
+        "seriesId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Limit history to a single habit."
+        },
+        "after": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Cursor from the preceding page."
+        }
+      },
+      "required": [
+        "date"
+      ]
+    },
+    "method": "get",
+    "pathTemplate": "/api/planning/habits",
+    "queryParameters": [
+      "date",
+      "detail",
+      "seriesId",
+      "after"
+    ]
+  },
+  {
+    "name": "readPriorities",
+    "description": "Today's top actionable tasks with reasons, blockers, next timed event and pending email reviews. Times in the supplied IANA zone.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "timeZone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "timeZone"
+      ]
+    },
+    "method": "get",
+    "pathTemplate": "/api/planning/priorities",
+    "queryParameters": [
+      "timeZone"
+    ]
+  },
+  {
     "name": "readCalendarRange",
     "description": "Prepare native recurring occurrences for a viewed calendar range (exclusive end). Then search the range or read its day context.",
     "annotations": {
@@ -99,7 +172,7 @@
   },
   {
     "name": "readOverview",
-    "description": "Read planner and enabled plugin statistics, previous-period comparisons, coverage and contributing records",
+    "description": "Read period statistics, tag groups, measured duration comparisons, coverage and source records",
     "annotations": {
       "readOnlyHint": true,
       "openWorldHint": true
@@ -3291,7 +3364,7 @@
   },
   {
     "name": "searchTasks",
-    "description": "Find matching tasks by title, completion, calendar day or timed interval. Page through results using nextCursor.",
+    "description": "Find tasks by title, tag, status, calendar day or timed interval. Page through results using nextCursor.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -3304,6 +3377,12 @@
         "requestBody": {
           "type": "object",
           "properties": {
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "description": "Exact tag, case-insensitive."
+            },
             "title": {
               "type": "string",
               "minLength": 1,
@@ -3313,8 +3392,17 @@
               "type": "boolean",
               "description": "Only unassigned tasks when true."
             },
+            "status": {
+              "type": "string",
+              "enum": [
+                "planned",
+                "cancelled",
+                "completed"
+              ]
+            },
             "completed": {
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Legacy open or done filter. False selects planned tasks."
             },
             "date": {
               "type": "string",
@@ -3563,6 +3651,16 @@
               },
               "maxItems": 200
             },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "maxItems": 12,
+              "description": "Area labels without #. Send [] to clear and keep this item untagged."
+            },
             "due": {
               "oneOf": [
                 {
@@ -3652,9 +3750,17 @@
               ],
               "default": "task"
             },
+            "status": {
+              "type": "string",
+              "enum": [
+                "planned",
+                "cancelled",
+                "completed"
+              ]
+            },
             "completed": {
               "type": "boolean",
-              "default": false
+              "description": "True only for completed tasks. Use status to distinguish planned and cancelled tasks."
             },
             "schedule": {
               "oneOf": [
@@ -3918,7 +4024,7 @@
   },
   {
     "name": "updateTask",
-    "description": "Update only the requested fields at the task’s reviewed revision. Read the latest task on conflict.",
+    "description": "Update only the requested fields at the task’s reviewed revision. Completing a task completes all nested subtasks, including cancelled tasks. Reopening affects only this task. Set status to cancelled to retain work that was planned but did not happen. Read the latest task on conflict.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -4099,6 +4205,16 @@
               },
               "maxItems": 200
             },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "maxItems": 12,
+              "description": "Area labels without #. Send [] to clear and keep this item untagged."
+            },
             "due": {
               "oneOf": [
                 {
@@ -4186,8 +4302,17 @@
                 "event"
               ]
             },
+            "status": {
+              "type": "string",
+              "enum": [
+                "planned",
+                "cancelled",
+                "completed"
+              ]
+            },
             "completed": {
-              "type": "boolean"
+              "type": "boolean",
+              "description": "True only for completed tasks. Use status to distinguish planned and cancelled tasks."
             },
             "schedule": {
               "oneOf": [

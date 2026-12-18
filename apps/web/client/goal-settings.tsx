@@ -11,6 +11,9 @@ import {
 } from "@2do/api/plugin-reports";
 import { PlannerGoalPanel } from "./planner-goals.tsx";
 import { Modal } from "./modal.tsx";
+import { Button } from "./ui/button.tsx";
+import { ChevronDown, Globe2, PencilLine, Plus } from "lucide-react";
+import "./goal-forms.css";
 import {
 	changeDailyGoal,
 	createDailyGoal,
@@ -40,14 +43,13 @@ function ZoneEditor({ initial }: { initial: string }) {
 	const [zones] = useState(() => Intl.supportedValuesOf?.("timeZone") ?? []);
 	return (
 		<form
-			className="setting-row reporting-zone"
+			className="goal-form reporting-zone"
 			onSubmit={(e) => {
 				e.preventDefault();
 				save.mutate();
 			}}
 		>
 			<div>
-				<h2>Reporting time zone</h2>
 				<p>Sets the default date for new logs and the day boundary for new goals.</p>
 			</div>
 			<div>
@@ -73,9 +75,9 @@ function ZoneEditor({ initial }: { initial: string }) {
 							<option key={name} value={name} />
 						))}
 					</datalist>
-					<button type="submit" disabled={zone.trim() === initial || save.isPending}>
+					<Button type="submit" size="sm" disabled={!zone.trim() || zone.trim() === initial || save.isPending}>
 						Save zone
-					</button>
+					</Button>
 				</div>
 				{save.error && (
 					<p className="error" role="alert">
@@ -148,29 +150,11 @@ function targetFromForm(form: FormData, op: GoalTarget["comparator"] | "end") {
 	);
 }
 
-function GoalEditor({
-	goal,
-	metrics,
-	zone,
-	close,
-}: {
-	goal?: Goal;
-	metrics: MetricDefinition[];
-	zone: string;
-	close: () => void;
-}) {
-	const latest = goal?.versions.at(-1);
-	const defaults = targetValues(latest?.target);
-	const [metricId, setMetricId] = useState(goal?.metric.id ?? metrics[0].id);
-	const metric = goal?.metric ?? metrics.find((m) => m.id === metricId) ?? metrics[0];
-	const today = reportingDay(goal?.timeZone ?? zone);
-	const [start, setStart] = useState(
-		latest && latest.effectiveFrom > today ? latest.effectiveFrom : today,
-	);
-	const [op, setOp] = useState<GoalTarget["comparator"] | "end">(defaults.op);
+function useDailyGoalSave(goal: Goal | undefined, metric: MetricDefinition, start: string,
+	op: GoalTarget["comparator"] | "end", close: () => void) {
 	const [id] = useState(() => crypto.randomUUID());
 	const client = useQueryClient();
-	const save = useMutation({
+	return useMutation({
 		mutationFn: async (form: FormData) => {
 			const target = targetFromForm(form, op);
 			if (goal)
@@ -190,13 +174,65 @@ function GoalEditor({
 		},
 		onError: () => client.invalidateQueries({ queryKey: goalsQuery.queryKey }),
 	});
+}
+
+function EndDailyTarget({ label, day, cancel, confirm, busy, error }: {
+	label: string;
+	day: string;
+	cancel: () => void;
+	confirm: () => void;
+	busy: boolean;
+	error?: string;
+}) {
+	return (
+		<Modal alert title="End daily target?" className="goal-dialog" close={cancel}>
+			<p>Remove scheduled targets for {label} from {shortDate(day)} onward.</p>
+			{error && <p role="alert">{error}</p>}
+			<footer className="goal-form-footer">
+				<Button onClick={cancel}>Cancel</Button>
+				<Button variant="destructive" disabled={busy} onClick={confirm}>End goal</Button>
+			</footer>
+		</Modal>
+	);
+}
+
+function dailyDefaults(goal: Goal | undefined, zone: string) {
+	const latest = goal?.versions.at(-1);
+	const today = reportingDay(goal?.timeZone ?? zone);
+	return {
+		defaults: targetValues(latest?.target),
+		start: latest && latest.effectiveFrom > today ? latest.effectiveFrom : today,
+	};
+}
+
+function GoalEditor({
+	goal,
+	metrics,
+	zone,
+	close,
+}: {
+	goal?: Goal;
+	metrics: MetricDefinition[];
+	zone: string;
+	close: () => void;
+}) {
+	const [initial] = useState(() => dailyDefaults(goal, zone));
+	const { defaults } = initial;
+	const [metricId, setMetricId] = useState(goal?.metric.id ?? metrics[0].id);
+	const metric = goal?.metric ?? metrics.find((m) => m.id === metricId) ?? metrics[0];
+	const [start, setStart] = useState(initial.start);
+	const [op, setOp] = useState<GoalTarget["comparator"] | "end">(defaults.op);
+	const [ending, setEnding] = useState<FormData>();
+	const save = useDailyGoalSave(goal, metric, start, op, close);
 	function submit(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();
-		save.mutate(new FormData(e.currentTarget));
+		const form = new FormData(e.currentTarget);
+		if (op === "end") setEnding(form);
+		else save.mutate(form);
 	}
 	return (
-		<Modal title={goal ? "Edit daily goal" : "New daily goal"} close={close}>
-			<form onSubmit={submit} className="report-form">
+		<Modal className="goal-dialog" title={goal ? "Edit daily target" : "New daily target"} close={close}>
+			<form onSubmit={submit} className="goal-form">
 				<label>
 					Metric
 					<select value={metricId} onChange={(e) => setMetricId(e.target.value)} disabled={!!goal}>
@@ -227,18 +263,20 @@ function GoalEditor({
 				<TargetFields op={op} unit={metric.unit} defaults={defaults} />
 				<PlannerDatePicker label={op === "end" ? "First inactive day" : "Effective from"}
 					required min={goal?.versions[0].effectiveFrom} value={start} onChange={setStart} />
-				{op === "end" && goal?.versions.some((v) => v.effectiveFrom >= start && v.target) && (
-					<p>Ending this goal removes scheduled targets from this date onward.</p>
-				)}
 				{save.error && (
 					<p role="alert" className="error">
 						{save.error.message}
 					</p>
 				)}
-				<button className="primary" type="submit" disabled={save.isPending}>
-					{op === "end" ? "End goal" : "Save goal"}
-				</button>
+				<footer className="goal-form-footer">
+					<Button variant="ghost" onClick={close}>Cancel</Button>
+					<Button variant={op === "end" ? "destructive" : "default"} type="submit" disabled={save.isPending}>
+						{op === "end" ? "End goal" : "Save target"}
+					</Button>
+				</footer>
 			</form>
+			{ending && <EndDailyTarget label={metric.label} day={start} cancel={() => setEnding(undefined)}
+				confirm={() => save.mutate(ending)} busy={save.isPending} error={save.error?.message} />}
 		</Modal>
 	);
 }
@@ -271,9 +309,9 @@ function GoalList({ goals, edit }: { goals: Goal[]; edit: (goal: Goal) => void }
 								</details>
 							)}
 						</div>
-						<button aria-label={"Edit " + goal.label} onClick={() => edit(goal)}>
-							Edit
-						</button>
+						<Button variant="ghost" size="xs" aria-label={"Edit " + goal.label} onClick={() => edit(goal)}>
+							<PencilLine /> Edit
+						</Button>
 					</li>
 				);
 			})}
@@ -281,8 +319,10 @@ function GoalList({ goals, edit }: { goals: Goal[]; edit: (goal: Goal) => void }
 	);
 }
 
-export function GoalsPage({ openPlugins }: { openPlugins: () => void }) {
-	return <main className="goals-page" tabIndex={-1}><PlannerGoalPanel dailyTargets={<DailyGoalSettings openPlugins={openPlugins} />} /></main>;
+export function GoalsPage({ openPlugins, inspect }: { openPlugins: () => void; inspect: (id: string) => void }) {
+	return <main className="notebook-main goals-page" tabIndex={-1}>
+		<PlannerGoalPanel inspect={inspect} dailyTargets={<DailyGoalSettings openPlugins={openPlugins} />} />
+	</main>;
 }
 export function DailyGoalSettings({ openPlugins }: { openPlugins: () => void }) {
 	const settings = useReportSettings();
@@ -314,9 +354,9 @@ export function DailyGoalSettings({ openPlugins }: { openPlugins: () => void }) 
 				<div className="section-head">
 					<h2>Daily goals</h2>
 					{available && (
-						<button type="button" onClick={() => setEditing("create")}>
-							New daily target
-						</button>
+						<Button variant="default" onClick={() => setEditing("create")}>
+							<Plus /> New daily target
+						</Button>
 					)}
 				</div>
 				{available ? (
@@ -324,11 +364,11 @@ export function DailyGoalSettings({ openPlugins }: { openPlugins: () => void }) 
 				) : (
 					<p>
 						Enable a plugin with metrics to create a daily goal.{" "}
-						<button onClick={openPlugins}>Open plugins</button>
+						<Button size="xs" onClick={openPlugins}>Open plugins</Button>
 					</p>
 				)}
 			</section>
-			<details className="goal-zone"><summary>Reporting time zone · {zone}</summary><ZoneEditor key={zone} initial={zone} /></details>
+			<details className="goal-zone"><summary><Globe2 size={15} /> Reporting time zone · {zone}<ChevronDown size={14} /></summary><ZoneEditor key={zone} initial={zone} /></details>
 			{editing && available && (
 				<GoalEditor
 					goal={editing === "create" ? undefined : editing}

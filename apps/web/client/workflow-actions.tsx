@@ -1,3 +1,4 @@
+import { Button } from "./ui/button.tsx";
 import { SuggestedInput } from "./suggested-input.tsx";
 import { useMutation } from "@tanstack/react-query";
 import { ArrowRight, Clock3 } from "lucide-react";
@@ -171,20 +172,24 @@ function ActionTrigger({
   logShortcut: boolean;
   begin: () => void;
 }) {
+  if (!compact) return (
+    <Button size="xs" variant={action.id === "clear" ? "destructive" : "outline"} onClick={begin}>
+      {action.label}
+    </Button>
+  );
   return (
     <button
       type="button"
       onClick={begin}
-      className={compact ? "property-action" : undefined}
+      className="property-action"
       data-log-shortcut={logShortcut || undefined}
       aria-keyshortcuts={logShortcut ? "L" : undefined}
     >
-      {compact &&
-        (action.id === "log" ? (
+      {action.id === "log" ? (
           <Clock3 size={14} aria-hidden="true" />
         ) : (
           <ArrowRight size={14} aria-hidden="true" />
-        ))}
+        )}
       {action.label}
       {logShortcut && <kbd aria-hidden="true">l</kbd>}
     </button>

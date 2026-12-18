@@ -87,7 +87,7 @@ export function actionScope(operations: string[], changes: InboxChange[]): Appro
     changes.length > 0 &&
     changes.every(
       ({ field }) =>
-        /^task [^ ]+ · (title|completed|due|schedule|currentDay|durationMinutes|parentId)$/.test(
+        /^task [^ ]+ · (title|completed|status|due|schedule|currentDay|durationMinutes|parentId)$/.test(
           field,
         ) || /^day_page [^ ]+ · (content|paragraph [^ ]+)$/.test(field),
     );

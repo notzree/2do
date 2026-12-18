@@ -1,3 +1,4 @@
+import { Button } from "./ui/button.tsx";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CalendarClock, Clock3, Pencil, Pin } from "lucide-react";
@@ -26,8 +27,9 @@ export function FindTime(props: Props) {
   const label = props.taskIds ? "Find time" : affected ? "Review calendar change" : "Plan day";
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant={props.compact ? "ghost" : "outline"}
+        size={props.compact ? "icon" : props.taskIds ? "xs" : "sm"}
         className={props.compact ? "focus-day" : "find-time-button"}
         title={label}
         aria-label={props.compact ? label + " for " + props.date : label}
@@ -36,7 +38,7 @@ export function FindTime(props: Props) {
         <CalendarClock size={15} />
         {affected && <span className="schedule-change-dot" aria-hidden="true" />}
         {!props.compact && label}
-      </button>
+      </Button>
       {open && (
         <Modal className="schedule-dialog" title={label} close={() => setOpen(false)}>
           <SchedulePreview {...props} close={() => setOpen(false)} />

@@ -3,6 +3,7 @@ import { parsePlannerInput } from "./core-capture.ts";
 import type { TitleExtractor } from "../extractors/clairic.ts";
 import { eq } from "drizzle-orm";
 import type { PlannerStore } from "../db/planner.ts";
+import { readNotebookPages } from "../db/notebook.ts";
 import { days, taskCaptures } from "../db/schema.ts";
 import { ownsImage } from "../db/planner-images.ts";
 import type { CommitTaskWrite } from "../interfaces/database.ts";
@@ -41,6 +42,10 @@ export class Notebook {
 	readDay(day: string): DayPage {
 		const row = this.row(day);
 		return row ? { version: 1, revision: row.revision, doc: row.document } : emptyPage();
+	}
+	readDays(dates: string[]) {
+		const pages = readNotebookPages(this.db, dates);
+		return dates.map(date => ({ date, page: pages.get(date) ?? emptyPage() }));
 	}
 	readTaskCapture(id: string) {
 		this.planner.get(id);

@@ -65,7 +65,7 @@ export class WorkoutTracking {
       .toArray();
     return tasks.flatMap((r) => {
       const task: Task = JSON.parse(r.document);
-      if (task.kind !== "task" || (!r.data && !description.matchesPlainTask?.(task.title)))
+      if (task.kind !== "task" || task.status === "cancelled" || (!r.data && !description.matchesPlainTask?.(task.title)))
         return [];
       if (
         r.logDay !== day &&

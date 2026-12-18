@@ -360,7 +360,7 @@ export class EmailIntakeLedger {
              FROM task_search_fts f
              JOIN task t ON t.id = f.taskId
              LEFT JOIN calendar_link c ON c.taskId = t.id
-             WHERE task_search_fts MATCH ? AND json_extract(t.document, '$.completed') = 0
+             WHERE task_search_fts MATCH ? AND json_extract(t.document, '$.status') = 'planned'
              ORDER BY bm25(task_search_fts)
              LIMIT ?`,
             matchQuery,
@@ -380,7 +380,7 @@ export class EmailIntakeLedger {
             `SELECT t.document, c.origin, c.conflict
              FROM task t
              LEFT JOIN calendar_link c ON c.taskId = t.id
-             WHERE json_extract(t.document, '$.completed') = 0
+             WHERE json_extract(t.document, '$.status') = 'planned'
                AND coalesce(
                  json_extract(t.document, '$.schedule.start'),
                  json_extract(t.document, '$.schedule.date'),
@@ -493,7 +493,7 @@ export class EmailIntakeLedger {
     const rows = this.sql
       .exec<{ document: string }>(
         `SELECT document FROM task
-         WHERE json_extract(document, '$.completed') = 0
+         WHERE json_extract(document, '$.status') = 'planned'
            AND json_extract(document, '$.kind') = 'event'
            AND json_extract(document, '$.schedule.type') = 'fixed'
            AND coalesce(json_extract(document, '$.meeting.busy'), 1) != 0
@@ -517,7 +517,7 @@ export class EmailIntakeLedger {
         `SELECT t.document, c.origin, c.conflict
          FROM task t
          LEFT JOIN calendar_link c ON c.taskId = t.id
-         WHERE json_extract(t.document, '$.completed') = 0
+         WHERE json_extract(t.document, '$.status') = 'planned'
            AND (
              json_extract(t.document, '$.deadlineEventId') = ?
              OR t.id IN (SELECT prerequisite FROM dependency WHERE dependent = ?)

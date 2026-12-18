@@ -1,6 +1,6 @@
 // Clef and Clairic are available through the binding ahead of the generated model types.
 type PlannerModels = AiModels & Record<
-	"@cf/cloudflare/clef-flash" | "@cf/cloudflare/clairic",
+	"@cf/cloudflare/clef-2" | "@cf/cloudflare/clairic",
 	{ inputs: Record<string, unknown> }
 >;
 
@@ -17,7 +17,10 @@ export class WorkersAiError extends Error {
   constructor(model: string, status: number, detail: string) {
     super(`Workers AI ${model} returned HTTP ${status}: ${detail}`);
     let code: unknown;
-    try { code = JSON.parse(detail)?.internalCode; } catch { /* Non-JSON provider error. */ }
+    try {
+      const body = JSON.parse(detail);
+      code = body?.internalCode ?? body?.errors?.[0]?.code ?? body?.code;
+    } catch { /* Non-JSON provider error. */ }
     this.dailyQuotaExceeded = status === 429 && code === 4006;
   }
 }

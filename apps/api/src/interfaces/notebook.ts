@@ -40,6 +40,9 @@ export const dayPage = z.strictObject({
 	revision: z.int().nonnegative(),
 	doc: notebookDoc,
 });
+export const pageBatchSize = 7;
+export const dayPages = z.array(z.strictObject({ date: z.iso.date(), page: dayPage }))
+	.min(1).max(pageBatchSize);
 export { maxRawInputLength } from "./core-type.ts";
 const captureContext = {
 	captureDate: z.iso

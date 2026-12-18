@@ -345,6 +345,7 @@ it("attaches budgeting.expense subtype from receipt email at Tier 2 and commits 
     version: proposal.version,
   });
   const [created] = (await request("tasks")).tasks;
+  expect(created.currentDay).toBe("2026-12-03");
   const details = await request(`tasks/${created.id}/details`);
   expect(details.subtypes).toContainEqual(
     expect.objectContaining({
@@ -706,5 +707,51 @@ it("aborts before checkpoint and publish when eligibility changes during in-flig
   expect(eligibleChecks).toBe(1);
   expect(checkpoint).not.toHaveBeenCalled();
   expect(publish).not.toHaveBeenCalled();
+  expect(llm.run).not.toHaveBeenCalled();
+});
+
+it("delivers a grounded simple FYI without a second model or creating work",async()=>{
+  const llm = { run: vi.fn(async () => { throw new Error("unexpected LLM"); }) } as unknown as PlannerAiBinding;
+  const extractor=stubExtractor({});
+  const classifier: CoreClassifier = {
+    async classify(inputs) {
+      return inputs.map(({id,candidates})=>({id,scores:Object.fromEntries(candidates.map(c=>[
+        c.typeId, c.typeId==="email.digest_fyi" ? .99 : .01,
+      ]))}));
+    },
+  };
+  const result=await decideIncomingEmail(llm,{
+    subject:"Delivery update",snippet:"The package has been delivered.",receivedAt: Date.now(),
+  },{prior:[]},"",[],{active:()=>true,publishMatches:async()=>false},{
+    classifier,extractor,timeZone:"America/Toronto",plugins:[],candidates:[],
+  });
+  expect(result).toMatchObject({mode:"digest",summary:"Delivery update",tier:"tier1_clef",actions:[],evidence:"The package has been delivered."});
+  expect(llm.run).not.toHaveBeenCalled();
+  expect(extractor).not.toHaveBeenCalled();
+});
+
+it("keeps amountless order updates out of Backlog and trims invisible preheader padding",async()=>{
+  const llm = { run: vi.fn(async () => { throw new Error("unexpected LLM"); }) } as unknown as PlannerAiBinding;
+  const expense=budgetingPlugin.subtypes[0];
+  const result=await decideIncomingEmail(llm,{
+    subject:"Order shipped",snippet:"Your scarf is on its way."+ "\u034f \u200c ".repeat(240),receivedAt: Date.now(),
+  },{prior:[]},"",[],{active:()=>true,publishMatches:async()=>false},{
+    classifier:stubClassifier({"email.digest_fyi":.94,"plugin.budgeting.expense":.9}),
+    extractor:stubExtractor({merchant:"Shop"}),timeZone:"America/Toronto",
+    plugins:[{typeId:expense.id,label:expense.label,definition:expense}],candidates:[],
+  });
+  expect(result).toMatchObject({mode:"digest",tier:"tier2_clairic",actions:[],evidence:"Your scarf is on its way."});
+  expect(llm.run).not.toHaveBeenCalled();
+});
+
+it("lets the durable mailbox queue handle the daily quota without escalating to a larger model",async()=>{
+  const {WorkersAiError}=await import("../src/workers-ai.ts");
+  const error=new WorkersAiError("test",429,'{"errors":[{"code":4006}]}');
+  const llm={run:vi.fn()} as unknown as PlannerAiBinding;
+  await expect(decideIncomingEmail(llm,{
+    subject:"Invite",snippet:"Review tomorrow",receivedAt:Date.now(),
+  },{},"",[],{active:()=>true,publishMatches:async()=>false},{
+    classifier:{classify:async()=>{throw error;}},timeZone:"America/Toronto",plugins:[],candidates:[],
+  })).rejects.toBe(error);
   expect(llm.run).not.toHaveBeenCalled();
 });

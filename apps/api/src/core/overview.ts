@@ -1,7 +1,9 @@
 import { Temporal } from "@js-temporal/polyfill";
 import type { z } from "zod";
 import type { overviewCard, overviewSource } from "../interfaces/planning.ts";
-import type { Task, Plan } from "../interfaces/plan.ts";
+import type { Task } from "../interfaces/plan.ts";
+import { areaReport } from "./area-insights.ts";
+import { overviewTasks } from "../db/overview.ts";
 import type { TaskPlugins } from "./task-plugins.ts";
 import { cutoff } from "./schedule-allocation.ts";
 import { reportingDay } from "../interfaces/plugin-reports.ts";
@@ -14,6 +16,10 @@ export class PlannerOverview {
     private zone: () => string,
   ) {}
   migrate() {
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS overview_tag_created ON task(json_extract(document,'$.createdDate'))
+      WHERE json_array_length(document,'$.tags')>0;
+      CREATE INDEX IF NOT EXISTS overview_metric_day ON plugin_metric_observation(day,taskId);
+      CREATE INDEX IF NOT EXISTS overview_workout_day ON connected_workout(day,id)`);
     this.sql.exec(
       "CREATE TABLE IF NOT EXISTS planner_completion(taskId TEXT, revision INTEGER, title TEXT, at INTEGER, done INTEGER, PRIMARY KEY(taskId,revision)); CREATE INDEX IF NOT EXISTS planner_completion_time ON planner_completion(at); CREATE TABLE IF NOT EXISTS planner_deadline_outcome(taskId TEXT,cutoff INTEGER,title TEXT,done INTEGER,PRIMARY KEY(taskId,cutoff)); CREATE INDEX IF NOT EXISTS deadline_cutoff ON planner_deadline_outcome(cutoff)",
     );
@@ -47,13 +53,13 @@ export class PlannerOverview {
       );
     const old = cutoff(previous?.due, this.zone()),
       at = cutoff(task.due, this.zone());
-    if (previous && (old !== at || task.kind !== "task" || JSON.stringify(previous.due) !== JSON.stringify(task.due)))
+    if (previous && (old !== at || task.status === "cancelled" || task.kind !== "task" || JSON.stringify(previous.due) !== JSON.stringify(task.due)))
       this.sql.exec(
         "DELETE FROM planner_deadline_outcome WHERE taskId=? AND cutoff>?",
         task.id,
         now,
       );
-    if (task.kind !== "task" || !Number.isFinite(at) || at < now) return;
+    if (task.kind !== "task" || task.status === "cancelled" || !Number.isFinite(at) || at < now) return;
     this.sql.exec(
       "DELETE FROM planner_deadline_outcome WHERE taskId=? AND cutoff>? AND cutoff<>?",
       task.id,
@@ -71,7 +77,7 @@ export class PlannerOverview {
   reconcileDeadlines(tasks: Task[], now = Date.now()) {
     this.sql.exec("DELETE FROM planner_deadline_outcome WHERE cutoff>?", now);
     for (const task of tasks) {
-      if (task.kind !== "task" || !task.due) continue;
+      if (task.kind !== "task" || task.status === "cancelled" || !task.due) continue;
       const at = cutoff(task.due, this.zone());
       if (!Number.isFinite(at) || at < now) continue;
       this.sql.exec(
@@ -90,12 +96,15 @@ export class PlannerOverview {
       Date.now(),
     );
   }
-  read(plan: Plan, from: string, to: string) {
+  read(from: string, to: string) {
     const timeZone = this.zone(),
       start = Temporal.PlainDate.from(from);
     const prev = start.subtract({ days: start.until(to).days }).toString(),
       cards: Card[] = [];
-    const tasks = new Map(plan.tasks.map((t) => [t.id, t]));
+    const periodTasks = overviewTasks(this.sql, prev, to,
+      Temporal.PlainDate.from(prev).toZonedDateTime(timeZone).epochMilliseconds,
+      Temporal.PlainDate.from(to).toZonedDateTime(timeZone).epochMilliseconds);
+    const tasks = new Map(periodTasks.map((t) => [t.id, t]));
     const add = (
       id: string,
       label: string,
@@ -162,7 +171,7 @@ export class PlannerOverview {
       "Tasks carried over",
       "Planner",
       "moves",
-      plan.tasks.flatMap((t) => (t.carriedFrom ?? []).map((d) => record(t, d))),
+      periodTasks.flatMap((t) => (t.carriedFrom ?? []).map((d) => record(t, d))),
       false,
       true,
     );
@@ -208,7 +217,7 @@ export class PlannerOverview {
       "Scheduled events",
       "Planner",
       "events",
-      plan.tasks.flatMap((task) => {
+      periodTasks.flatMap((task) => {
         if (task.kind !== "event" || !task.schedule || task.schedule.type === "window") return [];
         const day =
           task.schedule.type === "day"
@@ -224,7 +233,7 @@ export class PlannerOverview {
       "Allocated work time",
       "Work sessions",
       "min",
-      plan.tasks.flatMap((task) =>
+      periodTasks.flatMap((task) =>
         (task.workSessions ?? []).map((session) => ({
           ...record(task, reportingDay(timeZone, new Date(session.start))),
           id: task.id + session.start,
@@ -237,6 +246,15 @@ export class PlannerOverview {
       const rows = this.plugins.workflows.reports.sources(metric, prev, to);
       add(metric.id, label ?? metric.label, group, metric.unit, rows, average);
     }
-    return { from, to, cards };
+    const actuals = new Map<string, { day: string; minutes: number; metric: string }>();
+    // Choose one confirmed metric per task. Do not add allocated sessions,
+    // exercise-specific duplicates or planned estimates to actual time.
+    for (const id of ["fitness.minutes", "productivity.minutes"]) {
+      for (const row of cards.find(card => card.id === id)?.sources ?? []) {
+        if (row.taskId && row.value !== null && !actuals.has(row.taskId))
+          actuals.set(row.taskId, { day: row.day, minutes: row.value, metric: id });
+      }
+    }
+    return { from, to, cards, activity: areaReport(periodTasks, actuals, from, to, timeZone) };
   }
 }

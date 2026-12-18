@@ -2,6 +2,7 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { PlannerReminders } from "../core/reminders.ts";
 import type { CommitTaskWrite } from "../interfaces/database.ts";
 import {
+  itemRemindersResponse,
   reminderInput,
   reminderRule,
   reminderSettings,
@@ -27,6 +28,14 @@ const occurrence = z.strictObject({ occurrence: z.uuid() });
 
 export const reminderOperations = {
   previewItemReminder:createRoute({operationId:"previewItemReminder",method:"get",path:"/api/reminders/preview/{id}","x-mcp":true,summary:"Preview an item's effective reminder time including the configured time zone, quiet hours and pause state",request:{params,query:z.object({anchor:z.enum(["start","due"]),minutes:z.string().regex(/^\d{1,5}$/).refine(s=>Number(s)<=43200)})},responses:{200:jsonResponse(z.object({at:z.number().nullable(),timeZone:z.string(),note:z.string().nullable()})),...failures}}),
+  readItemReminders: createRoute({
+    operationId: "readItemReminders",
+    method: "get",
+    path: "/api/tasks/{id}/reminders",
+    summary: "Read one task or event’s reminder rules and delivery settings",
+    request: { params },
+    responses: { 200: jsonResponse(itemRemindersResponse), ...accessErrors, 404: missing },
+  }),
   listReminders: createRoute({
     operationId: "listReminders",
     method: "get",
@@ -109,6 +118,7 @@ export function reminderRoutes(service: PlannerReminders, commit: CommitTaskWrit
   return new OpenAPIHono<{ Bindings: { viewerConversation?: string } }>()
     .openapi(ops.previewItemReminder,c=>{const q=c.req.valid("query");return c.json(service.preview(c.req.valid("param").id,q.anchor,Number(q.minutes)),200);})
     .openapi(ops.testReminderDevice,async c=>c.json(await service.testDevice(c.req.valid("param").id),200))
+    .openapi(ops.readItemReminders, c => c.json(service.forTask(c.req.valid("param").id), 200))
     .openapi(ops.listReminders, (c) => c.json(service.list(), 200))
     .openapi(ops.setReminderSettings, async (c) =>
       c.json(await commit(() => service.configure(c.req.valid("json"))), 200),

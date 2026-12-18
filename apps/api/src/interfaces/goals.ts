@@ -1,3 +1,4 @@
+import { taskStatus } from "./plan.ts";
 import {rawInput} from "./core-type.ts";
 import { z } from "zod";
 
@@ -89,12 +90,13 @@ export const editPlannerGoal = z.strictObject({ revision: z.uuid(), change: goal
 export const goalProgress = z.strictObject({ label: z.string(), satisfied: z.boolean(), period: z.enum(["day", "week"]).optional() });
 export const plannerGoal = goalRecord.extend({
   classification: z.enum(["pending", "failed"]).optional(),
+  classificationResumeAt: z.int().optional(),
   id: z.uuid(),
   revision: z.uuid(),
   achieved: z.boolean(),
   progress: goalProgress.nullable(),
   links: z.array(
-    z.strictObject({ taskId: z.uuid(), title: name, completed: z.boolean(), role: linkRole }),
+    z.strictObject({ taskId: z.uuid(), title: name, status: taskStatus, completed: z.boolean(), role: linkRole }),
   ),
   results: z.array(measurementEntry).optional(),
   checkIns: z.array(z.strictObject({ at: z.iso.datetime(), note: z.string() })),

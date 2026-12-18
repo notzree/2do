@@ -1,0 +1,52 @@
+.page-contents.contents-calendar .contents-caption { margin: 0; font-size: .77rem; font-weight: 500; color: var(--muted); }
+.contents-calendar-head { padding-inline-start: .55rem; margin-bottom: .6rem; }
+.contents-calendar button.contents-month {
+  display: inline-flex; align-items: center; gap: .18rem; padding: .15rem 0;
+  color: var(--ink); font-size: .92rem; font-weight: 600; text-align: start;
+  text-wrap: balance;
+}
+.contents-month svg { flex: none; color: var(--muted); }
+.contents-calendar button.contents-month:hover { color: var(--accent); background: transparent; }
+.contents-dates {
+  position: relative;
+  height: min(calc(11 * var(--contents-row)), 55dvh);
+  overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  font-variant-numeric: tabular-nums;
+}
+.contents-date {
+  position: relative; cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 .55rem; border-inline-start: 2px solid transparent;
+  gap: .35rem; height: var(--contents-row); white-space: nowrap;
+  font-size: .8125rem;
+}
+.contents-date time { font-size: .78rem; }
+.contents-date[data-week-start] { border-top: 1px solid var(--line); }
+.contents-date[data-hovered] { color: var(--ink); background: var(--soft); }
+.contents-date[data-today] span::after {
+  content: ""; display: inline-block; margin-inline-start: .3rem;
+  background: var(--accent); width: .32rem; height: .32rem; border-radius: 50%; vertical-align: middle;
+}
+.contents-date[aria-selected="true"] {
+  border-inline-start-color: var(--accent); color: var(--accent);
+  background: var(--soft); font-weight: 600;
+}
+.contents-date[data-focus-visible] { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .contents-date { transition: color 100ms ease-out, background-color 100ms ease-out; }
+}
+@container (max-width: 43rem) {
+  .page-contents.contents-calendar {
+    position: sticky; top: 0; z-index: 2; background: var(--paper);
+    padding: .25rem 0; border-bottom: 1px solid var(--line);
+  }
+  .contents-calendar-head {
+    display: flex; justify-content: space-between; gap: .6rem;
+    align-items: center; padding: 0; margin: 0;
+  }
+  .contents-calendar .contents-disclosure, .contents-calendar button.contents-month { font-size: .82rem; }
+  .contents-dates[data-expanded="false"] { display: none; }
+  .contents-dates { --contents-row: 2.5rem; height: min(40dvh, 22rem); }
+  .notebook-page:has(.contents-calendar) .day-sheet { scroll-margin-block-start: 3rem; }
+}

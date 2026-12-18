@@ -64,12 +64,14 @@ it("keeps legacy remaps and assigns unused keys to new date commands", () => {
 });
 
 it("moves the old chat default to quick chat and preserves existing custom bindings", () => {
-  const { agents: _, ...legacy } = defaultBindings;
+  const { agents: _, habits: _habits, ...legacy } = defaultBindings;
   for (const chatKey of ["a", "r"]) {
     stored({ [storageKey]: JSON.stringify({ bindings: { ...legacy, copilot: chatKey } }) });
     const { bindings } = readPreferences();
     expect(bindings.agents).toBe("a");
     expect(bindings.copilot).toBe(chatKey === "a" ? "q" : "r");
+    expect(boundCommand(bindings, bindings.habits)).toBe("habits");
+    if (chatKey === "r") expect(bindings.habits).not.toBe("r");
   }
   stored({ [storageKey]: JSON.stringify({ bindings: { ...legacy, week: "q", copilot: "a" } }) });
   const { bindings } = readPreferences();
